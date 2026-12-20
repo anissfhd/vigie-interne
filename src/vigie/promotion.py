@@ -1,0 +1,41 @@
+"""Décision de mise en service d'un modèle, prise sur la période de validation seulement.
+
+Le test n'est lu qu'après, par un autre programme : choisir un modèle d'après son score de test rendrait ce score flatteur.
+"""
+from __future__ import annotations
+
+from math import isnan
+
+EVENEMENTS_MIN = 50_000
+PERSONNES_MIN = 5
+GAIN_MIN = 0.01
+
+
+class ControleAbsent(RuntimeError):
+    """La validation est vide ou trop petite : ne rien conclure plutôt que de promouvoir sans contrôle."""
+
+
+def decider(candidat: dict, en_service: dict | None, regle: dict, controle: dict) -> tuple[bool, str]:
+    """Rend (promu, raison). Toutes les mesures portent sur les mêmes événements de validation.
+
+    `candidat`, `en_service` et `regle` contiennent val_aucpr_journee et val_personnes_detectees.
+    `controle` contient nb_evenements et nb_personnes réellement évalués.
+    """
+    for mesures in (candidat, en_service or {}, regle):
+        interdites = [nom for nom in mesures if not nom.startswith("val_")]
+        if interdites:
+            raise ValueError(f"mesure hors validation refusée : {', '.join(sorted(interdites))}")
+    if controle["nb_evenements"] < EVENEMENTS_MIN or controle["nb_personnes"] < PERSONNES_MIN:
+        raise ControleAbsent(f"validation trop petite : {controle['nb_evenements']} événements, {controle['nb_personnes']} personnes")
+    if any(isnan(m["val_aucpr_journee"]) for m in (candidat, regle)):
+        raise ControleAbsent("AUC-PR non définie sur la validation")
+
+    if candidat["val_aucpr_journee"] <= regle["val_aucpr_journee"]:
+        return False, "ne bat pas la règle simple"
+    if en_service is None:
+        return True, "premier modèle, meilleur que la règle simple"
+    if candidat["val_personnes_detectees"] < en_service["val_personnes_detectees"]:
+        return False, "détecte moins de personnes que le modèle en service"
+    if candidat["val_aucpr_journee"] < en_service["val_aucpr_journee"] + GAIN_MIN:
+        return False, f"gain inférieur à {GAIN_MIN} sur le modèle en service".replace(".", ",")
+    return True, "meilleur que le modèle en service"
