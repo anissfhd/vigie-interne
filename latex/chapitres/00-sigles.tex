@@ -1,0 +1,55 @@
+% Pages liminaires : sigles et termes techniques de l'ensemble du rapport, dans un tableau (le paquet glossaries est absent).
+\cleardoublepage
+\chapter*{Sigles et termes techniques}
+\phantomsection
+\addcontentsline{toc}{chapter}{Sigles et termes techniques}
+\markboth{Sigles et termes techniques}{Sigles et termes techniques}
+
+{\small
+\begin{longtable}{@{}>{\bfseries}p{2.6cm}p{12.6cm}@{}}
+  \toprule
+  \normalfont\textbf{Sigle ou terme} & \textbf{Sens} \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \normalfont\textbf{Sigle ou terme} & \textbf{Sens (suite)} \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  AES-GCM & Advanced Encryption Standard, mode Galois/Counter : chiffrement qui protège aussi l'intégrité du message \\
+  AUC-PR & Aire sous la courbe précision-rappel ; vaut la part de positifs pour un classement au hasard \\
+  AUC-ROC & Aire sous la courbe ROC (taux de vrais positifs selon le taux de faux positifs) ; vaut 0,5 au hasard \\
+  Bronze, Silver, Gold & Couches du lac : données brutes, données nettoyées et pseudonymisées, données prêtes pour la
+    décision \\
+  CDC & Change data capture, capture des changements : chaque modification d'une base devient un message \\
+  CERT & Division de l'université Carnegie Mellon qui a produit le jeu de données utilisé \\
+  CISA & Cybersecurity and Infrastructure Security Agency, agence américaine de cybersécurité \\
+  CNDP & Commission nationale de contrôle de la protection des données à caractère personnel (Maroc) \\
+  CNIL & Commission nationale de l'informatique et des libertés (France) \\
+  DAG & Directed acyclic graph : enchaînement de tâches sans boucle, unité de travail d'Airflow \\
+  DARPA & Agence américaine pour les projets de recherche avancée de défense, qui a financé le générateur du jeu \\
+  DBIR & Data Breach Investigations Report, rapport annuel de Verizon sur les violations de données \\
+  DLP & Data loss prevention : prévention des pertes de données \\
+  DPO & Data protection officer : délégué à la protection des données \\
+  EDPB & European Data Protection Board : comité européen de la protection des données \\
+  ETL & Extraction, transformation et chargement des données \\
+  HMAC & Hash-based message authentication code : empreinte calculée avec une clé secrète \\
+  Kappa & Architecture où un seul traitement de flux sert au temps réel et au recalcul de l'historique, par rejeu \\
+  KRaft & Mode de Kafka qui gère ses métadonnées sans ZooKeeper \\
+  Lambda & Architecture à deux chaînes, une par lots et une en temps réel \\
+  LDAP & Lightweight Directory Access Protocol ; ici, l'annuaire mensuel des employés \\
+  MLlib & Bibliothèque d'apprentissage automatique de Spark \\
+  OLAP & Online analytical processing : analyse multidimensionnelle, par exemple avec un cube \\
+  Poste & Ordinateur du jeu de données, attribué à un employé ou partagé \\
+  RGPD & Règlement général sur la protection des données de l'Union européenne \\
+  RH & Ressources humaines \\
+  RSSI & Responsable de la sécurité des systèmes d'information \\
+  SEI & Software Engineering Institute de l'université Carnegie Mellon \\
+  SIEM & Security information and event management : centralisation des journaux et règles d'alerte \\
+  SQL & Structured Query Language, langage de requête des bases relationnelles \\
+  UEBA & User and entity behavior analytics : analyse du comportement des utilisateurs et des entités \\
+  USB & Universal Serial Bus ; ici, les clés et supports amovibles \\
+  WAL & Write-ahead log : journal des transactions de PostgreSQL, lu par Debezium \\
+\end{longtable}
+}

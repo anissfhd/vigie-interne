@@ -1,0 +1,64 @@
+% Pages liminaires : résumé en français et en anglais. Aucun résultat sans \mesure.
+\chapter*{Résumé}
+\phantomsection
+\addcontentsline{toc}{chapter}{Résumé}
+\markboth{Résumé}{Résumé}
+
+VigieInterne est une plateforme Big Data qui aide un analyste de sécurité à repérer les menaces internes, c'est-à-dire
+les employés qui abusent de leurs propres accès. Sa question décisionnelle est simple : quelles journées de quels comptes
+faut-il examiner en premier ?
+
+Le projet utilise le jeu synthétique CERT~r4.2 de l'université Carnegie Mellon : \mesure{donnees_nb_messages} événements
+de connexion, de clé USB et de copie de fichiers, produits par \mesure{donnees_nb_employes} employés fictifs, et un corrigé
+qui désigne \mesure{donnees_nb_etiquettes} événements malveillants, soit \mesure{donnees_part_positifs} du total.
+
+La plateforme suit une architecture Kappa. Les journaux sont rejoués dans Kafka, et la base des ressources humaines est
+suivie par capture des changements avec Debezium. Spark Structured Streaming écrit un lac Delta en trois couches (Bronze,
+Silver, Gold) sur MinIO. Les identifiants sont remplacés par des pseudonymes dès la couche Silver, et chaque employé a sa
+propre clé de chiffrement : détruire cette clé rend ses messages illisibles, même dans l'historique gardé pour le rejeu. Un
+profil borné de chaque compte alimente le même code de calcul en lot et en flux. Trois algorithmes de Spark MLlib sont
+comparés à une règle simple sur une période de validation ; la période de test, postérieure, ne sert qu'une fois. Une alerte
+réunit les signaux d'un compte pour une journée. Le nombre d'alertes respecte un budget quotidien, et chaque alerte attend une
+décision humaine. Airflow orchestre les travaux, MLflow garde la trace des modèles, Superset présente les résultats, Prometheus
+et Grafana surveillent la plateforme.
+
+Chaque chiffre du rapport vient d'une exécution réelle et s'insère automatiquement dans le texte. Le rapport discute aussi
+les limites du jeu de données, la circularité de deux de ses scénarios et le cadre juridique marocain (loi 09-08, CNDP),
+comparé au règlement européen (RGPD).
+
+\medskip
+\noindent\textbf{Mots-clés :} menace interne, Big Data, architecture Kappa, capture des changements, lac de données,
+apprentissage automatique, pseudonymisation, loi 09-08.
+
+\chapter*{Abstract}
+\phantomsection
+\addcontentsline{toc}{chapter}{Abstract}
+\markboth{Abstract}{Abstract}
+
+\begin{otherlanguage}{english}
+\sisetup{locale=UK}% nombres à l'anglaise dans ce résumé seulement (réglage local à l'environnement)
+VigieInterne is a Big Data platform that helps a security analyst find insider threats, that is, employees who misuse
+their own legitimate access. Its decision question is simple: which days of which accounts should be reviewed first?
+
+The project uses the synthetic CERT~r4.2 dataset from Carnegie Mellon University: \mesure{donnees_nb_messages} logon,
+USB and file copy events produced by \mesure{donnees_nb_employes} fictitious employees, with an answer key that marks
+\mesure{donnees_nb_etiquettes} events as malicious, that is \mesure{donnees_part_positifs} of all events.
+
+The platform follows a Kappa architecture. Activity logs are replayed into Kafka, and the human resources database is
+followed through change data capture with Debezium. Spark Structured Streaming writes a three-layer Delta Lake (Bronze,
+Silver, Gold) on MinIO. Identifiers are replaced by pseudonyms from the Silver layer on, and each employee has a personal
+encryption key: destroying that key makes all of the employee's messages unreadable, even in the history kept for replay.
+A bounded profile of each account feeds the same feature code in batch and in streaming. Three Spark MLlib algorithms
+are compared with a simple rule on a validation period; the later test period is used only once. An alert groups the
+signals of one account for one day. The number of alerts follows a daily budget, and every alert waits for a human
+decision. Airflow orchestrates the jobs, MLflow tracks the models, Superset presents the results, and Prometheus and
+Grafana monitor the platform.
+
+Every number in this report comes from a real run and is inserted into the text automatically. The report also discusses
+the limits of the dataset, the circularity of two of its scenarios, and the Moroccan legal framework (law 09-08, CNDP),
+compared with the European GDPR.
+
+\medskip
+\noindent\textbf{Keywords:} insider threat, Big Data, Kappa architecture, change data capture, data lake, machine
+learning, pseudonymisation, law 09-08.
+\end{otherlanguage}

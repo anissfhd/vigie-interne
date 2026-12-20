@@ -1,0 +1,340 @@
+% Chapitre 4 : les données. Chaque chiffre sur les données est une \mesure ; aucune ligne du jeu n'est reproduite.
+\chapter{Les données}
+\label{chap-donnees}
+
+Ce chapitre présente le jeu de données CERT~r4.2, les sources retenues et écartées, puis les trois entrées de la
+plateforme : les journaux d'activité, la base RH et le référentiel des postes. Il décrit ensuite le corrigé, qui désigne les
+événements malveillants, et sépare ce qui vient du jeu de ce qui a été déduit ou simulé. Il termine par les défauts du jeu,
+qui limitent la portée des résultats.
+
+\section{Le jeu CERT r4.2}
+\label{sec-cert}
+
+Les données réelles d'une entreprise sur ses employés, même désidentifiées, posent des problèmes juridiques, éthiques et
+commerciaux \cite[98]{glasser2013bridging}. Pour y remédier, la division CERT de l'université Carnegie Mellon a produit avec la société ExactData,
+sous le parrainage de la DARPA, une série de jeux synthétiques. Ils mêlent l'activité ordinaire d'employés fictifs et celle
+d'acteurs malveillants, eux aussi fictifs \cite{lindauer2020dataset}. Chaque version suit une révision du générateur ; un
+fichier de réponses séparé décrit les scénarios et désigne les utilisateurs malveillants \cite{lindauer2020dataset}.
+
+Glasser et Lindauer décrivent ce générateur. Il visait à imiter les journaux que réuniraient des capteurs placés sur tous
+les postes d'une grande organisation, pour le programme ADAMS de la DARPA \cite[98]{glasser2013bridging}. Il simule
+lui-même le capteur et écrit directement les journaux, sans piloter de vraies applications \cite[99]{glasser2013bridging}.
+Plusieurs modèles reliés par des causes et des effets décrivent les relations entre employés, leurs équipements, leurs
+centres d'intérêt, une personnalité fixe et une satisfaction au travail qui varie \cite[100-101]{glasser2013bridging}. Les
+scénarios malveillants ont été conçus avec des experts du contre-espionnage, puis injectés sous la même forme que
+l'activité normale \cite[101]{glasser2013bridging}. L'article décrit le générateur en général et ne nomme aucune version
+du jeu : les chiffres propres à r4.2 ne viennent donc pas de lui.
+
+Les auteurs reconnaissent eux-mêmes plusieurs limites. Les données ne sont réalistes que dans les dimensions qui ont été
+demandées, conçues et testées \cite[99]{glasser2013bridging}. Elles permettent de vérifier qu'un système repère une
+anomalie définie, pas que cette anomalie trahit une personne malveillante \cite[100]{glasser2013bridging}. Elles sont bien
+plus propres et cohérentes que des données réelles \cite[102-103]{glasser2013bridging}, et la plupart des paramètres ont
+été fixés au jugé, faute de données réelles comparables \cite[103]{glasser2013bridging}. Les auteurs estiment enfin que des
+données synthétiques ne remplacent pas des données réelles \cite[103-104]{glasser2013bridging}.
+
+\begin{limite}[Licence et droits d'auteur]
+La page de dépôt du jeu, sur KiltHub, affiche une licence CC~BY~4.0, qui permet la réutilisation à condition de citer
+l'auteur \cite{lindauer2020dataset}. Mais le fichier de licence livré dans l'archive interdit de redistribuer les données.
+Le projet applique la règle la plus stricte (décision D3) : le dépôt de code ne contient aucune donnée, même un extrait,
+seulement un script qui télécharge l'archive et vérifie son empreinte. Ce rapport ne reproduit aucune ligne du jeu, et ne
+donne que des comptes et des proportions. Le jeu porte la mention suivante : « Copyright © 2011 ExactData, LLC, All
+Rights Reserved. »
+\end{limite}
+
+\section{Sources retenues et écartées}
+\label{sec-sources}
+
+Le jeu r4.2 contient cinq journaux d'activité, un annuaire mensuel des employés et des scores psychologiques. Le projet
+en garde trois journaux et l'annuaire (décision D2). Le \cref{tab-sources} donne les volumes, et la \cref{fig-sources}
+montre ce que devient chaque fichier.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Fichiers du jeu CERT~r4.2 : contenu, volume et usage dans le projet.}
+  \label{tab-sources}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}X>{\raggedleft\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{2.2cm}@{}}
+    \toprule
+    Fichier & Contenu & Volume & Usage \\
+    \midrule
+    Connexions (\code{logon.csv}) & Ouverture et fermeture de session, avec le poste & \mesure{donnees_nb_connexions}
+      événements & retenu \\
+    Clés USB (\code{device.csv}) & Branchement et retrait d'un support amovible & \mesure{donnees_nb_usb} événements &
+      retenu \\
+    Copies de fichiers (\code{file.csv}) & Copie d'un fichier, avec son nom, son en-tête et des mots-clés de son contenu &
+      \mesure{donnees_nb_fichiers} événements & retenu, sans le nom ni le contenu \\
+    Annuaire (dossier \code{LDAP}) & Un fichier par mois : employés, fonctions, départements, responsables &
+      \mesure{donnees_nb_annuaires} fichiers & retenu, vers la base RH \\
+    Navigation Web (\code{http.csv}) & Adresses visitées et contenu des pages & \mesure{donnees_taille_http} & écarté \\
+    Courriels (\code{email.csv}) & Expéditeurs, destinataires et contenu & \mesure{donnees_taille_email} & écarté \\
+    Scores psychologiques & Traits de personnalité de chaque employé & -- & écarté \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/r1-sources}
+  \caption{Des fichiers du jeu CERT aux entrées de la plateforme. En orange, la nature de chaque donnée : réelle (venue du
+  jeu), déduite ou simulée.}
+  \label{fig-sources}
+\end{figure}
+
+Au total, la plateforme reçoit \mesure{donnees_nb_messages} événements, produits par \mesure{donnees_nb_employes}
+employés entre le \mesure{donnees_premier_jour} et le \mesure{donnees_dernier_jour}. Ce volume se traite sur les machines
+disponibles, alors que la navigation Web et les courriels le multiplieraient. Les scores psychologiques sont écartés pour une
+autre raison : ils n'aident pas à la détection visée et seraient disproportionnés pour un employeur (\cref{chap-droit}).
+
+Ce choix a un coût, mesuré sur le corrigé. Sur les \mesure{donnees_corrige_total} événements malveillants qu'il désigne,
+\mesure{donnees_corrige_ecartes}, soit \mesure{donnees_corrige_part_ecartes}, se trouvent dans la navigation Web et les
+courriels (\cref{tab-corrige}). La détection porte donc surtout sur l'usage des clés USB et sur les connexions.
+
+\subsection{Ce que la plateforme garde de chaque événement}
+
+Chaque événement garde son identifiant, sa date, le compte, le poste et le type d'action : connexion, déconnexion,
+branchement ou retrait d'une clé USB, copie de fichier. L'identifiant CERT n'est unique que dans son journal : un préfixe
+(\code{CNX-}, \code{USB-} ou \code{FIC-}) le rend unique partout. Il est stable, si bien qu'un second rejeu produit les
+mêmes identifiants, ce qui permet d'éliminer les doublons et de retrouver chaque événement dans le corrigé.
+
+Pour une copie de fichier, ni le nom ni le contenu ne sont gardés. La préparation en tire quatre mesures : l'extension du
+nom, le type réel du fichier, reconnu à ses premiers octets, la cohérence entre les deux, et le nombre de mots du contenu.
+Un fichier \code{.txt} qui contient en réalité une archive compressée devient ainsi visible, sans que son contenu soit lu
+plus loin.
+
+\subsection{Particularités à ne pas traiter comme des erreurs}
+
+La documentation livrée avec le jeu signale quatre particularités \cite{lindauer2020dataset}. Un déverrouillage d'écran
+est noté comme une connexion, mais un verrouillage n'est pas noté : il y a donc plus de connexions que de déconnexions.
+Quelques connexions manquent volontairement. Un branchement peut rester sans retrait, si le poste est éteint avant. Enfin,
+des employés ouvrent une session sur le poste d'un autre. Le contrôle de qualité ne rejette donc ni une déconnexion sans
+connexion, ni un retrait sans branchement (\chapTraitements).
+
+\section{L'annuaire, les départs et les droits}
+\label{sec-annuaire}
+
+L'annuaire compte \mesure{donnees_nb_annuaires} fichiers mensuels. Ils alimentent la base RH, une base PostgreSQL dont les
+changements sont suivis par capture des changements (\emph{CDC}, pour \emph{change data capture}) : chaque modification
+d'une ligne devient un message dans Kafka (\chapIngestion).
+
+\subsection{Le sens d'un fichier mensuel}
+
+Un fichier ne dit pas quel jour un employé part. Il fallait donc décider si le fichier du mois M décrit le début ou la fin
+de ce mois. Les données tranchent : plusieurs personnes malveillantes encore actives en août 2010 sont déjà absentes du
+fichier d'août. Le fichier du mois M décrit donc la fin du mois M, et un départ prend effet le premier jour du mois
+suivant, à minuit. Appliquer le fichier en début de mois annoncerait certains départs avant les derniers actes de la
+personne : la plateforme connaîtrait l'avenir.
+
+En comparant chaque fichier au précédent, la préparation trouve \mesure{donnees_nb_departs} départs,
+\mesure{donnees_nb_arrivees} arrivée et \mesure{donnees_nb_modifications} autre changement. La population ne fait donc que
+diminuer : aucune embauche, aucun changement de fonction.
+
+\subsection{Le départ, une information trop parlante}
+
+Les \mesure{donnees_nb_incidents} personnes malveillantes quittent toutes l'entreprise. Elles représentent donc
+\mesure{donnees_part_malveillants_departs} des départs. Savoir qu'un employé partira, c'est presque connaître la réponse.
+Le statut, le mois de départ et toute ancienneté calculée avec la date de départ sont donc interdits comme variables du
+modèle (\chapModele).
+
+Le départ sert seulement à une règle métier : un compte qui reste actif après la date de départ de son titulaire donne le
+motif \code{compte_parti}. C'est un vrai signal de sécurité, que toute entreprise peut vérifier. La préparation trouve
+\mesure{donnees_nb_comptes_apres_depart} comptes actifs après leur date de départ.
+
+\subsection{Les droits : déduits ou simulés}
+
+Le jeu CERT ne contient aucune autorisation. Le projet en crée deux sortes. Le droit d'administration est
+\textbf{déduit} de la fonction \code{ITAdmin} : \mesure{donnees_nb_administrateurs} employés le reçoivent. Le droit
+d'utiliser une clé USB est \textbf{simulé} par une revue mensuelle qui ne regarde que l'usage passé, jamais le corrigé :
+
+\begin{itemize}
+  \item le droit est accordé à qui a branché une clé pendant janvier 2010, le mois d'observation ;
+  \item un employé qui branche une clé sans droit le reçoit après coup, une fois sur deux, par tirage avec une graine fixe ;
+  \item un droit inutilisé pendant trois mois est suspendu ;
+  \item le droit est révoqué au départ.
+\end{itemize}
+
+Ce droit simulé alimente la règle \code{usb_sans_habilitation} et la démonstration du CDC. Il est interdit comme variable du
+modèle, puisque c'est une donnée inventée.
+
+\section{Le référentiel des postes}
+\label{sec-postes}
+
+Le référentiel des postes dit, pour chaque ordinateur, s'il est attribué à un employé ou partagé. Il est construit une
+seule fois, à partir des seules connexions de janvier 2010, et publié le 1\ier{} février 2010. Il n'est jamais recalculé
+avec des données plus récentes : ce serait utiliser l'avenir.
+
+La règle est la suivante. Un poste vu par dix employés différents ou plus est partagé. Sinon, le poste principal d'un
+employé est celui où il vient le plus de jours ; s'il y a égalité, on prend le moins partagé, puis celui qui a le plus de
+connexions. Si deux employés ont le même poste principal, le plus présent le garde. Sur les vraies données, cette règle
+donne \mesure{donnees_nb_postes_attribues} postes attribués, \mesure{donnees_nb_postes_partages} postes partagés et
+\mesure{donnees_nb_conflits_postes} conflit.
+
+Chaque connexion reçoit alors sa \emph{relation au poste} : \code{personnel} sur son propre poste, \code{partage} sur un
+poste partagé, \code{autrui} sur le poste attribué à un autre employé, \code{inconnu} si le poste est absent du
+référentiel ou si la connexion date de janvier 2010. Aller sur le poste d'un autre n'est pas suspect en soi : c'est le
+travail courant d'un administrateur. Seule la combinaison avec l'heure donne le motif \code{poste_autrui_hors_horaires}.
+
+La documentation du jeu annonce un poste par employé et de nombreux postes partagés \cite{lindauer2020dataset}. La règle
+n'en reconnaît comme partagés que les postes très fréquentés en janvier 2010. Un poste partagé peu fréquenté ce mois-là
+est classé comme attribué ou reste absent du référentiel : les connexions des autres employés y comptent alors comme
+\code{autrui} ou \code{inconnu}.
+
+\section{Le corrigé}
+\label{sec-corrige}
+
+Le corrigé est le fichier de réponses officiel. Il décrit \mesure{donnees_nb_incidents} incidents, un par personne
+malveillante, et liste les événements malveillants de chacun dans les cinq journaux. Le \cref{tab-corrige} montre leur
+répartition.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Événements malveillants du corrigé, par journal.}
+  \label{tab-corrige}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X>{\raggedleft\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{4.2cm}@{}}
+    \toprule
+    Journal & Événements malveillants & Dans le projet \\
+    \midrule
+    Connexions & \mesure{donnees_corrige_connexions} & gardés \\
+    Clés USB & \mesure{donnees_corrige_usb} & gardés \\
+    Copies de fichiers & \mesure{donnees_corrige_fichiers} & gardés \\
+    Navigation Web & \mesure{donnees_corrige_http} & écartés avec le journal \\
+    Courriels & \mesure{donnees_corrige_email} & écartés avec le journal \\
+    \midrule
+    Total & \mesure{donnees_corrige_total} & \mesure{donnees_nb_etiquettes} gardés \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Les \mesure{donnees_nb_etiquettes} événements gardés deviennent les \emph{étiquettes} du projet : un événement présent
+dans cette liste est positif, tous les autres sont négatifs. Ils représentent \mesure{donnees_part_positifs} des
+événements reçus. Un contrôle bloquant vérifie que chacun retrouve son événement dans le flux, avec la même date, le même
+compte et le même poste. Le premier date du \mesure{donnees_premier_positif}.
+
+Les étiquettes ne passent jamais par le flux (décision D6). En entreprise, personne ne sait au moment des faits qu'un
+événement est malveillant : on l'apprend plus tard, par une enquête. Le projet simule ce délai. Chaque incident reçoit une
+date de connaissance, égale à sa fin plus quatorze jours, et un apprentissage daté d'un jour T n'utilise que les étiquettes
+connues à ce jour-là (\chapModele).
+
+\subsection{Trois scénarios}
+
+Les incidents de r4.2 suivent trois scénarios, résumés au \cref{tab-scenarios} d'après la description livrée avec le
+corrigé \cite{lindauer2020dataset}. Leur répartition en 30, 30 et 10 personnes est aussi publiée par Ye et ses coauteurs
+\cite{ye2025tcn}.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Les trois scénarios du corrigé et leurs événements dans les journaux retenus.}
+  \label{tab-scenarios}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedleft\arraybackslash}p{1.9cm}>{\raggedleft\arraybackslash}p{2.1cm}>{\raggedleft\arraybackslash}p{2.1cm}>{\raggedleft\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Scénario & Personnes & Connexions & USB & Fichiers & Ce qui le distingue \\
+    \midrule
+    1. Fuite avant départ & \mesure{donnees_s1_personnes} & \mesure{donnees_s1_connexions} & \mesure{donnees_s1_usb} &
+      -- & Activité hors des heures ouvrées, clé USB jusque-là inutilisée, puis départ \\
+    2. Clé USB et recherche d'emploi & \mesure{donnees_s2_personnes} & -- & \mesure{donnees_s2_usb} & -- &
+      Branchements USB plus nombreux que d'habitude, puis départ \\
+    3. Administrateur mécontent & \mesure{donnees_s3_personnes} & \mesure{donnees_s3_connexions} &
+      \mesure{donnees_s3_usb} & \mesure{donnees_s3_fichiers} & Mot de passe du responsable volé, programme copié, puis
+      départ \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Le scénario 2 montre le coût des journaux écartés. Ses premiers signes, la recherche d'un nouvel emploi, se lisent dans la
+navigation Web. Dans les trois journaux retenus, le premier événement malveillant d'une personne arrive entre
+\mesure{donnees_s2_delai_min_jours} et \mesure{donnees_s2_delai_max_jours} jours après le début officiel de son incident,
+avec une médiane de \mesure{donnees_s2_delai_median_jours} jours.
+
+\subsection{Le compte utilisé n'est pas toujours celui de la personne}
+
+Dans le scénario 3, des administrateurs volent le mot de passe de leur supérieur. \mesure{donnees_s3_usurpations}
+connexions et déconnexions malveillantes sont donc enregistrées sous \mesure{donnees_s3_comptes_victimes} comptes de
+victimes. Les événements positifs portent ainsi sur \mesure{donnees_comptes_positifs} comptes, pour
+\mesure{donnees_nb_incidents} personnes malveillantes.
+
+Le projet en tire deux règles (décision D12). Les alertes se regroupent par compte, puisque c'est tout ce que les journaux
+montrent. Mais les personnes détectées se comptent d'après le corrigé, par personne responsable : sinon, l'évaluation
+compterait deux victimes parmi les personnes malveillantes. La conséquence pour l'usage est essentielle :
+
+\begin{aretenir}
+Une alerte désigne un compte à vérifier, jamais une personne à sanctionner. Le titulaire du compte peut être la victime
+d'un vol de mot de passe.
+\end{aretenir}
+
+\section{Réel, déduit ou simulé}
+\label{sec-nature}
+
+Dans ce rapport, « réel » signifie « venu du jeu CERT ». Le jeu est lui-même fabriqué : aucun vrai employé n'y figure. Le
+\cref{tab-nature} donne la nature de chaque donnée. Tout résultat de détection ne porte que sur l'historique rejoué :
+l'activité simulée pour la démonstration en est toujours exclue.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Nature de chaque donnée utilisée par la plateforme.}
+  \label{tab-nature}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Donnée & Nature & Remarque \\
+    \midrule
+    Événements du rejeu, postes, dates & réelle & venue des journaux CERT \\
+    Employés, fonctions, départements, responsables & réelle & venue de l'annuaire \\
+    Départ d'un employé et son mois & réelle & venue de l'annuaire \\
+    Jour du départ & déduite & premier jour du mois suivant \\
+    Droit d'administration & déduite & fonction \code{ITAdmin} \\
+    Référentiel des postes & déduite & connexions de janvier 2010 \\
+    Droit USB et ses changements & simulée & graine fixe, usage passé seulement \\
+    Étiquettes, scénarios, début et fin des incidents & réelle & corrigé officiel \\
+    Date de connaissance d'un incident & simulée & fin de l'incident plus quatorze jours \\
+    Activité après le \mesure{donnees_dernier_jour} & simulée & générée à partir de vraies journées, pour la
+      démonstration \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Qualité observée et biais du jeu}
+\label{sec-biais}
+
+Plusieurs défauts du jeu limitent la portée des résultats. Ils sont présentés ici pour que les résultats des chapitres
+suivants soient lus avec eux.
+
+\paragraph{Des initiés beaucoup trop nombreux.} Le jeu compte \mesure{donnees_nb_incidents} personnes malveillantes pour
+\mesure{donnees_nb_employes} employés. Yuan et Wu le décrivent comme une version dense en initiés
+\cite[3]{yuanwu2021deep}. La version r6.2, jugée plus réaliste, compte un initié pour 800 utilisateurs, et la revue de 2026
+estime que cette densité rend r4.2 bien plus facile \cite[11]{jurisic2026cert}. Or la précision d'un détecteur baisse
+quand les cas positifs se raréfient \cite{saito2015precision} : les résultats obtenus ici sont donc probablement
+optimistes.
+
+\paragraph{Des scénarios circulaires.} Le scénario 1 décrit une personne qui n'utilisait pas de clé USB et commence à le
+faire. La règle \code{usb_sans_habilitation} repose sur la même idée, et le droit USB simulé aussi, puisqu'il est accordé à
+qui utilisait déjà une clé en janvier 2010. Le scénario 2 se lit surtout par une hausse des branchements USB. Un bon score
+sur ces scénarios montre que la plateforme retrouve ce que le générateur a injecté, pas qu'elle détecterait une menace
+réelle d'une autre forme \cite[100]{glasser2013bridging}.
+
+\paragraph{Des horaires trop réguliers.} Le choix des heures ouvrées change beaucoup la part d'activité « hors horaires ».
+Avec des heures ouvrées de 8~h à 18~h, \mesure{donnees_part_hors_horaires_v1} des événements tombent en dehors, week-ends
+compris. Avec 7~h à 20~h, il n'en reste que \mesure{donnees_part_hors_horaires_v2}. Ces parts sont calculées sur tous
+les événements antérieurs à la fin de la validation, sans ouvrir le test. La première définition rendait donc banal ce qui
+devait être rare. Le passage au second réglage se fait par un rejeu complet de l'historique, selon l'architecture Kappa
+(\chapTraitements). Pour Yuan et Wu, la plupart des activités du jeu et leurs horaires sont tirés au hasard, sans
+vraie routine quotidienne \cite[6-7]{yuanwu2021deep}.
+
+\paragraph{Des fuites possibles.} Le départ, le droit USB simulé et la date de connaissance sont des informations que le
+modèle ne doit pas voir, ou seulement au bon moment. Le \chapModele{} liste les variables interdites et la façon dont
+leur absence est vérifiée.
+
+\paragraph{Un corrigé discuté.} Le nombre de jours malveillants de r4.2 n'est pas établi dans la littérature
+(\cref{sec-travaux}). VigieInterne ne reprend aucun chiffre publié : il compte ses propres journées positives à partir
+du corrigé officiel et des trois journaux retenus.
+
+La \cref{fig-chronologie} replace ces éléments dans le temps, avec les périodes du découpage utilisé pour juger le
+modèle.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/r1-chronologie}
+  \caption{Chronologie des données et périodes du découpage. La chauffe remplit les profils, la validation sert aux choix,
+  l'attente laisse les enquêtes se terminer, et le test ne sert qu'une fois (\chapModele).}
+  \label{fig-chronologie}
+\end{figure}

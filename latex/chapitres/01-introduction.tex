@@ -1,0 +1,169 @@
+% Chapitre 1 : introduction générale. Aucun résultat chiffré sans \mesure.
+\chapter{Introduction générale}
+\label{chap-introduction}
+
+\section{Une menace qui ne force aucune porte}
+
+Une entreprise protège d'abord ses données contre l'extérieur : pare-feu, antivirus, mots de passe. Pourtant, une partie
+des dommages vient de personnes qui possèdent déjà les accès nécessaires. Le guide du CERT de l'université Carnegie
+Mellon appelle \emph{menace interne} la possibilité qu'une personne qui a, ou a eu, un accès autorisé aux biens importants
+d'une organisation s'en serve, volontairement ou non, d'une façon qui peut lui nuire \cite[3]{sei2022csg7}. Cette
+personne, appelée \emph{initié}, ne force aucune porte. Elle se connecte avec son propre compte, sur un poste qu'elle
+connaît, avec des droits qu'on lui a donnés. Les contrôles d'accès classiques ne voient donc rien d'anormal.
+
+Repérer ces cas pose trois difficultés. D'abord, ils sont rares : dans les données de ce projet, seuls
+\mesure{donnees_part_positifs} des événements sont malveillants. Ensuite, chaque geste pris seul est permis : brancher une
+clé USB ou copier un fichier fait partie du travail. Ce qui attire l'attention, c'est l'écart avec les habitudes de la
+personne, ou avec ses droits. Enfin, observer l'activité des employés touche à leur vie privée : la loi encadre ce qu'un
+employeur a le droit de faire, et dans quelles conditions (\cref{chap-droit}).
+
+VigieInterne répond à ce problème par une plateforme Big Data complète, de la donnée brute jusqu'à la décision. Le terme
+\emph{Big Data} désigne ici un ensemble d'outils conçus pour traiter de gros volumes de données, en continu comme par lots,
+sur plusieurs machines si besoin. Le projet est réalisé pour le module \enquote{\infosModule}.
+
+\section{Question décisionnelle}
+\label{sec-question-decisionnelle}
+
+Une plateforme décisionnelle sert une décision précise. Pour VigieInterne, c'est celle d'un analyste de sécurité qui
+commence sa journée de travail et ne peut pas tout examiner.
+
+\begin{aretenir}[Question décisionnelle]
+Quelles journées de quels comptes un analyste doit-il examiner en premier ?
+\end{aretenir}
+
+Trois choix découlent de cette question.
+
+\begin{itemize}
+  \item \textbf{L'unité de décision est la journée de compte}, c'est-à-dire l'ensemble des événements d'un même compte
+        pendant une journée civile. Un analyste examine une personne et sa journée, pas une ligne de journal isolée.
+        Tous les signaux d'un compte pour un jour forment donc une seule alerte (décision D7 du projet).
+  \item \textbf{Le temps de l'analyste est limité.} Le nombre d'alertes par jour ouvré est fixé à l'avance, comme un
+        \emph{budget}, et le seuil de déclenchement s'y adapte. La plateforme ne cherche pas à tout signaler : elle classe
+        les journées pour que les plus suspectes passent en premier.
+  \item \textbf{La décision reste humaine.} Une alerte désigne un compte à vérifier, jamais une personne à sanctionner. Un
+        compte peut être utilisé par quelqu'un d'autre que son titulaire : le jeu de données contient justement un cas de
+        mot de passe volé (\cref{chap-donnees}). L'analyste décide d'écarter, d'examiner ou de confirmer l'alerte, et seule
+        cette décision humaine peut conduire à connaître l'identité réelle.
+\end{itemize}
+
+La \cref{fig-chaine-decision} résume ce parcours. Les journaux, les données des ressources humaines (RH) et le
+référentiel des postes alimentent un profil de chaque compte. Chaque nouvel événement reçoit un score, qui mesure son écart
+avec ce profil, et passe par quelques règles métier. Les signaux d'une même journée forment une alerte, classée parmi les
+autres. Tout ce parcours se fait avec des pseudonymes : les noms n'apparaissent qu'à la fin, si une enquête le justifie.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/r1-chaine-decision}
+  \caption{Du journal à la décision : la plateforme classe des journées de compte, l'analyste décide.}
+  \label{fig-chaine-decision}
+\end{figure}
+
+\section{Objectifs mesurables}
+\label{sec-objectifs}
+
+Un objectif n'est utile que si l'on sait dire, à la fin, s'il est atteint. Le \cref{tab-objectifs} associe donc à chaque
+objectif un indicateur mesuré pendant une exécution réelle, et le chapitre où sa valeur est donnée. Deux termes reviennent
+souvent. La \emph{précision} est la part des alertes qui sont justes. Le \emph{rappel} est la part des cas malveillants qui
+sont retrouvés. L'\emph{AUC-PR} est l'aire sous la courbe qui relie ces deux grandeurs quand le seuil varie : elle vaut 1
+pour un classement parfait et, pour un classement au hasard, la part des cas positifs \cite{saito2015precision}.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Objectifs du projet, indicateurs et chapitre où se trouve la mesure.}
+  \label{tab-objectifs}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{2.4cm}@{}}
+    \toprule
+    Objectif & Indicateur et cible & Mesure \\
+    \midrule
+    O1. Chaîne complète & Les trois sources traversent Kafka, Bronze, Silver et Gold sans perte ni doublon : mêmes
+      comptes d'événements à chaque étape que dans les fichiers préparés. & \chapTraitements, \chapTests \\
+    O2. Modèle utile & Le modèle retenu fait mieux qu'une règle simple, en AUC-PR par journée de compte, sur la
+      validation puis sur le test, avec un intervalle de confiance à 95~\%. & \chapModele \\
+    O3. Charge tenable & Dans le budget d'alertes : personnes malveillantes retrouvées, part d'alertes justes, délai
+      entre le premier acte et la première alerte. & \chapModele, \chapTests \\
+    O4. Temps réel fidèle & Même score en flux et en lot pour le même événement ; latence entre l'arrivée d'un événement
+      et l'envoi de son alerte. & \chapTempsReel \\
+    O5. Robustesse & Après une panne provoquée : aucun événement perdu ni compté deux fois, et une alerte technique
+      visible dans la supervision. & \chapOrchestration, \chapTests \\
+    O6. Respect des personnes & Aucun nom ni identifiant en clair à partir de la couche Silver ; effacement d'une
+      personne vérifié ; décision humaine enregistrée pour chaque alerte traitée. & \cref{chap-droit}, \chapTests \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Ces objectifs ne fixent pas de valeur à atteindre pour l'AUC-PR ou la latence. Une valeur choisie avant toute mesure
+serait arbitraire, et une valeur choisie après serait complaisante. La cible est donc relative : faire mieux que la règle
+simple, rester dans le budget, ne rien perdre. Les valeurs obtenues sont rapportées telles qu'elles sont, même
+décevantes.
+
+\section{Démarche}
+\label{sec-demarche}
+
+Le travail a suivi six principes, chacun noté avec sa raison et son coût dans le fichier des décisions du projet
+(\code{docs/DECISIONS.md}).
+
+\begin{enumerate}
+  \item \textbf{Regarder les données avant de concevoir.} Une première exploration des vraies données a vérifié les
+        hypothèses du projet, sans jamais lire la période réservée au test. Elle a corrigé plusieurs idées de départ,
+        par exemple sur la définition des heures ouvrées (\cref{chap-donnees}).
+  \item \textbf{Un seul chemin de traitement.} L'architecture Kappa, proposée par Jay Kreps, remplace les deux chaînes
+        de l'architecture Lambda (une pour le lot, une pour le temps réel) par un seul traitement de flux, que l'on
+        rejoue depuis le début quand le code change \cite{kreps2014lambda}. VigieInterne garde l'historique dans Kafka
+        pour pouvoir le rejouer (\chapArchitecture).
+  \item \textbf{Un seul code pour les variables du modèle.} Les variables sont calculées par le même module Python
+        pendant l'apprentissage et dans le flux. Deux implémentations finissent par diverger, et le modèle reçoit alors
+        en service des valeurs qu'il n'a jamais vues \cite{zinkevichrulesml}.
+  \item \textbf{Juger le modèle sur l'avenir.} Le découpage est chronologique : apprentissage, puis validation, puis
+        test. Les choix se font sur la validation, et le test ne sert qu'une fois. Utiliser des données du futur rendrait
+        les résultats trop optimistes \cite{arp2022dos}.
+  \item \textbf{Protéger les personnes dès la conception.} Les noms ne quittent jamais la base RH, et les identifiants sont
+        remplacés par des pseudonymes avant toute analyse (\cref{chap-droit}).
+  \item \textbf{Ne recopier aucun chiffre.} Chaque exécution dépose ses mesures dans un fichier, et le rapport les lit
+        directement. Une mesure absente s'affiche en rouge : un chiffre non mesuré ne peut pas passer inaperçu.
+\end{enumerate}
+
+Les tests et les exécutions complètes ont lieu sur GitHub Actions, le service d'intégration continue de GitHub :
+l'ordinateur de développement n'a pas assez de mémoire pour lancer la plateforme. La démonstration en direct se fait dans
+Codespaces, un environnement de développement hébergé par GitHub (décision D4). Les données CERT ne quittent jamais la
+machine d'exécution : seules les mesures agrégées et les captures d'écran sont gardées.
+
+\section{Méthode de travail et usage d'un assistant d'IA}
+\label{sec-methode}
+
+Ce projet a été réalisé avec l'aide d'un assistant d'intelligence artificielle, Claude Code, de la société Anthropic.
+L'assistant a servi à rechercher et à lire des sources, à rédiger les notes de conception, à écrire le code et ses tests,
+et à préparer ce rapport. Plusieurs sessions de l'assistant ont travaillé en parallèle, chacune sur un module, en suivant
+un contrat commun qui fixe les noms des tables, des messages et des colonnes (\code{docs/CONTRAT.md}). Leurs travaux ont
+ensuite été réunis.
+
+Un texte ou un programme produit par un assistant peut être faux tout en paraissant juste. Quatre garde-fous ont donc été
+appliqués.
+
+\begin{enumerate}
+  \item \textbf{Tests automatiques.} Chaque module a ses tests, en Python seul ou avec Spark. Ils sont lancés sur GitHub
+        Actions à chaque envoi du code, sur un jeu d'essai fictif, avec un vrai serveur PostgreSQL et un vrai Kafka
+        (\chapTests).
+  \item \textbf{Exécutions réelles.} Les chiffres du rapport viennent d'exécutions sur les vraies données. Ils sont écrits
+        dans des fichiers de mesures, puis insérés dans le texte par une commande LaTeX. Aucun n'est tapé à la main.
+  \item \textbf{Sources relues.} Chaque fait cité a été vérifié dans sa source, avec la page ou la section. Les études
+        financées par un vendeur de produits de sécurité sont signalées comme telles (\cref{chap-contexte}).
+  \item \textbf{Décisions écrites.} Chaque choix important est noté avec sa raison et son coût. Un choix revu plus tard
+        reste visible, avec la date du changement.
+\end{enumerate}
+
+Ces garde-fous réduisent le risque d'erreur sans le supprimer : un test ne vérifie que ce qu'il teste, et une source
+peut elle-même se tromper. L'auteur reste responsable du contenu de ce rapport.
+
+\section{Plan du rapport}
+
+Le \cref{chap-contexte} présente la menace interne, les chiffres publiés et leurs limites, les travaux faits sur le même
+jeu de données et le projet de référence du module. Le \cref{chap-besoins} décrit les utilisateurs, les exigences et le
+périmètre. Le \cref{chap-donnees} présente les données, leurs volumes, leur corrigé et leurs biais. Le \chapArchitecture{}
+décrit l'architecture d'ensemble et le rôle de chaque outil. Le \chapIngestion{} traite de l'ingestion des trois sources,
+dont la capture des changements de la base RH. Le \chapTraitements{} détaille les couches Bronze, Silver et Gold, la
+qualité des données et la pseudonymisation. Le \chapEntrepot{} présente l'entrepôt en étoile, le cube et les
+indicateurs. Le \chapModele{} décrit le modèle, son évaluation et le choix du seuil. Le \chapTempsReel{} montre la
+détection en temps réel et les alertes. Le \chapOrchestration{} présente l'orchestration, la supervision et les tableaux
+de bord. Le \cref{chap-droit} examine le droit et l'éthique. Le \chapTests{} rassemble les tests et les résultats mesurés.
+Le \chapConclusion{} conclut et présente les limites et les suites possibles.

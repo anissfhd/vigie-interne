@@ -1,0 +1,34 @@
+# Rapport et présentation de VigieInterne. Dans ce dossier : latexmk -pdf (les deux documents) ou latexmk -pdf rapport.tex.
+# Les chiffres mesurés viennent de commun/mesures.tex, produit depuis la racine du dépôt par : python outils/mesures_latex.py
+
+$pdf_mode = 1;      # pdflatex
+$bibtex_use = 2;    # biber, appelé quand le document utilise biblatex
+$pdflatex = 'pdflatex -interaction=nonstopmode -file-line-error -synctex=1 %O %S';
+@default_files = grep { -e $_ } ('rapport.tex', 'presentation.tex');
+$clean_ext = 'rapport-chapitres.aux nav snm vrb run.xml synctex.gz';
+
+# Liste des chapitres présents, dans l'ordre de leur numéro (chapitres/NN-nom.tex), et des annexes (chapitres/annexe-nom.tex).
+# Le rapport se compile ainsi même si un chapitre manque encore, et un chapitre ajouté est pris sans modifier rapport.tex.
+# 00 est réservé aux pages liminaires. Si deux fichiers portent le même numéro, le nom le plus court est le chapitre.
+{
+    my (%par_numero, @lignes);
+    for my $fichier (glob('chapitres/[0-9][0-9]-*.tex')) {
+        my ($numero) = $fichier =~ m{chapitres/([0-9]{2})-};
+        push @{ $par_numero{$numero} }, $fichier unless $numero eq '00';
+    }
+    for my $numero (sort keys %par_numero) {
+        my @candidats = sort { length($a) <=> length($b) or $a cmp $b } @{ $par_numero{$numero} };
+        warn "latexmkrc : plusieurs fichiers pour le chapitre $numero, seul $candidats[0] est inclus\n" if @candidats > 1;
+        (my $nom = $candidats[0]) =~ s{^chapitres/|\.tex$}{}g;
+        push @lignes, "\\chapitre{$nom}";
+    }
+    for my $fichier (sort glob('chapitres/annexe-*.tex')) {
+        (my $nom = $fichier) =~ s{^chapitres/|\.tex$}{}g;
+        push @lignes, "\\annexe{$nom}";
+    }
+    if (open(my $liste, '>', 'rapport-chapitres.aux')) {
+        print $liste "% Fichier produit par latexmkrc (liste des chapitres presents) : ne pas modifier.\n", map { "$_\n" } @lignes;
+        close($liste);
+    }
+    warn "latexmkrc : commun/mesures.tex absent, les mesures s'afficheront en rouge\n" unless -e 'commun/mesures.tex';
+}
