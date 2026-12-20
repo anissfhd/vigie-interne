@@ -39,6 +39,7 @@ x-env-spark: &env_spark
   VIGIE_PG_ROLE: vigie_traitements
   VIGIE_PG_MDP: ${MDP_PG_TRAITEMENTS:?}
   VIGIE_CLE_POSTES: ${CLE_POSTES:?}
+  VIGIE_CLE_REGISTRE: ${CLE_REGISTRE:?}   # effacement : retrouve dans Bronze RH l'identifiant en clair d'une personne effacée
   MLFLOW_TRACKING_URI: postgresql+psycopg2://mlflow:${MDP_PG_MLFLOW:?}@postgres:5432/mlflow
   GIT_PYTHON_REFRESH: quiet
 
