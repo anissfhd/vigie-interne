@@ -69,7 +69,10 @@ class Rejeu:
             outils.postes_publies(self.dossier.postes(), self.effaces), publies)
         avancement = self.base.avancement()
         self.repris = any(n or termine for n, termine in avancement.values())
+        debut = self.montre()
         self.barriere.au_depart()
+        self.attente_depart = self.montre() - debut
+        self.debut_envoi = self.montre()
         for mois in self.dossier.mois():
             confirmees, termine = avancement.get(mois, (0, False))
             if termine:
@@ -81,6 +84,7 @@ class Rejeu:
             self.bilan.termine = True
         self.calendrier.atteindre(self.fin)
         self.emetteur.vider()
+        self.duree_envoi = self.montre() - self.debut_envoi
         return self.bilan
 
     def _mois(self, mois: str, confirmees: int) -> bool:
@@ -204,7 +208,9 @@ def main(argv=None, *, topics: kafka.Topics | None = None, barriere=None, emette
     duree = time.monotonic() - debut
     etat = "historique complet envoyé" if bilan.termine else f"arrêt au temps métier {bilan.arret or rejeu.fin}"
     print(f"{etat} : {bilan.messages} messages, {bilan.ignores} ligne(s) d'employés effacés ignorée(s), "
-          f"{rejeu.calendrier.lignes_rh} ligne(s) RH écrite(s), {rejeu.calendrier.postes_envoyes} poste(s) publié(s), {duree:.1f} s")
+          f"{rejeu.calendrier.lignes_rh} ligne(s) RH écrite(s), {rejeu.calendrier.postes_envoyes} poste(s) publié(s), {duree:.1f} s "
+          f"(dont {rejeu.attente_depart:.1f} s d'attente de Debezium au départ et {rejeu.calendrier.duree_rh:.1f} s pour les "
+          f"changements RH)")
     if bilan.termine and not rejeu.repris and options.facteur == 0:
         # Seul un rejeu complet, d'une traite et au plus vite, donne des chiffres comparables pour le rapport.
         outils.deposer_mesures("sources_rejeu", {
@@ -213,7 +219,9 @@ def main(argv=None, *, topics: kafka.Topics | None = None, barriere=None, emette
             "sources_rejeu_nb_lignes_rh": rejeu.calendrier.lignes_rh,
             "sources_rejeu_nb_postes": rejeu.calendrier.postes_envoyes,
             "sources_rejeu_duree_s": {"valeur": round(duree, 1), "decimales": 1, "unite": "s"},
-            "sources_rejeu_debit": {"valeur": round(bilan.messages / max(duree, 1e-9)), "decimales": 0},
+            "sources_rejeu_attente_depart_s": {"valeur": round(rejeu.attente_depart, 1), "decimales": 1, "unite": "s"},
+            "sources_rejeu_attente_rh_s": {"valeur": round(rejeu.calendrier.duree_rh, 1), "decimales": 1, "unite": "s"},
+            "sources_rejeu_debit": {"valeur": round(bilan.messages / max(rejeu.duree_envoi, 1e-9)), "decimales": 0},
             "sources_rejeu_octets_moyens": {"valeur": round(emetteur.octets / max(emetteur.envoyes, 1), 1), "decimales": 0}})
     else:
         print("(rejeu partiel, repris ou ralenti : mesures du rapport non déposées)")

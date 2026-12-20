@@ -3,6 +3,7 @@
 # amorçage deux fois, copie initiale et modification portées par Debezium sans les colonnes exclues, rejeu jusqu'à une
 # date avec la vraie barrière CDC (garantie G1), puis effacement d'un employé.
 # Lancé depuis la racine du dépôt après « ./vigie.sh initialiser » ; le workflow arrête et supprime tout ensuite.
+# Attention : donnees/essai est recréé (jeu fictif seulement).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 

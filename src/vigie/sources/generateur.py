@@ -10,13 +10,18 @@ relancer le générateur ne remonte jamais le temps.
 
 --menace ajoute un scénario de menace (contrat.scenario_menace) sur une cible de démonstration encore active, sans droit
 USB et jamais utilisée. La vérité est écrite dans <VIGIE_DONNEES>/<VIGIE_JEU>/journaux/verite_demo.csv, jamais dans Kafka.
-Ctrl-C (ou docker stop) arrête proprement : ce qui est parti est confirmé par Kafka avant la sortie.
+Ctrl-C (ou docker stop) arrête proprement : ce qui est parti est confirmé par Kafka avant la sortie. Lancé par
+« ./vigie.sh outil » (docker exec sans terminal), Ctrl-C n'atteint pas le programme : l'arrêter alors avec
+« ./vigie.sh outil vigie.sources.generateur --arreter », qui lui envoie le même signal.
 """
 from __future__ import annotations
 
 import argparse
+import os
 import re
+import signal
 import sys
+import tempfile
 import time
 import traceback
 from dataclasses import dataclass, field
@@ -36,6 +41,7 @@ LECTURE_FIN = 50          # derniers messages lus par partition pour retrouver l
 MENACE_APRES_MIN = 30     # sans --menace-a, la menace commence 30 minutes métier après le départ
 AFFICHAGE_S = 10.0
 HEURE = re.compile(r"([01][0-9]|2[0-3]):([0-5][0-9])")
+FICHIER_PID = Path(tempfile.gettempdir()) / "vigie-generateur.pid"  # dans le conteneur : partagé par les docker exec
 
 
 class Refus(ValueError):
@@ -125,7 +131,8 @@ class Generateur:
         modeles, dernier_jour = self.dossier.modeles(), self.dossier.dernier_jour_modele
         if self.barriere is not None:
             self.barriere.au_depart()
-        self.reel_initial = self.dernier_affichage = self.montre()
+        self.horloge = contrat.Horloge(self.debut, self.facteur, self.montre())
+        self.dernier_affichage = self.montre()
         jour, premier = self.debut.date(), outils.texte(self.debut)
         try:
             while True:
@@ -177,9 +184,8 @@ class Generateur:
     def _attendre(self, instant: datetime) -> None:
         """Attend que l'horloge commune atteigne `instant`, en traitant les accusés de réception de Kafka."""
         if self.facteur > 0:
-            cible = self.reel_initial + (instant - self.debut).total_seconds() / self.facteur
-            while (reste := cible - self.montre()) > 0:
-                self.emetteur.attendre(min(reste, 1.0))
+            while (ecart := (instant - self.horloge.lire(self.montre())).total_seconds()) > 0:
+                self.emetteur.attendre(min(ecart / self.facteur, 1.0))
                 self._afficher()
         self._afficher()
 
@@ -188,7 +194,7 @@ class Generateur:
         if maintenant - self.dernier_affichage < AFFICHAGE_S:
             return
         self.dernier_affichage = maintenant
-        courant = self.debut + timedelta(seconds=(maintenant - self.reel_initial) * self.facteur) if self.facteur > 0 else None
+        courant = self.horloge.lire(maintenant) if self.facteur > 0 else None
         temps = outils.texte(courant) if courant else self.bilan.dernier
         self.sortie(f"{temps} | {self.bilan.messages} messages envoyés, dont {self.bilan.menace} de menace")
 
@@ -208,7 +214,24 @@ def analyseur() -> argparse.ArgumentParser:
     a.add_argument("--cible", help="employé visé par la menace (défaut : tirage parmi cibles_demo.csv)")
     a.add_argument("--copies", type=int, default=18, help="copies de fichiers de la menace (défaut : 18)")
     a.add_argument("--dossier", type=Path, help="dossier préparé (défaut : <VIGIE_DONNEES>/<VIGIE_JEU>/prepare)")
+    a.add_argument("--arreter", action="store_true", help="arrête proprement le générateur qui tourne dans ce conteneur")
     return a
+
+
+def arreter() -> int:
+    """Envoie Ctrl-C (SIGINT) au générateur en marche : il confirme ses envois et écrit la vérité avant de sortir."""
+    try:
+        pid = int(FICHIER_PID.read_text(encoding="utf-8"))
+        # Un fichier resté après un arrêt brutal peut désigner un autre programme : vérifier avant d'envoyer le signal.
+        if b"vigie.sources.generateur" not in Path(f"/proc/{pid}/cmdline").read_bytes():
+            raise ProcessLookupError(pid)
+        os.kill(pid, signal.SIGINT)
+    except (OSError, ValueError):
+        FICHIER_PID.unlink(missing_ok=True)
+        print("aucun générateur en marche dans ce conteneur")
+        return 0
+    print(f"arrêt demandé au générateur (processus {pid}) : il confirme ses envois, puis s'arrête")
+    return 0
 
 
 def preparer_menace(options, dossier: Dossier, base, coffre: dict, effaces: set[str], debut: datetime) -> list[dict]:
@@ -229,6 +252,8 @@ def preparer_menace(options, dossier: Dossier, base, coffre: dict, effaces: set[
 
 def main(argv=None, *, topics: kafka.Topics | None = None, barriere=None) -> int:
     options = analyseur().parse_args(argv)
+    if options.arreter:
+        return arreter()
     if options.facteur < 0 or (options.facteur == 0 and options.heures is None and options.jusqu_au is None):
         print("ERREUR : --facteur positif ; avec --facteur 0, donner --heures ou --jusqu-au", file=sys.stderr)
         return 2
@@ -266,12 +291,16 @@ def main(argv=None, *, topics: kafka.Topics | None = None, barriere=None) -> int
         print(f"départ au temps métier {outils.texte(debut)}, facteur {options.facteur:g}"
               + (f", fin à {outils.texte(fin)}" if fin else ", jusqu'à Ctrl-C"))
         generateur = Generateur(dossier, base, kafka.Emetteur(), barriere, topics, debut, fin, options.facteur, coffre, effaces, menace)
+        FICHIER_PID.write_text(str(os.getpid()), encoding="utf-8")
         with outils.arret_propre():
             try:
                 bilan = generateur.executer()
             except KeyboardInterrupt:
                 bilan = generateur.bilan
                 print("arrêt demandé")
+            finally:
+                if FICHIER_PID.exists() and FICHIER_PID.read_text(encoding="utf-8") == str(os.getpid()):
+                    FICHIER_PID.unlink()
     except Refus as erreur:
         print(f"ERREUR : {erreur}", file=sys.stderr)
         return 2

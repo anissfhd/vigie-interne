@@ -1,11 +1,16 @@
 """Générateur : journées simulées, départ après le temps métier atteint, scénario de menace et vérité de démonstration."""
 import argparse
+import io
 import os
+import tempfile
 import unittest
+from contextlib import redirect_stdout
 from datetime import datetime, timedelta
+from pathlib import Path
+from unittest import mock
 
 import fabrique
-from sources_faux import FausseBarriere, FausseBase, FauxEmetteur, copie_du_jeu, ouvrir
+from sources_faux import FausseBarriere, FausseBase, FausseMontre, FauxEmetteur, copie_du_jeu, ouvrir
 from vigie import pseudo
 from vigie.sources import amorcer, contrat, generateur, outils
 from vigie.sources.dossier import Dossier
@@ -31,6 +36,14 @@ class TestOptions(unittest.TestCase):
         depart = datetime(2010, 7, 1, 22, 30)
         self.assertEqual(generateur.resoudre((22, 30), depart), depart)
         self.assertEqual(generateur.resoudre((7, 0), depart), datetime(2010, 7, 2, 7, 0))
+
+
+class TestArret(unittest.TestCase):
+    def test_sans_generateur_en_marche(self):
+        sortie = io.StringIO()
+        with mock.patch.object(generateur, "FICHIER_PID", Path(tempfile.mkdtemp()) / "absent.pid"), redirect_stdout(sortie):
+            self.assertEqual(generateur.main(["--arreter"]), 0)
+        self.assertIn("aucun générateur", sortie.getvalue())
 
 
 class TestDepart(unittest.TestCase):
@@ -141,6 +154,19 @@ class TestSimulation(unittest.TestCase):
         cles_kafka = {c.decode() for (c, _), m in zip(self.emetteur.du_topic(TOPICS.activites), self.messages)
                       if m["id_evenement"] in self.simulation.ids_menace}
         self.assertEqual(cles_kafka, {self.coffre[self.cible][0]})
+
+    def test_l_horloge_commune_fixe_la_cadence(self):
+        montre = FausseMontre()
+        emetteur = FauxEmetteur(montre)
+        debut, fin = datetime(2010, 7, 5, 8, 0), datetime(2010, 7, 5, 14, 0)
+        simulation = generateur.Generateur(self.dossier, self.base, emetteur, None, TOPICS, debut, fin, 3600.0, self.coffre,
+                                           set(), publies={}, sortie=silence, montre=montre)
+        depart = montre()
+        bilan = simulation.executer()
+        self.assertGreater(bilan.messages, 0)
+        ecoule = (datetime.fromisoformat(bilan.dernier) - debut).total_seconds() / 3600.0
+        self.assertGreaterEqual(montre() - depart, ecoule)
+        self.assertLess(montre() - depart, ecoule + 1.0)
 
 
 if __name__ == "__main__":

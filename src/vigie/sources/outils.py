@@ -6,6 +6,7 @@ import argparse
 import csv
 import json
 import signal
+import time
 from collections.abc import Callable, Iterable
 from contextlib import contextmanager
 from datetime import datetime
@@ -93,6 +94,7 @@ class Calendrier:
         self.publies = dict(publies)  # dernière valeur de chaque poste déjà dans ref.postes
         self.rang_rh = self.rang_postes = 0
         self.lignes_rh = self.postes_envoyes = 0
+        self.duree_rh = 0.0
 
     def prochaine_date(self) -> str | None:
         """Prochaine date d'effet encore à appliquer, ou None."""
@@ -105,10 +107,12 @@ class Calendrier:
 
     def atteindre(self, instant: str) -> None:
         while self.rang_rh < len(self.groupes) and self.groupes[self.rang_rh][0] <= instant:
+            debut = time.monotonic()
             self.barriere.noter()
             _, modifies = self.base.ecrire(changements=self.groupes[self.rang_rh][1])
             self.barriere.attendre(modifies)
             self.lignes_rh += len(modifies)
+            self.duree_rh += time.monotonic() - debut  # prix de la garantie G1 pendant le rejeu
             self.rang_rh += 1
         envoyes = 0
         while self.rang_postes < len(self.postes) and self.postes[self.rang_postes][0] <= instant:
