@@ -1,11 +1,9 @@
 # Vérifie sur une machine temporaire que les données réelles se téléchargent et s'extraient.
 # Les données ne sont ni enregistrées dans le dépôt, ni mises en cache, ni jointes aux résultats (licence).
 name: Données réelles
+# Lancement à la main seulement. Le journal ne doit jamais citer un fichier ni une valeur du jeu : il est visible par tous.
 on:
   workflow_dispatch:
-  push:
-    branches: [realisation]
-    paths: [.github/workflows/donnees.yml, scripts/extraire_donnees.sh]
 permissions:
   contents: read
 concurrency:
@@ -25,7 +23,7 @@ jobs:
       - name: Téléchargement et extraction
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq lbzip2 > /dev/null
-          time TAR_OPTIONS=-v bash scripts/extraire_donnees.sh 2>&1 | while IFS= read -r ligne; do printf '%(%H:%M:%S)T %s\n' -1 "$ligne"; done
+          time bash scripts/extraire_donnees.sh 2>&1 | while IFS= read -r ligne; do printf '%(%H:%M:%S)T %s\n' -1 "$ligne"; done
       - name: Contenu
         run: |
           cd donnees/cert/brut
