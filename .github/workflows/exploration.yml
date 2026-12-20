@@ -1,0 +1,47 @@
+# Prépare les vraies données et vérifie les hypothèses du projet, sans ouvrir la période de test.
+# Seuls des totaux sortent de la machine : ni cache, ni fichier de données (licence du jeu).
+name: Exploration
+on:
+  workflow_dispatch:
+  push:
+    branches: [realisation]
+    paths: [.github/workflows/exploration.yml, outils/exploration.py]
+permissions:
+  contents: read
+concurrency:
+  group: exploration
+  cancel-in-progress: true
+jobs:
+  explorer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.12"}
+      - run: pip install --quiet numpy==2.2.6 scipy==1.15.3 scikit-learn==1.6.1
+      - name: Essai sur le jeu fictif
+        run: |
+          export PYTHONPATH=src
+          python -m vigie.sources.jeu_essai --sortie donnees/essai
+          python -m vigie.sources.preparer --brut donnees/essai/brut --sortie donnees/essai/prepare --conf donnees/essai/conf.json
+          python outils/exploration.py --prepare donnees/essai/prepare --conf conf/essai.json --sortie essai.json | head -8
+      - name: Téléchargement
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lbzip2 > /dev/null
+          bash scripts/extraire_donnees.sh && rm donnees/cert/archives/r4.2.tar.bz2
+      - name: Préparation des vraies données
+        run: PYTHONPATH=src /usr/bin/time -f "%e s, %M Ko" python -m vigie.sources.preparer --brut donnees/cert/brut --sortie donnees/cert/prepare --conf conf/cert.json
+        continue-on-error: true
+      - name: Exploration
+        run: |
+          /usr/bin/time -f "%e s, %M Ko" python outils/exploration.py --prepare donnees/cert/prepare --conf conf/cert.json --sortie exploration.json
+          python - <<'PY'
+          import json
+          m = json.load(open("donnees/cert/prepare/manifeste.json", encoding="utf-8"))
+          json.dump({k: m[k] for k in ("valide", "reperes", "messages", "par_mois", "mouvements_rh", "changements_rh", "controles")},
+                    open("preparation.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+          PY
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: exploration, path: "exploration.json\npreparation.json", retention-days: 30}
