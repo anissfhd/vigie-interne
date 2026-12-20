@@ -7,6 +7,7 @@ tests/spark/test_signaux.py le vérifie ligne par ligne. Une alerte réunit TOUS
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 
 import pandas as pd
 from pyspark.sql import DataFrame
@@ -21,9 +22,14 @@ POUR_EXPLIQUER = ("exces_usb", "usb_24h", "usb_habitude", "rarete_usb", "hors_ho
                   "rarete_poste", "rarete_executable", "exces_copies", "copies_24h", "copies_habitude")
 
 
-@F.pandas_udf("string")
-def _expliquer(lignes: pd.DataFrame) -> pd.Series:
+def _expliquer_lot(lignes: pd.DataFrame) -> pd.Series:
     return pd.Series([json.dumps(expliquer(ligne), ensure_ascii=False) for ligne in lignes.to_dict("records")])
+
+
+@lru_cache
+def _expliquer():
+    """Créée à la demande : Spark 4 refuse de déclarer une fonction pandas avant d'avoir une session."""
+    return F.pandas_udf(_expliquer_lot, "string")
 
 
 def motifs(score: F.Column, seuil: float, jours_observation: int = JOURS_OBSERVATION) -> F.Column:
@@ -49,7 +55,7 @@ def signaux(notees: DataFrame, en_service: EnService, reglage: str, jours_observ
     return (avec
             .withColumn("id_alerte", id_alerte(F.col("employe_pseudo"), F.to_date("horodatage"), reglage))
             .withColumn("version_modele", F.lit(en_service.version_modele))
-            .withColumn("explication", _expliquer(F.struct(*[F.col(c) for c in POUR_EXPLIQUER]))))
+            .withColumn("explication", _expliquer()(F.struct(*[F.col(c) for c in POUR_EXPLIQUER]))))
 
 
 def id_alerte(employe: F.Column, jour: F.Column, reglage: str) -> F.Column:
