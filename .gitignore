@@ -1,0 +1,29 @@
+# Données CERT r4.2 : la licence livrée dans l'archive interdit la redistribution
+donnees/
+*.tar.bz2
+
+# Secrets et configuration locale
+.env
+
+# Python
+__pycache__/
+.pytest_cache/
+.venv/
+
+# LaTeX : fichiers intermédiaires
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.log
+*.lot
+*.nav
+*.out
+*.run.xml
+*.snm
+*.synctex.gz
+*.toc
+*.vrb
