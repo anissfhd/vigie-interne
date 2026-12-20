@@ -205,9 +205,9 @@ def preparer(brut: Path, sortie: Path, conf: dict) -> dict:
     """Produit tous les fichiers de `sortie` et rend le manifeste, écrit en dernier."""
     attendu, controles = conf["attendu"], []
 
-    def controler(code: str, nom: str, obtenu, voulu, reussi: bool | None = None, bloquant: bool = True) -> None:
+    def controler(code: str, nom: str, obtenu, voulu, reussi: bool | None = None, bloquant: bool = True, detail=None) -> None:
         controles.append({"code": code, "controle": nom, "attendu": voulu, "obtenu": obtenu,
-                          "reussi": obtenu == voulu if reussi is None else reussi, "bloquant": bloquant})
+                          "reussi": obtenu == voulu if reussi is None else reussi, "bloquant": bloquant, "detail": detail})
 
     sortie.mkdir(parents=True, exist_ok=True)
     (sortie / "manifeste.json").unlink(missing_ok=True)  # une préparation interrompue ne doit pas sembler valide
@@ -247,7 +247,13 @@ def preparer(brut: Path, sortie: Path, conf: dict) -> dict:
               r.derniere_activite.keys() <= initiaux and len(initiaux) == attendu["employes"])
     controler("P7", "annuaires, départs, arrivées, modifications",
               [len(annuaires), mouvements["departs"], mouvements["arrivees"], mouvements["modifications"]], attendu["annuaire"])
-    controler("P8", "employés actifs après la date d'effet de leur départ", len(actifs_apres), 0)
+    # Un compte utilisé après la date de départ n'empêche pas d'avancer : c'est ce que la règle « compte_parti » doit signaler.
+    malveillants = {e.coupable for e in enquetes}
+    retards = [(datetime.fromisoformat(r.derniere_activite[e]) - datetime.fromisoformat(departs[e]["date_effet"])).days
+               for e in actifs_apres]
+    controler("P8", "employés actifs après la date d'effet de leur départ", len(actifs_apres), 0, bloquant=False, detail={
+        "retard_max_jours": max(retards, default=0), "parmi_les_malveillants": len(malveillants & set(actifs_apres)),
+        "mois_de_depart": sorted(departs[e]["mois_depart"] for e in actifs_apres)})
     controler("P9", "départs dont la dernière activité tombe dans le mois du départ", bon_mois, len(departs), bloquant=False)
     controler("P10", "postes attribués, conflits, postes partagés", [attribues, conflits, len(postes) - attribues], attendu["postes"],
               conflits <= attendu["postes"][1], bloquant=True)

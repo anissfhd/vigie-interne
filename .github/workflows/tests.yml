@@ -1,15 +1,22 @@
-# Tests sur des données fictives : Python pur d'un côté, Spark de l'autre, en même temps.
+# Tests sur des données fictives, jamais sur CERT. Trois tâches en même temps :
+# - python : tous les tests sans Spark ;
+# - spark : tests Spark, avec un vrai PostgreSQL (bases et rôles du projet) et un vrai Kafka à côté ;
+# - plateforme : scripts tests/integration/*.sh, qui démarrent eux-mêmes les conteneurs du projet.
+# Sur une branche essai/<nom>, seuls les tests Spark et les scripts dont le nom commence par <nom> sont lancés.
 name: Tests
 on:
   workflow_dispatch:
   push:
-    branches: [realisation, main]
-    paths: [src/**, tests/**, conf/**, outils/**, infra/spark/exigences-*.txt, .github/workflows/tests.yml]
+    branches: [realisation, main, "essai/**"]
+    paths: [src/**, tests/**, conf/**, outils/**, dags/**, infra/**, compose.yaml, modes/**, vigie.sh, .env.exemple,
+            .github/workflows/tests.yml]
 permissions:
   contents: read
 concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
+env:
+  PREFIXE: ${{ startsWith(github.ref_name, 'essai/') && format('{0}', github.ref_name) || '' }}
 jobs:
   python:
     runs-on: ubuntu-24.04
@@ -18,29 +25,111 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: {python-version: "3.12"}
-      - run: pip install --quiet numpy==2.2.6 cryptography==45.0.5 PyYAML==6.0.2
+      - run: pip install --quiet numpy==2.2.6 cryptography==45.0.5 PyYAML==6.0.2 requests==2.32.4
       - run: PYTHONPATH=src python -m unittest discover -s tests
+
   spark:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 40
+    env:
+      VIGIE_PG_HOTE: 127.0.0.1
+      VIGIE_PG_PORT: "15432"
+      VIGIE_PG_ROLE: vigie_traitements
+      VIGIE_PG_MDP: essai
+      VIGIE_PG_MDP_ADMIN: essai
+      VIGIE_KAFKA: 127.0.0.1:9092
+      TZ: UTC
     steps:
       - uses: actions/checkout@v7
+      - name: Choix des tests
+        id: choix
+        run: |
+          nom=${PREFIXE#essai/}
+          cd tests/spark
+          if [ -n "$nom" ]; then fichiers=$(ls test_${nom}*.py 2>/dev/null | tr '\n' ' ' || true); else fichiers=$(ls test_*.py | tr '\n' ' '); fi
+          echo "Tests Spark retenus : ${fichiers:-aucun}"
+          echo "fichiers=$fichiers" >> "$GITHUB_OUTPUT"
+      - name: PostgreSQL et Kafka
+        if: steps.choix.outputs.fichiers != ''
+        run: |
+          mdp=(-e MDP_PG_RH=essai -e MDP_PG_CDC=essai -e MDP_PG_TRAITEMENTS=essai -e MDP_PG_AIRFLOW=essai
+               -e MDP_PG_MLFLOW=essai -e MDP_PG_SUPERSET=essai -e MDP_PG_LECTURE=essai)
+          docker run -d --name postgres -p 127.0.0.1:15432:5432 -e POSTGRES_USER=vigie_admin -e POSTGRES_PASSWORD=essai \
+            -e POSTGRES_DB=rh "${mdp[@]}" -v "$PWD/infra/postgres:/docker-entrypoint-initdb.d:ro" \
+            "$(grep -o 'postgres:16[^ ]*' compose.yaml | head -n 1)" -c wal_level=logical -c timezone=UTC -c max_connections=100
+          docker run -d --name kafka -p 127.0.0.1:9092:9092 -e KAFKA_NODE_ID=1 -e KAFKA_PROCESS_ROLES=broker,controller \
+            -e KAFKA_CONTROLLER_QUORUM_VOTERS=1@localhost:9093 -e KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLEUR \
+            -e KAFKA_LISTENERS=INTERNE://:9092,CONTROLEUR://:9093 -e KAFKA_ADVERTISED_LISTENERS=INTERNE://127.0.0.1:9092 \
+            -e KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=INTERNE:PLAINTEXT,CONTROLEUR:PLAINTEXT -e KAFKA_INTER_BROKER_LISTENER_NAME=INTERNE \
+            -e KAFKA_AUTO_CREATE_TOPICS_ENABLE=false -e KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1 -e KAFKA_OFFSETS_TOPIC_NUM_PARTITIONS=1 \
+            -e KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1 -e KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1 \
+            -e KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS=0 -e "KAFKA_HEAP_OPTS=-Xms512m -Xmx512m" \
+            "$(grep -o 'apache/kafka:[^ ]*' compose.yaml | head -n 1)"
       - uses: actions/setup-python@v7
+        if: steps.choix.outputs.fichiers != ''
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: infra/spark/exigences-*.txt
+      - uses: actions/cache@v6
+        if: steps.choix.outputs.fichiers != ''
+        with:
+          path: ~/.ivy2*
+          key: ivy-${{ hashFiles('tests/spark/commun.py') }}
       - name: Installation
+        if: steps.choix.outputs.fichiers != ''
         run: |
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
-          time pip install --quiet -r infra/spark/exigences-outils.txt -r infra/spark/exigences-spark.txt
+          pip install --quiet -r infra/spark/exigences-outils.txt -r infra/spark/exigences-spark.txt
+          for i in $(seq 90); do docker exec postgres pg_isready -q -h 127.0.0.1 -U vigie_admin -d analytics && break; sleep 2; done
+          docker exec postgres psql -q -h 127.0.0.1 -U vigie_admin -d analytics -c "SELECT count(*) AS versions FROM supervision.versions_actives"
+          for i in $(seq 60); do (echo > /dev/tcp/127.0.0.1/9092) 2>/dev/null && break; sleep 2; done
       - name: Tests Spark
+        if: steps.choix.outputs.fichiers != ''
         run: |
           cd tests/spark
           code=0
-          for essai in test_*.py; do
+          for essai in ${{ steps.choix.outputs.fichiers }}; do
             echo "::group::$essai"
-            /usr/bin/time -f "%e s, %M Ko au plus pour un processus" python "$essai" || code=1
+            /usr/bin/time -f "%e s, %M Ko au plus pour un processus" python "$essai" || { code=1; echo "::error::$essai a échoué"; }
+            echo "::endgroup::"
+          done
+          exit $code
+      - name: Journaux des conteneurs en cas d'échec
+        if: failure()
+        run: for c in postgres kafka; do echo "::group::$c"; docker logs --tail 150 "$c" 2>&1; echo "::endgroup::"; done
+
+  plateforme:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Choix des scripts
+        id: choix
+        run: |
+          nom=${PREFIXE#essai/}
+          if [ -n "$nom" ]; then scripts=$(ls tests/integration/${nom}*.sh 2>/dev/null | tr '\n' ' ' || true)
+          else scripts=$(ls tests/integration/*.sh 2>/dev/null | tr '\n' ' ' || true); fi
+          echo "Scripts retenus : ${scripts:-aucun}"
+          echo "scripts=$scripts" >> "$GITHUB_OUTPUT"
+      - name: Place sur le disque
+        if: steps.choix.outputs.scripts != ''
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift
+          df -h / | tail -n 1
+      - name: Secrets de test et images
+        if: steps.choix.outputs.scripts != ''
+        run: |
+          ./vigie.sh initialiser
+          ./vigie.sh construire
+      - name: Scripts d'intégration
+        if: steps.choix.outputs.scripts != ''
+        run: |
+          code=0
+          for script in ${{ steps.choix.outputs.scripts }}; do
+            echo "::group::$script"
+            timeout 25m bash "$script" || { code=1; echo "::error::$script a échoué"; ./vigie.sh compose --profile '*' ps -a; ./vigie.sh compose --profile '*' logs --tail 80; }
+            ./vigie.sh compose --profile '*' down -v --remove-orphans >/dev/null 2>&1 || true
             echo "::endgroup::"
           done
           exit $code
