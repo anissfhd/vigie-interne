@@ -1,0 +1,26 @@
+\begin{titlepage}
+  \raggedright
+  \begin{tikzpicture}[remember picture, overlay]
+    \fill[nuit] (current page.north west) rectangle ([xshift=10mm]current page.south west);
+    \fill[ambre] ([xshift=10mm]current page.north west) rectangle ([xshift=11.5mm]current page.south west);
+  \end{tikzpicture}%
+  {\Large\bfseries\color{nuit}\infosEcole\par}
+  {\large\color{ardoise}\infosFiliere\par}
+  \vspace{4.5cm}
+  {\large\bfseries\color{ambre}RAPPORT DE PROJET\par}
+  \vspace{5mm}
+  {\fontsize{36}{42}\selectfont\bfseries\color{nuit}VigieInterne\par}
+  \vspace{5mm}
+  {\LARGE\color{ardoise}Plateforme Big Data de détection\\des menaces internes en entreprise\par}
+  \vspace{9mm}
+  {\color{ambre}\rule{5cm}{1.5pt}\par}
+  \vspace{9mm}
+  {\large\color{nuit}Module : \infosModule\par}
+  \vfill
+  \begin{tabularx}{\linewidth}{@{}XX@{}}
+    \color{ardoise}Réalisé par & \color{ardoise}Encadré par \\[3pt]
+    \large\bfseries\color{nuit}\infosAuteurs & \large\bfseries\color{nuit}\infosEncadrant
+  \end{tabularx}
+  \par\vspace{1.4cm}
+  {\color{ardoise}Soutenance : \infosDate\hfill Année universitaire \infosAnnee\par}
+\end{titlepage}

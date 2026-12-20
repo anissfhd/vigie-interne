@@ -1,0 +1,19 @@
+% Habillage des diapositives.
+\usetheme[progressbar=frametitle, numbering=fraction, block=fill]{metropolis}
+\usepackage[T1]{fontenc}
+\usepackage[sfdefault, lining]{FiraSans}
+\usepackage[scaled=.9]{FiraMono}
+\usepackage[french]{babel}
+\frenchsetup{StandardLists=true}
+\usepackage{booktabs, tabularx, graphicx, appendixnumberbeamer}
+\graphicspath{{figures/}}
+\input{commun/style}
+\setbeamercolor{normal text}{fg=nuit, bg=white}
+\setbeamercolor{frametitle}{fg=white, bg=nuit}
+\setbeamercolor{progress bar}{fg=ambre, bg=ambre!25}
+\setbeamercolor{title separator}{fg=ambre}
+\setbeamercolor{alerted text}{fg=ambre}
+\setbeamercolor{block title}{fg=nuit, bg=brume}
+\setbeamercolor{block body}{bg=brume!60}
+% Grand chiffre avec sa légende : \chiffre{valeur}{légende}
+\newcommand{\chiffre}[2]{\begin{minipage}[t]{.3\linewidth}\centering{\usebeamercolor[fg]{alerted text}\LARGE\bfseries #1}\\[2pt]{\small\color{ardoise}#2}\end{minipage}}

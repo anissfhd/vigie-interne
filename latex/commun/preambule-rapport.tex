@@ -1,0 +1,53 @@
+% Mise en page du rapport.
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[french]{babel}
+\frenchsetup{StandardLists=true}
+\usepackage{csquotes}
+\usepackage[margin=2.5cm, headheight=15pt]{geometry}
+\usepackage{microtype, setspace, graphicx, array, booktabs, tabularx, longtable, enumitem, caption, subcaption}
+\usepackage[table]{xcolor}
+\usepackage{listings, titlesec, fancyhdr}
+\input{commun/style}
+\usepackage[most]{tcolorbox}
+\usepackage[backend=biber, style=numeric-comp, sorting=none]{biblatex}
+\addbibresource{bibliographie.bib}
+\usepackage[colorlinks, linkcolor=nuit, urlcolor=ambre, citecolor=sauge, bookmarksnumbered]{hyperref}
+% Étiquettes avec un tiret (\label{fig-architecture}), jamais avec deux-points : babel-french les rend actifs et \cref échoue.
+\usepackage[french, nameinlink]{cleveref}
+
+\graphicspath{{figures/}}
+\setstretch{1.12}
+\setlist{itemsep=3pt, topsep=4pt}
+\captionsetup{font=small, labelfont={bf, color=nuit}}
+
+\titleformat{\chapter}[display]{\normalfont\color{nuit}}
+  {\large\bfseries\color{ambre}\MakeUppercase{\chaptertitlename}\ \thechapter}{4pt}{\huge\bfseries}
+  [\vspace{4pt}{\color{ambre}\titlerule[1.2pt]}]
+\titlespacing*{\chapter}{0pt}{-8pt}{22pt}
+\titleformat{\section}{\normalfont\Large\bfseries\color{nuit}}{\thesection}{.7em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries\color{ardoise}}{\thesubsection}{.7em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{ardoise}\nouppercase{\leftmark}}
+\fancyhead[R]{\small\color{ardoise}VigieInterne}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{.4pt}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize, keywordstyle=\color{nuit}\bfseries,
+  commentstyle=\color{sauge}\itshape, stringstyle=\color{ambre},
+  backgroundcolor=\color{brume}, frame=leftline, framerule=2pt, rulecolor=\color{nuit},
+  numbers=left, numberstyle=\tiny\color{ardoise}, numbersep=8pt, xleftmargin=14pt,
+  breaklines, columns=fullflexible, keepspaces, showstringspaces=false, captionpos=b, tabsize=2,
+  literate={é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {ë}{{\"e}}1 {à}{{\`a}}1 {â}{{\^a}}1 {ç}{{\c c}}1
+    {ù}{{\`u}}1 {û}{{\^u}}1 {î}{{\^i}}1 {ï}{{\"i}}1 {ô}{{\^o}}1 {É}{{\'E}}1 {È}{{\`E}}1 {Ê}{{\^E}}1
+    {À}{{\`A}}1 {Ç}{{\c C}}1 {œ}{{\oe}}1 {’}{{'}}1 {«}{{\guillemotleft}}1 {»}{{\guillemotright}}1
+    {→}{{$\rightarrow$}}1 {≥}{{$\geq$}}1 {≤}{{$\leq$}}1 {×}{{$\times$}}1
+}
+
+\newtcolorbox{aretenir}[1][À retenir]{enhanced, breakable, colback=brume, colframe=nuit, boxrule=0pt,
+  leftrule=3pt, arc=0pt, coltitle=nuit, fonttitle=\bfseries, title={#1}, attach title to upper={\par\smallskip}}
+\newtcolorbox{limite}[1][Limite]{enhanced, breakable, colback=ambre!6, colframe=ambre, boxrule=0pt,
+  leftrule=3pt, arc=0pt, coltitle=ambre, fonttitle=\bfseries, title={#1}, attach title to upper={\par\smallskip}}

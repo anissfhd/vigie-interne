@@ -1,0 +1,32 @@
+% Couleurs, mesures et styles de schémas communs au rapport et à la présentation.
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, backgrounds, babel, calc, fit, positioning, shapes.geometric}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{siunitx}
+\sisetup{locale=FR, group-minimum-digits=4, mode=text,
+  reset-text-family=false, reset-text-series=false, reset-text-shape=false}
+
+\definecolor{nuit}{HTML}{14213D}
+\definecolor{ambre}{HTML}{C2620A}
+\definecolor{ardoise}{HTML}{4A5568}
+\definecolor{brume}{HTML}{EEF1F6}
+\definecolor{sauge}{HTML}{2F7D5B}
+\definecolor{brique}{HTML}{B3261E}
+
+% \mesure{cle} affiche une valeur relevée pendant l'exécution réelle, lue dans commun/mesures.tex.
+% Une valeur absente s'affiche en rouge : aucun chiffre non mesuré ne peut passer inaperçu.
+\newcommand{\definirmesure}[2]{\expandafter\gdef\csname mesure@#1\endcsname{#2}}
+\newcommand{\mesure}[1]{\ifcsname mesure@#1\endcsname\csname mesure@#1\endcsname
+  \else\textcolor{brique}{\textbf{[à mesurer : \detokenize{#1}]}}\fi}
+\InputIfFileExists{commun/mesures.tex}{}{}
+
+\tikzset{
+  bloc/.style={draw=nuit, fill=brume, rounded corners=2pt, align=center, inner sep=5pt, font=\small},
+  bloc fort/.style={bloc, fill=nuit, text=white},
+  bloc alerte/.style={bloc, draw=ambre, fill=ambre!12},
+  stock/.style={cylinder, shape border rotate=90, aspect=.22, draw=nuit, fill=white, align=center, inner sep=4pt, font=\small},
+  groupe/.style={draw=ardoise!60, dashed, rounded corners=4pt, inner sep=8pt},
+  flux/.style={-{Stealth[length=2.2mm]}, thick, draw=ardoise},
+  note/.style={font=\footnotesize, text=ardoise, align=center},
+}
