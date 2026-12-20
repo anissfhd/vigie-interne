@@ -2,6 +2,8 @@
 donnees/
 *.tar.bz2
 
+# Jeu d'essai fictif et fichiers préparés : recréés par les programmes
+
 # Secrets et configuration locale
 .env
 

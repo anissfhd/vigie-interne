@@ -1,0 +1,21 @@
+{
+  "jeu": "cert",
+  "version_corrige": "4.2",
+  "delai_enquete_jours": 14,
+  "attendu": {
+    "lignes": {"logon": 854859, "device": 405380, "file": 445581},
+    "periode": ["2010-01-01T00:00:00", "2011-05-17T23:59:59"],
+    "employes": 1000,
+    "annuaire": [18, 155, 0, 0],
+    "postes": [1000, 10, 100],
+    "corrige": [2993, 70]
+  },
+  "periodes": {
+    "chauffe": ["2010-01-01", "2010-03-01"],
+    "apprentissage": ["2010-03-01", "2010-11-01"],
+    "validation": ["2010-11-01", "2010-12-20"],
+    "attente": ["2010-12-20", "2011-01-24"],
+    "test": ["2011-01-24", "2011-05-18"]
+  },
+  "promotion": {"evenements_min": 50000, "personnes_min": 5}
+}

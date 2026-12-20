@@ -1,0 +1,13 @@
+{
+  "jeu": "essai",
+  "version_corrige": "4.2",
+  "delai_enquete_jours": 14,
+  "periodes": {
+    "chauffe": ["2010-01-01", "2010-03-01"],
+    "apprentissage": ["2010-03-01", "2010-05-01"],
+    "validation": ["2010-05-01", "2010-06-01"],
+    "attente": ["2010-06-01", "2010-06-08"],
+    "test": ["2010-06-08", "2010-07-01"]
+  },
+  "promotion": {"evenements_min": 5000, "personnes_min": 5}
+}
