@@ -22,13 +22,14 @@ def motifs(evenement: dict, variables: dict, contexte: dict, score: float, seuil
     """Raisons de signaler l'événement.
 
     `variables` vient de profil.avancer. `contexte` décrit l'employé À LA DATE de l'événement : statut_employe et usb_autorise.
+    usb_autorise vaut None tant qu'aucune décision sur les droits USB n'existe : la règle ne s'applique pas encore.
     """
     raisons, type_evenement = [], evenement["type_evenement"]
     if score >= seuil and variables["jours_historique"] >= jours_observation:
         raisons.append("score_modele")
     if contexte["statut_employe"] == "parti":
         raisons.append("compte_parti")
-    if type_evenement == "branchement_usb" and not contexte["usb_autorise"]:
+    if type_evenement == "branchement_usb" and contexte["usb_autorise"] is not None and not contexte["usb_autorise"]:
         raisons.append("usb_sans_habilitation")
     if (type_evenement == "connexion" and evenement["relation_poste"] == "autrui" and not variables["est_admin"]
             and variables["hors_horaires_inhabituel"] >= 0.80 and variables["rarete_poste"] >= 0.90):

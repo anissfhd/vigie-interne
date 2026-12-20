@@ -30,6 +30,7 @@ class TestMotifs(unittest.TestCase):
     def test_usb_sans_habilitation(self):
         self.verifier(["usb_sans_habilitation"], evt("branchement_usb"), contexte={"usb_autorise": False})
         self.verifier([], evt("retrait_usb"), contexte={"usb_autorise": False})
+        self.verifier([], evt("branchement_usb"), contexte={"usb_autorise": None})  # droits pas encore décidés
 
     def test_poste_d_un_collegue_hors_horaires(self):
         self.verifier(["poste_autrui_hors_horaires"], evt("connexion", "autrui"))

@@ -117,11 +117,9 @@ jobs:
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift
           df -h / | tail -n 1
-      - name: Secrets de test et images
+      - name: Secrets de test
         if: steps.choix.outputs.scripts != ''
-        run: |
-          ./vigie.sh initialiser
-          ./vigie.sh construire
+        run: ./vigie.sh initialiser  # chaque script construit les images dont il a besoin (./vigie.sh compose build <service>)
       - name: Scripts d'intégration
         if: steps.choix.outputs.scripts != ''
         run: |

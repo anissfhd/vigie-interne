@@ -22,7 +22,7 @@ SIGNAL = ("id_evenement STRING NOT NULL, id_alerte STRING NOT NULL, employe_pseu
 
 ALERTE = ("id_alerte STRING NOT NULL, employe_pseudo STRING NOT NULL, jour DATE NOT NULL, premier_signal_le TIMESTAMP NOT NULL, "
           "dernier_signal_le TIMESTAMP NOT NULL, nb_signaux INT NOT NULL, motifs ARRAY<STRING> NOT NULL, motif_principal STRING NOT NULL, "
-          "score_max DOUBLE NOT NULL, seuil DOUBLE NOT NULL, gravite STRING NOT NULL, id_evenement_declencheur STRING NOT NULL, "
+          "score_max DOUBLE NOT NULL, seuil DOUBLE, gravite STRING NOT NULL, id_evenement_declencheur STRING NOT NULL, "
           "explication STRING, version_modele STRING NOT NULL, origine STRING NOT NULL, calcule_le TIMESTAMP NOT NULL")
 
 TABLES: dict[tuple[str, str], tuple[str, tuple[str, ...]]] = {
@@ -109,7 +109,7 @@ TABLES: dict[tuple[str, str], tuple[str, tuple[str, ...]]] = {
     ("gold", "fait_alertes"): (
         "id_alerte STRING NOT NULL, temps_id INT NOT NULL, employe_sk BIGINT NOT NULL, jour DATE NOT NULL, "
         "premier_signal_le TIMESTAMP NOT NULL, dernier_signal_le TIMESTAMP NOT NULL, nb_signaux INT NOT NULL, score_max DOUBLE NOT NULL, "
-        "seuil DOUBLE NOT NULL, gravite STRING NOT NULL, motif_principal STRING NOT NULL, motifs ARRAY<STRING> NOT NULL, "
+        "seuil DOUBLE, gravite STRING NOT NULL, motif_principal STRING NOT NULL, motifs ARRAY<STRING> NOT NULL, "
         "explication STRING, version_modele STRING NOT NULL, origine STRING NOT NULL", ()),
     ("gold", "cube_activite"): (  # GROUP BY CUBE (mois, departement, type_evenement) ; moins de 5 employés : mesures cachées
         "mois DATE, departement STRING, type_evenement STRING, niveau_agregat INT NOT NULL, masque BOOLEAN NOT NULL, "
