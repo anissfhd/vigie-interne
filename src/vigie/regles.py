@@ -46,23 +46,23 @@ def gravite(raisons, score_max: float, seuil_critique: float) -> str:
     return "moyenne" if par_modele or "usb_sans_habilitation" in raisons else "faible"
 
 
-def identifiant_alerte(employe_hash: str, jour: int, version_variables: str) -> str:
+def identifiant_alerte(employe_pseudo: str, jour: int, version_variables: str) -> str:
     """Identifiant stable : rejouer les mêmes événements ne crée pas de seconde alerte."""
-    return sha256(f"{employe_hash}|{jour}|{version_variables}".encode()).hexdigest()[:16]
+    return sha256(f"{employe_pseudo}|{jour}|{version_variables}".encode()).hexdigest()[:16]
 
 
 def construire_alerte(signaux, seuil_critique: float, version_variables: str) -> dict:
     """Alerte d'un employé pour un jour, recalculée à partir de TOUS ses signaux : le résultat ne dépend pas des lots."""
     signaux = sorted({s["id_evenement"]: s for s in signaux}.values(), key=lambda s: (s["ts"], s["id_evenement"]))
     premier = signaux[0]
-    employe_hash, jour = premier["employe_hash"], premier["ts"] // JOUR
-    if any((s["employe_hash"], s["ts"] // JOUR) != (employe_hash, jour) for s in signaux):
+    employe_pseudo, jour = premier["employe_pseudo"], premier["ts"] // JOUR
+    if any((s["employe_pseudo"], s["ts"] // JOUR) != (employe_pseudo, jour) for s in signaux):
         raise ValueError("une alerte ne réunit que les signaux d'un même employé et d'un même jour")
     raisons = sorted({m for s in signaux for m in s["motifs"]})
     score_max = max(s["score"] for s in signaux)
     return {
-        "id_alerte": identifiant_alerte(employe_hash, jour, version_variables),
-        "employe_hash": employe_hash,
+        "id_alerte": identifiant_alerte(employe_pseudo, jour, version_variables),
+        "employe_pseudo": employe_pseudo,
         "jour": jour,
         "ts_premier_signal": premier["ts"],
         "ts_dernier_signal": signaux[-1]["ts"],

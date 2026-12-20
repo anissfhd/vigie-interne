@@ -1,0 +1,46 @@
+# Tests sur des données fictives : Python pur d'un côté, Spark de l'autre, en même temps.
+name: Tests
+on:
+  workflow_dispatch:
+  push:
+    branches: [realisation, main]
+    paths: [src/**, tests/**, conf/**, outils/**, conteneurs/exigences-spark.txt, .github/workflows/tests.yml]
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.12"}
+      - run: pip install --quiet numpy==2.2.6 cryptography==45.0.5 PyYAML==6.0.2
+      - run: PYTHONPATH=src python -m unittest discover -s tests
+  spark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: conteneurs/exigences-spark.txt
+      - name: Installation
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          time pip install --quiet -r conteneurs/exigences-spark.txt
+      - name: Tests Spark
+        run: |
+          cd tests/spark
+          code=0
+          for essai in test_*.py; do
+            echo "::group::$essai"
+            /usr/bin/time -f "%e s, %M Ko au plus pour un processus" python "$essai" || code=1
+            echo "::endgroup::"
+          done
+          exit $code

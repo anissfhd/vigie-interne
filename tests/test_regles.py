@@ -12,7 +12,7 @@ def evt(type_evenement, relation="propre"):
 
 
 def signal(numero, score, raisons, jour=10, employe="h"):
-    return {"id_evenement": f"e{numero}", "employe_hash": employe, "ts": jour * 86400 + numero, "score": score, "motifs": raisons}
+    return {"id_evenement": f"e{numero}", "employe_pseudo": employe, "ts": jour * 86400 + numero, "score": score, "motifs": raisons}
 
 
 class TestMotifs(unittest.TestCase):
