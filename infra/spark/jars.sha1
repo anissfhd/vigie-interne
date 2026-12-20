@@ -1,0 +1,8 @@
+75ffc494b738b91fc675fe087ac57417ac408a29 org/apache/spark/spark-sql-kafka-0-10_2.13/4.0.1/spark-sql-kafka-0-10_2.13-4.0.1.jar
+398ca8e587f74a0677f6c0a9ff73b4cbdee1f1e4 org/apache/spark/spark-token-provider-kafka-0-10_2.13/4.0.1/spark-token-provider-kafka-0-10_2.13-4.0.1.jar
+86ca079953ed5606257ff298c24666b26da6985b org/apache/kafka/kafka-clients/3.9.1/kafka-clients-3.9.1.jar
+458563f69fbdaebf7daadfe10dc3a22e42a7de50 org/apache/commons/commons-pool2/2.12.0/commons-pool2-2.12.0.jar
+3e469898dc4ed083c735ae360beb063adcd12e9d io/delta/delta-spark_2.13/4.0.1/delta-spark_2.13-4.0.1.jar
+ebc5384d953c1d70d0ce4ceee42892da74051a81 io/delta/delta-storage/4.0.1/delta-storage-4.0.1.jar
+641d8fe1d7683cdcc05cc3a794c0374553f6bd6a org/apache/hadoop/hadoop-aws/3.4.1/hadoop-aws-3.4.1.jar
+242317b028d951dbbf6a142241e041b684696a3b software/amazon/awssdk/bundle/2.24.6/bundle-2.24.6.jar

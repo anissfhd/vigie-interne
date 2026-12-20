@@ -1,0 +1,20 @@
+{
+  "travaux": {
+    "bronze":        {"module": "vigie.traitements.bronze", "minutes": 30, "parametres": {}},
+    "silver":        {"module": "vigie.traitements.silver", "minutes": 60, "parametres": {"reglage": "v1|v2", "depuis": "bronze|kafka"}},
+    "porte":         {"module": "vigie.traitements.porte", "minutes": 5, "parametres": {"reglage": "v1|v2", "derogation": "[^\\r\\n\"]{10,200}"}},
+    "etiquettes":    {"module": "vigie.traitements.etiquettes", "minutes": 15, "parametres": {}},
+    "variables":     {"module": "vigie.traitements.variables", "minutes": 60, "parametres": {"reglage": "v1|v2"}},
+    "apprentissage": {"module": "vigie.modele.apprentissage", "minutes": 150, "parametres": {"reglage": "v1|v2"}},
+    "promotion":     {"module": "vigie.modele.mise_en_service", "minutes": 20, "parametres": {"reglage": "v1|v2"}},
+    "evaluation":    {"module": "vigie.modele.evaluation", "minutes": 40, "parametres": {"reglage": "v1|v2"}},
+    "notation":      {"module": "vigie.traitements.notation", "minutes": 40, "parametres": {"reglage": "v1|v2"}},
+    "gold":          {"module": "vigie.traitements.gold", "minutes": 40, "parametres": {"reglage": "v1|v2"}},
+    "publication":   {"module": "vigie.traitements.publication", "minutes": 15, "parametres": {"reglage": "v1|v2"}},
+    "comparaison":   {"module": "vigie.traitements.comparaison", "minutes": 30, "parametres": {}},
+    "bascule":       {"module": "vigie.traitements.bascule", "minutes": 5, "parametres": {"vers": "v1|v2"}},
+    "parite":        {"module": "vigie.traitements.parite", "minutes": 20, "parametres": {}},
+    "effacement":    {"module": "vigie.traitements.effacement", "minutes": 40, "parametres": {}},
+    "maintenance":   {"module": "vigie.traitements.maintenance", "minutes": 40, "parametres": {}}
+  }
+}

@@ -29,3 +29,6 @@ __pycache__/
 *.synctex.gz
 *.toc
 *.vrb
+
+# Notes de conception, gardées sur ce PC seulement
+notes_travail/

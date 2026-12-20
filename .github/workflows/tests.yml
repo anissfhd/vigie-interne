@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [realisation, main]
-    paths: [src/**, tests/**, conf/**, outils/**, conteneurs/exigences-spark.txt, .github/workflows/tests.yml]
+    paths: [src/**, tests/**, conf/**, outils/**, infra/spark/exigences-*.txt, .github/workflows/tests.yml]
 permissions:
   contents: read
 concurrency:
@@ -29,11 +29,11 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: conteneurs/exigences-spark.txt
+          cache-dependency-path: infra/spark/exigences-*.txt
       - name: Installation
         run: |
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
-          time pip install --quiet -r conteneurs/exigences-spark.txt
+          time pip install --quiet -r infra/spark/exigences-outils.txt -r infra/spark/exigences-spark.txt
       - name: Tests Spark
         run: |
           cd tests/spark

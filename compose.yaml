@@ -1,0 +1,365 @@
+# VigieInterne : services, groupes (profils) et limites de mémoire.
+# Les valeurs ${...} viennent de .env (secrets) et de modes/leger.env ou modes/complet.env.
+# Aucun service n'a accès à docker.sock ; tous les ports sont ouverts sur 127.0.0.1 seulement.
+name: vigie
+
+x-commun: &commun
+  restart: unless-stopped
+  logging: {driver: json-file, options: {max-size: 10m, max-file: "2"}}
+
+x-rythme: &rythme
+  interval: 30s
+  timeout: 10s
+  retries: 5
+  start_period: 240s
+  start_interval: 3s
+
+x-spark: &spark
+  <<: *commun
+  build: {context: ./infra/spark, target: spark}
+  image: vigie-spark:4.0.1
+  init: true
+
+x-acces-lac: &acces_lac
+  AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:?}
+  AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?}
+  AWS_DEFAULT_REGION: us-east-1
+  VIGIE_S3: http://minio:9000
+  MLFLOW_S3_ENDPOINT_URL: http://minio:9000
+
+x-env-spark: &env_spark
+  <<: *acces_lac
+  VIGIE_MODE: ${VIGIE_MODE:?}
+  VIGIE_JEU: ${VIGIE_JEU:-cert}
+  VIGIE_CONF: /opt/vigie/conf_projet
+  VIGIE_LAC: s3a://lac
+  VIGIE_POINTS: /var/lib/vigie/points
+  VIGIE_KAFKA: kafka:9092
+  VIGIE_PG_HOTE: postgres
+  VIGIE_PG_ROLE: vigie_traitements
+  VIGIE_PG_MDP: ${MDP_PG_TRAITEMENTS:?}
+  VIGIE_CLE_POSTES: ${CLE_POSTES:?}
+  MLFLOW_TRACKING_URI: postgresql+psycopg2://mlflow:${MDP_PG_MLFLOW:?}@postgres:5432/mlflow
+  GIT_PYTHON_REFRESH: quiet
+
+services:
+
+  kafka:
+    <<: *commun
+    image: apache/kafka:3.9.1@sha256:4ceccc577f03f51f6af8dbfda55194d0d892f4fa7913ffbded567ce3895622ed
+    profiles: [collecte, demo, orchestration, complet]
+    mem_limit: ${KAFKA_MEM:?}
+    stop_grace_period: 45s
+    environment:
+      CLUSTER_ID: qqUuhenIQACxnj1dMLWNUg
+      KAFKA_HEAP_OPTS: -Xms${KAFKA_TAS:?} -Xmx${KAFKA_TAS:?}
+      KAFKA_JVM_PERFORMANCE_OPTS: -XX:+UseSerialGC
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLEUR
+      KAFKA_LISTENERS: INTERNE://:9092,CONTROLEUR://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNE://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNE:PLAINTEXT,CONTROLEUR:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNE
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_OFFSETS_TOPIC_NUM_PARTITIONS: "1"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_NUM_PARTITIONS: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_LOG_SEGMENT_BYTES: "134217728"
+      KAFKA_LOG_CLEANER_DEDUPE_BUFFER_SIZE: "33554432"
+    volumes: ["kafka_donnees:/var/lib/kafka/data"]
+    healthcheck:
+      <<: *rythme
+      test: ["CMD", "bash", "-c", "</dev/tcp/127.0.0.1/9092"]
+
+  postgres:
+    <<: *commun
+    image: postgres:16.16-bookworm@sha256:13549a9e842d6c688c77087e518976f54fa998fb961eeb642e9f86ff0af27caa
+    profiles: [collecte, demo, lots, orchestration, restitution, complet]
+    mem_limit: ${POSTGRES_MEM:?}
+    shm_size: 128m
+    stop_grace_period: 60s
+    command: [postgres, -c, wal_level=logical, -c, max_wal_senders=4, -c, max_replication_slots=4, -c, max_slot_wal_keep_size=2GB,
+              -c, max_wal_size=512MB, -c, "shared_buffers=${POSTGRES_TAMPONS:?}", -c, max_connections=100, -c, timezone=UTC]
+    environment:
+      POSTGRES_USER: vigie_admin
+      POSTGRES_PASSWORD: ${MDP_PG_ADMIN:?}
+      POSTGRES_DB: rh
+      MDP_PG_RH: ${MDP_PG_RH:?}
+      MDP_PG_CDC: ${MDP_PG_CDC:?}
+      MDP_PG_TRAITEMENTS: ${MDP_PG_TRAITEMENTS:?}
+      MDP_PG_AIRFLOW: ${MDP_PG_AIRFLOW:?}
+      MDP_PG_MLFLOW: ${MDP_PG_MLFLOW:?}
+      MDP_PG_SUPERSET: ${MDP_PG_SUPERSET:?}
+      MDP_PG_LECTURE: ${MDP_PG_LECTURE:?}
+    ports: ["127.0.0.1:15432:5432"]
+    volumes:
+      - postgres_donnees:/var/lib/postgresql/data
+      - ./infra/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      <<: *rythme
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "vigie_admin", "-d", "rh"]
+
+  connect:
+    <<: *commun
+    image: quay.io/debezium/connect:2.7.4.Final@sha256:5a62d0fb204c3ff3ba66f9e402ec8d628e8b05d527b06185764c72e28dfb1d04
+    profiles: [collecte, demo, complet]
+    mem_limit: ${CONNECT_MEM:?}
+    depends_on:
+      kafka: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+    environment:
+      BOOTSTRAP_SERVERS: kafka:9092
+      GROUP_ID: vigie-connect
+      CONFIG_STORAGE_TOPIC: connect-configs
+      OFFSET_STORAGE_TOPIC: connect-offsets
+      STATUS_STORAGE_TOPIC: connect-statuts
+      CONNECT_OFFSET_STORAGE_PARTITIONS: "1"
+      CONNECT_STATUS_STORAGE_PARTITIONS: "1"
+      HEAP_OPTS: -Xms${CONNECT_TAS:?} -Xmx${CONNECT_TAS:?}
+      CONNECT_CONFIG_PROVIDERS: env
+      CONNECT_CONFIG_PROVIDERS_ENV_CLASS: org.apache.kafka.common.config.provider.EnvVarConfigProvider
+      CONNECT_CONFIG_PROVIDERS_ENV_PARAM_ALLOWLIST_PATTERN: MDP_PG_CDC
+      MDP_PG_CDC: ${MDP_PG_CDC:?}
+    healthcheck:
+      <<: *rythme
+      test: ["CMD-SHELL", "curl -sf http://localhost:8083/connectors >/dev/null"]
+
+  minio:
+    <<: *commun
+    image: bitnamilegacy/minio:2025.4.22@sha256:50cec18ac4184af4671a78aedd5554942c8ae105d51a465fa82037949046da01
+    profiles: [collecte, demo, lots, orchestration, complet]
+    mem_limit: ${MINIO_MEM:?}
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+    volumes: ["minio_donnees:/bitnami/minio/data"]
+    healthcheck:
+      <<: *rythme
+      test: ["CMD-SHELL", "curl -sf http://localhost:9000/minio/health/live"]
+
+  spark-flux:
+    <<: *spark
+    profiles: [demo, complet]
+    restart: on-failure:5
+    mem_limit: ${FLUX_MEM:?}
+    stop_grace_period: 60s
+    depends_on:
+      kafka: {condition: service_healthy}
+      minio: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+    command: [python, -m, vigie.traitements.flux]
+    environment:
+      <<: *env_spark
+      PYSPARK_SUBMIT_ARGS: --master local[${SPARK_COEURS:?}] --driver-memory ${FLUX_TAS:?} pyspark-shell
+    ports: ["127.0.0.1:4040:4040"]
+    volumes:
+      - ./src:/opt/vigie/src:ro
+      - ./conf:/opt/vigie/conf_projet:ro
+      - points_reprise:/var/lib/vigie/points
+    healthcheck:
+      <<: *rythme
+      test: ["CMD-SHELL", "curl -sf http://localhost:4040/api/v1/applications >/dev/null"]
+
+  spark-lots:
+    <<: *spark
+    profiles: [collecte, lots, orchestration, complet]
+    mem_limit: ${LOTS_MEM:?}
+    stop_grace_period: 60s
+    depends_on:
+      minio: {condition: service_healthy}
+      postgres: {condition: service_healthy}
+    command: [python, -m, vigie.lanceur, "8070"]
+    environment:
+      <<: *env_spark
+      PYSPARK_SUBMIT_ARGS: --master local[${SPARK_COEURS:?}] --driver-memory ${LOTS_TAS:?} pyspark-shell
+      JETON_LANCEUR: ${JETON_LANCEUR:?}
+      DOSSIER_LANCEUR: /var/lib/vigie/lanceur
+    ports: ["127.0.0.1:4041:4040", "127.0.0.1:8070:8070"]
+    volumes:
+      - ./src:/opt/vigie/src:ro
+      - ./conf:/opt/vigie/conf_projet:ro
+      - ./donnees:/opt/vigie/donnees:ro
+      - ./preuves:/opt/vigie/preuves
+      - points_reprise:/var/lib/vigie/points
+      - lanceur_etat:/var/lib/vigie/lanceur
+    healthcheck:
+      <<: *rythme
+      test: ["CMD-SHELL", "curl -sf http://localhost:8070/sante"]
+
+  mlflow:
+    <<: *spark
+    profiles: [lots, restitution, complet]
+    mem_limit: ${MLFLOW_MEM:?}
+    depends_on:
+      postgres: {condition: service_healthy}
+    command: [mlflow, server, --host, 0.0.0.0, --port, "5000", --workers, "1", --no-serve-artifacts]
+    environment:
+      <<: *acces_lac
+      MLFLOW_BACKEND_STORE_URI: postgresql+psycopg2://mlflow:${MDP_PG_MLFLOW:?}@postgres:5432/mlflow
+      MLFLOW_DEFAULT_ARTIFACT_ROOT: s3://lac/mlflow
+      GIT_PYTHON_REFRESH: quiet
+    ports: ["127.0.0.1:5000:5000"]
+    healthcheck:
+      <<: *rythme
+      test: ["CMD-SHELL", "curl -sf http://localhost:5000/health"]
+
+  airflow:
+    <<: *commun
+    image: apache/airflow:2.10.5-python3.12@sha256:6499a680a93463846d3a6be980e85d601dc97b0d81e82eed9ef5e5cb9da31b79
+    profiles: [orchestration, complet]
+    mem_limit: ${AIRFLOW_MEM:?}
+    depends_on:
+      postgres: {condition: service_healthy}
+      spark-lots: {condition: service_healthy}
+    command:
+      - bash
+      - -c
+      - >-
+        rm -f /opt/airflow/*.pid
+        && airflow pools set spark 1 "Un seul travail Spark a la fois"
+        && { airflow scheduler & airflow webserver & wait -n; exit 1; }
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__PARALLELISM: "2"
+      AIRFLOW__CORE__MAX_ACTIVE_RUNS_PER_DAG: "1"
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__FERNET_KEY: ${CLE_FERNET_AIRFLOW:?}
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${MDP_PG_AIRFLOW:?}@postgres:5432/airflow
+      AIRFLOW__SCHEDULER__PARSING_PROCESSES: "1"
+      AIRFLOW__SCHEDULER__MIN_FILE_PROCESS_INTERVAL: "60"
+      AIRFLOW__WEBSERVER__WORKERS: "1"
+      AIRFLOW__WEBSERVER__SECRET_KEY: ${CLE_WEB_AIRFLOW:?}
+      AIRFLOW__API__AUTH_BACKENDS: airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session
+      _AIRFLOW_DB_MIGRATE: "true"
+      _AIRFLOW_WWW_USER_CREATE: "true"
+      _AIRFLOW_WWW_USER_USERNAME: ${ADMIN_WEB:?}
+      _AIRFLOW_WWW_USER_PASSWORD: ${MDP_AIRFLOW_WEB:?}
+      URL_LANCEUR: http://spark-lots:8070
+      JETON_LANCEUR: ${JETON_LANCEUR:?}
+    ports: ["127.0.0.1:8081:8080"]
+    volumes:
+      - ./dags:/opt/airflow/dags:ro
+      - airflow_journaux:/opt/airflow/logs
+    healthcheck:  # /health répond 200 même si le planificateur est arrêté : on lit son contenu
+      <<: *rythme
+      test:
+        - CMD-SHELL
+        - >-
+          curl -sf http://localhost:8080/health
+          | python -c "import json, sys; d = json.load(sys.stdin); sys.exit(any(d[k]['status'] != 'healthy' for k in ('scheduler', 'metadatabase')))"
+
+  superset:
+    <<: *commun
+    build: {context: ./infra/superset}
+    image: vigie-superset:4.1.2
+    profiles: [restitution, complet]
+    mem_limit: ${SUPERSET_MEM:?}
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      SERVER_WORKER_AMOUNT: "1"
+      SERVER_THREADS_AMOUNT: "8"
+      GUNICORN_TIMEOUT: "120"
+      SUPERSET_CONFIG_PATH: /app/pythonpath/superset_config.py
+      SUPERSET_SECRET_KEY: ${CLE_SUPERSET:?}
+      SUPERSET_URI: postgresql+psycopg2://superset:${MDP_PG_SUPERSET:?}@postgres:5432/superset
+      ADMIN_WEB: ${ADMIN_WEB:?}
+      MDP_SUPERSET_WEB: ${MDP_SUPERSET_WEB:?}
+    ports: ["127.0.0.1:8088:8088"]
+    healthcheck:
+      <<: *rythme
+      test: ["CMD-SHELL", "curl -sf http://localhost:8088/health"]
+
+  prometheus:
+    <<: *commun
+    image: prom/prometheus:v3.5.1@sha256:38c3b05c3bc744ff1b0b7b4eb82196026442845e62a1e2073795565da506d7a2
+    profiles: [demo, restitution, complet]
+    mem_limit: ${PROMETHEUS_MEM:?}
+    command: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.path=/prometheus, --storage.tsdb.retention.time=15d]
+    ports: ["127.0.0.1:9090:9090"]
+    volumes:
+      - ./infra/prometheus:/etc/prometheus:ro
+      - prometheus_donnees:/prometheus
+    healthcheck:
+      <<: *rythme
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:9090/-/healthy"]
+
+  grafana:
+    <<: *commun
+    image: grafana/grafana:11.6.5@sha256:0434860e36acddf5cbda1bb40666247ab54e66080b1425790a8e61dda6971181
+    profiles: [demo, restitution, complet]
+    mem_limit: ${GRAFANA_MEM:?}
+    depends_on:
+      prometheus: {condition: service_healthy}
+    environment:
+      GF_SECURITY_ADMIN_USER: ${ADMIN_WEB:?}
+      GF_SECURITY_ADMIN_PASSWORD: ${MDP_GRAFANA_WEB:?}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    ports: ["127.0.0.1:3000:3000"]
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/tableaux:/etc/vigie/tableaux:ro
+      - grafana_donnees:/var/lib/grafana
+    healthcheck:
+      <<: *rythme
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3000/api/health"]
+
+  outils:
+    <<: *commun
+    build: {context: ./infra/spark, target: outils}
+    image: vigie-outils:1
+    init: true
+    profiles: [collecte, demo, lots, orchestration, restitution, complet]
+    mem_limit: ${OUTILS_MEM:?}
+    command: [python, -m, vigie.restitution.exportateur, "9108"]
+    environment:
+      <<: *acces_lac
+      VIGIE_MODE: ${VIGIE_MODE:?}
+      VIGIE_JEU: ${VIGIE_JEU:-cert}
+      VIGIE_CONF: /opt/vigie/conf_projet
+      VIGIE_KAFKA: kafka:9092
+      VIGIE_CONNECT: http://connect:8083
+      VIGIE_PG_HOTE: postgres
+      VIGIE_PG_ROLE: vigie_rh
+      VIGIE_PG_MDP: ${MDP_PG_RH:?}
+      VIGIE_PG_LECTURE_MDP: ${MDP_PG_LECTURE:?}
+      VIGIE_CLE_REGISTRE: ${CLE_REGISTRE:?}
+      URL_LANCEUR: http://spark-lots:8070
+      JETON_LANCEUR: ${JETON_LANCEUR:?}
+    volumes:
+      - ./src:/opt/vigie/src:ro
+      - ./conf:/opt/vigie/conf_projet:ro
+      - ./infra/debezium:/opt/vigie/infra/debezium:ro
+      - ./donnees:/opt/vigie/donnees
+      - ./preuves:/opt/vigie/preuves
+    healthcheck:
+      <<: *rythme
+      test: ["CMD-SHELL", "curl -sf http://localhost:9108/metrics >/dev/null"]
+
+  console:  # facultatif : voir les messages Kafka ; ceux des activités sont chiffrés
+    <<: *commun
+    image: redpandadata/console:v3.2.2@sha256:ed124e2587f49441fac79f4203f321ab2cd7d8af090342fdba82feb9c9c26e4f
+    profiles: [confort]
+    mem_limit: ${CONSOLE_MEM:?}
+    environment:
+      KAFKA_BROKERS: kafka:9092
+    ports: ["127.0.0.1:8080:8080"]
+
+volumes:
+  kafka_donnees:
+  postgres_donnees:
+  minio_donnees:
+  points_reprise:
+  lanceur_etat:
+  airflow_journaux:
+  prometheus_donnees:
+  grafana_donnees:

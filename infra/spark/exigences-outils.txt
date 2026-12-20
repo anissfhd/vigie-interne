@@ -1,0 +1,7 @@
+confluent-kafka==2.6.1
+psycopg2-binary==2.9.10
+cryptography==45.0.5
+requests==2.32.4
+boto3==1.35.99
+prometheus-client==0.22.1
+PyYAML==6.0.2
