@@ -1,0 +1,39 @@
+# Vérifie sur une machine temporaire que les données réelles se téléchargent et s'extraient.
+# Les données ne sont ni enregistrées dans le dépôt, ni mises en cache, ni jointes aux résultats (licence).
+name: Données réelles
+on:
+  workflow_dispatch:
+  push:
+    branches: [realisation]
+    paths: [.github/workflows/donnees.yml, scripts/extraire_donnees.sh]
+permissions:
+  contents: read
+concurrency:
+  group: donnees
+  cancel-in-progress: true
+jobs:
+  extraction:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Machine
+        run: |
+          nproc; free -h; df -h / /mnt; swapon --show
+          docker --version; docker compose version; python3 --version; java -version 2>&1 | head -1
+          docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}' | head -20
+      - name: Téléchargement et extraction
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lbzip2 > /dev/null
+          time TAR_OPTIONS=-v bash scripts/extraire_donnees.sh 2>&1 | while IFS= read -r ligne; do printf '%(%H:%M:%S)T %s\n' -1 "$ligne"; done
+      - name: Contenu
+        run: |
+          cd donnees/cert/brut
+          df -h /; ls -l logon.csv device.csv file.csv; ls LDAP | wc -l; wc -l LDAP/*.csv logon.csv device.csv file.csv
+          for f in logon.csv device.csv file.csv; do
+            echo "== $f : $(head -1 "$f")"
+            awk -F, 'NR > 1 { d = substr($2,7,4) substr($2,1,2) substr($2,4,2) substr($2,12); if (d < p) recul++; p = d; n++
+                              if (n == 1) a = $2; z = $2; if (NF < 5) court++ }
+                     END { print n " lignes, de " a " a " z ", dates qui reculent " recul+0 ", lignes courtes " court+0 }' "$f"
+            cut -d, -f1 "$f" | tail -n +2 | sort -S 1G | uniq -d | wc -l | sed 's/$/ identifiants en double/'
+          done
