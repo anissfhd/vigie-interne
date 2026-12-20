@@ -16,10 +16,16 @@ Chaque choix important du projet, sa raison et ce qu'il coûte. Les décisions m
 - **Choix :** le dépôt contient un script de téléchargement avec contrôle d'empreinte, jamais les fichiers.
 - **Raison :** KiltHub affiche une licence CC BY 4.0, mais le texte livré dans l'archive interdit la redistribution. On applique la règle la plus stricte.
 
-## D4. Exécution dans GitHub Codespaces (2026-12-20)
-- **Choix :** machine de 4 coeurs et 16 Go, ouverte depuis un dépôt privé.
-- **Raison :** le PC de développement a 7,8 Go de RAM et ne peut pas lancer Docker en l'état.
-- **Coût :** la démonstration dépend du réseau. Un plan de secours est nécessaire.
+## D4. Exécution sur GitHub Actions, démonstration dans Codespaces (2026-12-20, révisée le même jour)
+- **Choix :** les tests et les exécutions complètes tournent sur GitHub Actions, dans le dépôt privé (machine de 2 coeurs,
+  7,7 Go de RAM, mode « leger »). Codespaces (4 coeurs, 16 Go) ne sert qu'à la démonstration en direct, ouvert depuis le site
+  de GitHub.
+- **Raison :** le PC de développement a 7,8 Go de RAM et ne peut pas lancer Docker en l'état. L'autorisation Codespaces
+  n'a pas pu être donnée depuis l'outil de développement ; Actions fonctionne avec l'autorisation déjà accordée.
+- **Coût :** le mode « complet » (13 Go) n'est jamais exécuté de bout en bout ; une exécution Actions dure au plus 6 heures et
+  consomme le quota mensuel de minutes ; la démonstration dépend du réseau, avec un plan de secours (captures et vidéo).
+- **Précaution :** les données CERT ne sortent jamais de la machine d'exécution : ni dans Git, ni dans un cache, ni dans un
+  artefact. Seules les mesures agrégées et les captures d'écran sont gardées.
 
 ## D5. Un seul code pour les variables du modèle (2026-12-20)
 - **Choix :** les variables sont calculées par un module Python sans Spark, appelé à l'identique pendant l'apprentissage et dans le flux.
