@@ -30,14 +30,14 @@ Chaque choix important du projet, sa raison et ce qu'il coûte. Les décisions m
 - **Choix :** le corrigé est chargé à part, comme le résultat d'une enquête.
 - **Raison :** en entreprise, on ne sait pas au moment des faits qu'un événement est malveillant.
 
-## D7. L'alerte est une journée d'employé (2026-12-20)
-- **Choix :** les événements signalés d'un même employé le même jour forment une seule alerte, et le seuil respecte un budget d'alertes par jour.
+## D7. L'alerte est une journée de compte (2026-12-20)
+- **Choix :** les événements signalés d'un même compte le même jour forment une seule alerte, et le seuil respecte un budget d'alertes par jour.
 - **Raison :** un analyste examine une personne, pas une ligne de journal, et son temps est limité.
 - **Règle stricte :** une personne est comptée comme détectée seulement si l'un de ses événements malveillants est signalé. Une fausse alerte sur elle ne compte pas.
 
 ## D8. Précision-rappel plutôt que ROC (2026-12-20)
-- **Choix :** l'AUC-PR est la mesure principale, avec un intervalle de confiance obtenu en retirant au sort des employés entiers.
-- **Raison :** avec moins de 0,2 % de positifs, l'AUC-ROC paraît excellente même pour un modèle peu utile. Les événements d'une même personne ne sont pas indépendants, d'où le tirage par employé.
+- **Choix :** l'AUC-PR est la mesure principale, avec un intervalle de confiance obtenu en retirant au sort des comptes entiers.
+- **Raison :** avec moins de 0,2 % de positifs, l'AUC-ROC paraît excellente même pour un modèle peu utile. Les événements d'un même compte ne sont pas indépendants, d'où ce tirage par groupe.
 
 ## D9. Le test ne sert qu'une fois (2026-12-20)
 - **Choix :** le modèle, son seuil et sa mise en production se décident sur la période de validation.
@@ -50,3 +50,9 @@ Chaque choix important du projet, sa raison et ce qu'il coûte. Les décisions m
 ## D11. Les chiffres du rapport sont générés (2026-12-20)
 - **Choix :** chaque exécution dépose ses mesures en JSON, et `outils/mesures_latex.py` les transmet au rapport et à la présentation. Une mesure absente s'affiche en rouge.
 - **Raison :** un chiffre recopié à la main peut être faux ou périmé.
+
+## D12. Le compte utilisé n'est pas toujours celui du coupable (2026-12-20)
+- **Constat :** dans le scénario 3, dix administrateurs volent le mot de passe de leur supérieur. Vingt connexions malveillantes sont donc enregistrées sous deux comptes de victimes.
+- **Choix :** les alertes se regroupent par compte, puisque c'est tout ce que les journaux montrent. Les personnes détectées se comptent par coupable, d'après le corrigé.
+- **Raison :** sans cette distinction, l'évaluation compterait 72 coupables au lieu de 70, dont deux innocents.
+- **Conséquence :** une alerte désigne un compte à vérifier, jamais une personne à sanctionner. Le rapport doit le dire clairement.

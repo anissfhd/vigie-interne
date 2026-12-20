@@ -1,7 +1,8 @@
 """Mesures d'évaluation du modèle, sans Spark : elles s'appliquent aux scores rapatriés après l'apprentissage.
 
-Un analyste n'examine pas un événement isolé mais la journée d'un employé. Une « alerte » regroupe donc tous les
-événements signalés d'un même employé le même jour, et le budget se compte en alertes par jour.
+Un analyste n'examine pas un événement isolé mais la journée d'un compte. Une « alerte » regroupe donc tous les
+événements signalés d'un même compte le même jour, et le budget se compte en alertes par jour.
+Le compte n'est pas toujours celui du coupable : dans le scénario 3, un administrateur agit sous celui de son supérieur.
 """
 from __future__ import annotations
 
@@ -45,14 +46,14 @@ def precision_moyenne(scores, etiquettes) -> float:
     return _aire(precisions, rappels)
 
 
-def intervalle_auc_pr(scores, etiquettes, employes, tirages: int = 200, niveau: float = 0.95, graine: int = 0) -> tuple[float, float]:
-    """Intervalle de confiance de l'AUC-PR, en retirant au sort des employés entiers.
+def intervalle_auc_pr(scores, etiquettes, comptes, tirages: int = 200, niveau: float = 0.95, graine: int = 0) -> tuple[float, float]:
+    """Intervalle de confiance de l'AUC-PR, en retirant au sort des comptes entiers.
 
-    Les événements d'une même personne ne sont pas indépendants : tirer des événements donnerait un intervalle trop étroit.
+    Les événements d'un même compte ne sont pas indépendants : tirer des événements donnerait un intervalle trop étroit.
     """
     scores, etiquettes = _preparer(scores, etiquettes)
     ordre = np.argsort(-scores, kind="stable")
-    noms, codes = np.unique(np.asarray(employes), return_inverse=True)
+    noms, codes = np.unique(np.asarray(comptes), return_inverse=True)
     codes, positifs, fins = codes[ordre], etiquettes[ordre], _fins_de_groupes(scores[ordre])
     hasard, valeurs = np.random.default_rng(graine), []
     for _ in range(tirages):
@@ -65,9 +66,9 @@ def intervalle_auc_pr(scores, etiquettes, employes, tirages: int = 200, niveau: 
     return float(bas), float(haut)
 
 
-def alertes_groupees(scores, employes, instants) -> tuple[np.ndarray, int]:
-    """Score maximal de chaque couple (employé, jour), et nombre de jours calendaires de la période."""
-    _, codes = np.unique(np.asarray(employes), return_inverse=True)
+def alertes_groupees(scores, comptes, instants) -> tuple[np.ndarray, int]:
+    """Score maximal de chaque couple (compte, jour), et nombre de jours calendaires de la période."""
+    _, codes = np.unique(np.asarray(comptes), return_inverse=True)
     jours = np.asarray(instants, dtype="datetime64[D]").astype("int64")
     jours = jours - jours.min()
     nb_jours = int(jours.max()) + 1
@@ -77,9 +78,9 @@ def alertes_groupees(scores, employes, instants) -> tuple[np.ndarray, int]:
     return maxima, nb_jours
 
 
-def seuil_pour_budget(scores, employes, instants, alertes_par_jour: float) -> float:
+def seuil_pour_budget(scores, comptes, instants, alertes_par_jour: float) -> float:
     """Plus petit seuil qui respecte le budget moyen d'alertes. À choisir sur la validation, jamais sur le test."""
-    maxima, nb_jours = alertes_groupees(scores, employes, instants)
+    maxima, nb_jours = alertes_groupees(scores, comptes, instants)
     tries, autorisees = np.sort(maxima)[::-1], int(alertes_par_jour * nb_jours)
     if autorisees >= tries.size:
         return float(tries[-1])
@@ -89,7 +90,7 @@ def seuil_pour_budget(scores, employes, instants, alertes_par_jour: float) -> fl
 
 @dataclass(frozen=True)
 class Detection:
-    employe: str
+    coupable: str
     scenario: int | None
     debut: np.datetime64
     premiere_alerte: np.datetime64 | None
@@ -99,21 +100,22 @@ class Detection:
         return None if self.premiere_alerte is None else float((self.premiere_alerte - self.debut) / np.timedelta64(1, "h"))
 
 
-def detections_par_personne(scores, etiquettes, employes, instants, seuil: float, scenarios=None) -> list[Detection]:
+def detections_par_personne(scores, etiquettes, coupables, instants, seuil: float, scenarios=None) -> list[Detection]:
     """Une personne est détectée si l'un de SES événements malveillants est signalé.
 
     Une fausse alerte sur cette personne, avant ou pendant les faits, ne compte pas comme une détection.
+    Seuls les événements malveillants ont un coupable : les autres valeurs de `coupables` ne sont pas lues.
     """
     positif = np.asarray(etiquettes, dtype=bool)
-    scores, employes = np.asarray(scores, dtype=float)[positif], np.asarray(employes)[positif]
+    scores, coupables = np.asarray(scores, dtype=float)[positif], np.asarray(coupables)[positif]
     instants = np.asarray(instants, dtype="datetime64[s]")[positif]
     scenarios = None if scenarios is None else np.asarray(scenarios)[positif]
     resultat = []
-    for nom in np.unique(employes):
-        siens = employes == nom
+    for nom in np.unique(coupables):
+        siens = coupables == nom
         signales = instants[siens & (scores >= seuil)]
         resultat.append(Detection(
-            employe=str(nom),
+            coupable=str(nom),
             scenario=None if scenarios is None else int(scenarios[siens][0]),
             debut=instants[siens].min(),
             premiere_alerte=signales.min() if signales.size else None,
@@ -121,14 +123,14 @@ def detections_par_personne(scores, etiquettes, employes, instants, seuil: float
     return resultat
 
 
-def bilan(scores, etiquettes, employes, instants, seuil: float, scenarios=None) -> dict:
+def bilan(scores, etiquettes, comptes, coupables, instants, seuil: float, scenarios=None) -> dict:
     """Toutes les mesures d'une période, par événement et par personne, prêtes à être enregistrées en JSON."""
     scores, etiquettes = _preparer(scores, etiquettes)
     signale = scores >= seuil
     vrais, signales, positifs = int((signale & etiquettes).sum()), int(signale.sum()), int(etiquettes.sum())
-    maxima, nb_jours = alertes_groupees(scores, employes, instants)
+    maxima, nb_jours = alertes_groupees(scores, comptes, instants)
     alertes = int((maxima >= seuil).sum())
-    personnes = detections_par_personne(scores, etiquettes, employes, instants, seuil, scenarios)
+    personnes = detections_par_personne(scores, etiquettes, coupables, instants, seuil, scenarios)
     delais = [d.delai_heures for d in personnes if d.premiere_alerte is not None]
     par_scenario = {}
     for d in personnes if scenarios is not None else []:

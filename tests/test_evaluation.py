@@ -75,14 +75,20 @@ class TestPersonnes(unittest.TestCase):
 
     def test_fausse_alerte_ne_vaut_pas_detection(self):
         a, b = detections_par_personne(self.scores, self.etiquettes, self.employes, self.instants, 0.5)
-        self.assertEqual((a.employe, a.delai_heures), ("A", 6.0))
+        self.assertEqual((a.coupable, a.delai_heures), ("A", 6.0))
         self.assertIsNone(b.premiere_alerte)  # B n'a été signalé que sur un événement normal
 
     def test_bilan(self):
-        b = bilan(self.scores, self.etiquettes, self.employes, self.instants, 0.5, scenarios=[0, 2, 2, 0, 1])
+        b = bilan(self.scores, self.etiquettes, self.employes, self.employes, self.instants, 0.5, scenarios=[0, 2, 2, 0, 1])
         self.assertEqual((b["precision"], b["rappel"], b["alertes"], b["jours"]), (0.5, 1 / 3, 2, 3))
         self.assertEqual((b["personnes_detectees"], b["personnes_malveillantes"], b["delai_median_heures"]), (1, 2, 6.0))
         self.assertEqual(b["par_scenario"], {"2": {"personnes": 1, "detectees": 1}, "1": {"personnes": 1, "detectees": 0}})
+
+    def test_compte_usurpe(self):
+        # Le dernier événement de A est enregistré sous le compte de son supérieur : deux alertes, un seul coupable.
+        comptes, scores = np.array(["A", "A", "CHEF", "B", "B"]), np.array([0.2, 0.8, 0.9, 0.1, 0.1])
+        b = bilan(scores, [0, 1, 1, 0, 0], comptes, ["", "A", "A", "", ""], self.instants, 0.5)
+        self.assertEqual((b["alertes"], b["personnes_malveillantes"], b["personnes_detectees"]), (2, 1, 1))
 
 
 if __name__ == "__main__":
