@@ -1,6 +1,8 @@
 -- Base des ressources humaines : source suivie par Debezium, et coffre des clés de chiffrement.
 \connect rh
 ALTER SCHEMA public OWNER TO vigie_rh;
+CREATE SCHEMA coffre AUTHORIZATION vigie_rh;     -- vigie_rh n'a pas le droit de créer un schéma dans la base
+CREATE SCHEMA technique AUTHORIZATION vigie_rh;
 SET ROLE vigie_rh;
 
 CREATE TABLE public.employes (
@@ -35,7 +37,6 @@ CREATE TABLE public.habilitations (  -- pas de ligne = pas de droit
 );
 
 -- Coffre : une clé par employé. Elle calcule son pseudonyme et chiffre ses messages ; la détruire les rend illisibles.
-CREATE SCHEMA coffre;
 CREATE TABLE coffre.identites (
     id_employe     varchar(7)  PRIMARY KEY,
     employe_pseudo varchar(21) NOT NULL UNIQUE CHECK (employe_pseudo ~ '^E[0-9a-f]{20}$'),
@@ -50,7 +51,6 @@ CREATE TABLE coffre.effacements (
 );
 
 -- Table technique : avancement du rejeu et battement de Debezium.
-CREATE SCHEMA technique;
 CREATE TABLE technique.avancement (
     mois              varchar(7)  PRIMARY KEY,
     lignes_confirmees integer     NOT NULL DEFAULT 0,
