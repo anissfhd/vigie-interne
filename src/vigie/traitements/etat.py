@@ -16,18 +16,19 @@ from vigie.profil import CONTROLES, RANG, REGLAGES, VARIABLES, VERSION_PROFIL, a
 
 IDENTIFIANTS_GARDES = 200  # derniers événements vus par employé : reconnaît un message renvoyé par le producteur
 
-# Colonnes d'entrée, recopiées en sortie. `ts` : secondes métier. `recu_ms` : arrivée dans Kafka, en millisecondes réelles.
+# Colonnes d'entrée. `ts` : secondes métier. `recu_ms` : arrivée dans Kafka, en millisecondes réelles.
 CONTEXTE = {
     "employe_pseudo": "STRING", "id_evenement": "STRING", "ts": "BIGINT", "type_evenement": "STRING", "poste": "STRING",
     "relation_poste": "STRING", "extension": "STRING", "est_admin": "BOOLEAN", "origine": "STRING",
     "kafka_partition": "INT", "kafka_offset": "BIGINT", "recu_ms": "BIGINT",
 }
+RECOPIEES = [nom for nom in CONTEXTE if nom not in VARIABLES]  # `est_admin` ressort comme variable
 ENTIERS = {"jours_historique", "usb_24h", "copies_24h", "en_retard"}
 SCHEMA_SORTIE = ", ".join(
-    [f"{nom} {genre}" for nom, genre in CONTEXTE.items()]
+    [f"{nom} {CONTEXTE[nom]}" for nom in RECOPIEES]
     + [f"{nom} DOUBLE" for nom in VARIABLES]
     + [f"{nom} {'INT' if nom in ENTIERS else 'DOUBLE'}" for nom in CONTROLES])
-COLONNES = [*CONTEXTE, *VARIABLES, *CONTROLES]
+COLONNES = [*RECOPIEES, *VARIABLES, *CONTROLES]
 SCHEMA_AMORCE = "employe_pseudo STRING, version INT, profil_json STRING, derniers_ids STRING"
 
 
@@ -67,7 +68,7 @@ class Profileur(StatefulProcessor):
             profil, variables = avancer(profil, e, self.reglage)
             vus.append(e["id_evenement"])
             deja_vus.add(e["id_evenement"])
-            sortie.append({**{c: e[c] for c in CONTEXTE}, **variables})
+            sortie.append({**{c: e[c] for c in RECOPIEES}, **variables})
         if sortie:
             self.etat.update((VERSION_PROFIL, ecrire_json(profil), ecrire_json(vus[-IDENTIFIANTS_GARDES:])))
             yield pd.DataFrame(sortie, columns=COLONNES)
