@@ -14,7 +14,9 @@ CREATE TABLE supervision.flux_etat (          -- état courant de chaque requêt
     demarre_le     timestamptz NOT NULL,
     battement_le   timestamptz NOT NULL,
     version_modele text,
-    message        text
+    message        text,
+    repos_le       timestamptz                -- dernier déclenchement sans donnée nouvelle (onQueryIdle) : tout ce qui
+                                              -- était écrit avant cet instant a été lu ; NULL tant qu'il n'y en a pas eu
 );
 CREATE TABLE supervision.lots_flux (          -- un micro-lot terminé : débit, durée, position atteinte
     id_requete  text NOT NULL,

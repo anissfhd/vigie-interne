@@ -19,6 +19,12 @@ def etats() -> dict:
     return dict(c.executer("analytics", "SELECT flux, etat FROM supervision.flux_etat WHERE flux = ANY(%s)", (NOMS,)))
 
 
+def repos_score() -> bool:
+    """La vraie requête score, sur un lac vide, ne trouve jamais de donnée : Spark appelle onQueryIdle après 10 s."""
+    lignes = c.executer("analytics", "SELECT repos_le IS NOT NULL FROM supervision.flux_etat WHERE flux = 'score'")
+    return bool(lignes and lignes[0][0])
+
+
 class TestProcessus(unittest.TestCase):
     def setUp(self):
         self.dossier = lac_temporaire()
@@ -85,6 +91,10 @@ class TestProcessus(unittest.TestCase):
                         pris.append(nom)
                 constats["pris"] = pris
                 time.sleep(3)  # quelques micro-lots pour supervision.lots_flux
+                limite = time.monotonic() + 90
+                while not repos_score() and time.monotonic() < limite:
+                    time.sleep(1)
+                constats["repos_score"] = repos_score()
             except Exception as erreur:  # noqa: BLE001 - rapporté au fil principal
                 constats["erreur"] = erreur
             finally:
@@ -105,6 +115,7 @@ class TestProcessus(unittest.TestCase):
         self.assertEqual(constats["actifs"], set(NOMS))
         self.assertEqual(constats["etats"], {nom: "actif" for nom in NOMS})
         self.assertEqual(constats["pris"], ["bronze_activites", "silver_activites", "score"])
+        self.assertTrue(constats["repos_score"], "onQueryIdle de score non noté dans supervision.flux_etat.repos_le")
         self.assertEqual(self.appels["silver"], 2, "groupe silver relancé une fois après l'échec")
         erreurs = [f for f in self.fins if f[1] == "erreur"]  # boucle principale, puis écouteur
         self.assertEqual({f[0] for f in erreurs}, {"silver_activites"})

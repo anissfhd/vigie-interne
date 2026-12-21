@@ -221,12 +221,16 @@ ETAT_DEBUT = (
     "INSERT INTO supervision.flux_etat AS f (flux, etat, id_requete, demarre_le, battement_le, version_modele, message) "
     "VALUES (%s, 'actif', %s, now(), now(), %s, NULL) ON CONFLICT (flux) DO UPDATE SET etat = 'actif', "
     "id_requete = EXCLUDED.id_requete, demarre_le = now(), battement_le = now(), "
-    "version_modele = coalesce(EXCLUDED.version_modele, f.version_modele), message = NULL")
+    "version_modele = coalesce(EXCLUDED.version_modele, f.version_modele), message = NULL, repos_le = NULL")
 ETAT_FIN = (
     "INSERT INTO supervision.flux_etat AS f (flux, etat, id_requete, demarre_le, battement_le, message) "
     "VALUES (%s, %s, %s, now(), now(), %s) ON CONFLICT (flux) DO UPDATE SET etat = EXCLUDED.etat, battement_le = now(), "
     "message = coalesce(EXCLUDED.message, f.message)")
 BATTEMENT = "UPDATE supervision.flux_etat SET battement_le = now() WHERE flux = ANY(%s) AND etat = 'actif'"
+# Spark n'a trouvé aucune donnée nouvelle au déclenchement commencé à cet instant (QueryIdleEvent.timestamp) : la requête
+# a lu tout ce qui était écrit avant. vigie.chaine attendre-flux s'en sert pour savoir qu'un flux est à jour.
+REPOS = ("UPDATE supervision.flux_etat SET repos_le = %s, battement_le = now() "
+         "WHERE flux = %s AND id_requete = %s AND etat = 'actif'")
 LOT = (
     "INSERT INTO supervision.lots_flux (id_requete, id_lot, flux, debut_le, duree_ms, nb_lus, offsets_fin) "
     "VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id_requete, id_lot) DO UPDATE SET flux = EXCLUDED.flux, "
@@ -253,6 +257,10 @@ def noter_debut(flux: str, id_requete: str, version_modele: str | None = None) -
 def noter_fin(flux: str, etat: str, message: str | None, id_requete: str = "-") -> None:
     """etat : « arrete » (arrêt voulu, pas d'alerte) ou « erreur ». Le message précédent reste si aucun n'est donné."""
     executer_au_mieux([(ETAT_FIN, (flux, etat, id_requete, court(message)))])
+
+
+def noter_repos(flux: str, id_requete: str, instant: str) -> None:
+    executer_au_mieux([(REPOS, (instant, flux, id_requete))])
 
 
 def battre(noms: list[str]) -> None:
@@ -310,7 +318,11 @@ def nouvel_ecouteur():
                 print(f"flux : progression illisible ({erreur})", flush=True)
 
         def onQueryIdle(self, event):
-            pass  # le battement d'une requête sans données vient de la boucle principale
+            # Au plus toutes les 10 s (spark.sql.streaming.noDataProgressEventInterval), et seulement 10 s après le
+            # dernier lot : le battement d'une requête sans données vient surtout de la boucle principale.
+            nom = self.noms.get(str(event.id))
+            if nom:
+                noter_repos(nom, str(event.id), str(event.timestamp))
 
         def onQueryTerminated(self, event):
             nom = self.noms.get(str(event.id))

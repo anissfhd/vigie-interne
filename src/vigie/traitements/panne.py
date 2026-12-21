@@ -13,8 +13,8 @@ leur position Kafka, sans jamais rien afficher d'autre que des nombres :
 - doublon : une position présente plus d'une fois dans Bronze, dans Silver ou dans les scores du flux ; pour le topic
   des alertes, un même message (alerte, action, gravité) envoyé deux fois, doublon attendu et reconnu par son identifiant.
 
-Les mesures vont dans preuves/mesures/panne.json (clés panne_*). Rend 2 si une perte ou un doublon est trouvé dans le lac,
-ce que la garantie « exactement une fois » des requêtes continues interdit.
+Les mesures vont dans preuves/mesures/panne.json (clés panne_*). Rend 3 si une perte ou un doublon est trouvé dans le lac,
+ce que la garantie « exactement une fois » des requêtes continues interdit, et 2 si le décompte lui-même a échoué.
 """
 from __future__ import annotations
 
@@ -141,7 +141,7 @@ def main(argv=None) -> int:
     config.ecrire_mesures("panne", {f"panne_{cle}": valeur for cle, valeur in mesures.items()})
     resume = {k: (v["valeur"] if isinstance(v, dict) else v) for k, v in sorted(mesures.items())}
     print(f"panne provoquée ({reglage}) : {json.dumps(resume, sort_keys=True)}")
-    return 2 if mesures["nb_perdus"] or mesures["nb_doublons"] else 0
+    return 3 if mesures["nb_perdus"] or mesures["nb_doublons"] else 0
 
 
 if __name__ == "__main__":

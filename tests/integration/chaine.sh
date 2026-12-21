@@ -286,7 +286,13 @@ fi
 # --- 5. Lots sur toute la période et évaluation ------------------------------------------------------------------------
 etape 6 evaluation "Airflow : vigie_quotidien sur toute la période, parité flux/lots, vigie_evaluation"
 groupe orchestration
-travail panne || echouer "pertes ou doublons après la panne provoquée"
+code=0; travail panne || code=$?
+case $code in # 3 : pertes ou doublons, comptés et notés ; bloquant sur le jeu fictif, signalé sur CERT (mesure du rapport)
+  0) ;;
+  3) [ "$JEU" = cert ] || echouer "pertes ou doublons après la panne provoquée"
+     info "ATTENTION : pertes ou doublons après la panne provoquée (preuves/mesures/panne.json)" ;;
+  *) echouer "bilan de la panne provoquée (code $code)" ;;
+esac
 dag vigie_quotidien '{}' 240 || echouer "vigie_quotidien après le flux"
 travail parite || echouer "parité entre le flux et les lots"
 dag vigie_evaluation '{}' 180 || echouer "vigie_evaluation"

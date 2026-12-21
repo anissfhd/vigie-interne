@@ -26,6 +26,7 @@ import hashlib
 import json
 import sys
 import time
+from contextlib import closing
 
 from vigie import config
 
@@ -58,9 +59,11 @@ def famille(flux: str) -> str:
 
 def etat_flux(curseur) -> dict:
     """Pour la requête actuelle de chaque flux : positions Kafka atteintes par Bronze, début et fin du dernier micro-lot
-    non vide (secondes depuis l'époque), erreurs en cours, et secondes écoulées depuis la fin du dernier lot non vide."""
-    curseur.execute("SELECT flux, etat, id_requete, coalesce(message, '') FROM supervision.flux_etat")
-    etats = {flux: (etat, requete, message) for flux, etat, requete, message in curseur.fetchall()}
+    non vide, dernier déclenchement sans donnée nouvelle (repos, onQueryIdle de Spark), erreurs en cours, et secondes
+    écoulées depuis la fin du dernier lot non vide. Les instants sont en secondes depuis l'époque."""
+    curseur.execute("SELECT flux, etat, id_requete, coalesce(message, ''), extract(epoch FROM repos_le) "
+                    "FROM supervision.flux_etat")
+    etats = {flux: (etat, requete, message, repos) for flux, etat, requete, message, repos in curseur.fetchall()}
     positions: dict[int, int] = {}
     if BRONZE in etats:
         curseur.execute("SELECT offsets_fin FROM supervision.lots_flux WHERE flux = %s AND id_requete = %s "
@@ -80,11 +83,19 @@ def etat_flux(curseur) -> dict:
         nom = famille(flux)
         if nom in (BRONZE, SILVER, SCORE) and (nom not in lots or float(fin) > lots[nom][1]):
             lots[nom] = (float(debut), float(fin))
-    curseur.execute("SELECT extract(epoch FROM now())")
+    # Repos d'une famille : celui de sa requête active la moins avancée (toutes doivent avoir été trouvées sans donnée).
+    repos: dict[str, float | None] = {}
+    for flux, (etat, _, _, instant) in etats.items():
+        nom = famille(flux)
+        if nom in (BRONZE, SILVER, SCORE) and etat == "actif":
+            avant = repos.get(nom, float("inf"))
+            repos[nom] = None if instant is None or avant is None else min(avant, float(instant))
+    # clock_timestamp et non now() : now() est l'heure du début de la transaction.
+    curseur.execute("SELECT extract(epoch FROM clock_timestamp())")
     maintenant = float(curseur.fetchone()[0])
     derniere_fin = max((fin for _, fin in lots.values()), default=None)
-    return {"positions": positions, "lots": lots,
-            "erreurs": {flux: message[:300] for flux, (etat, _, message) in etats.items() if etat == "erreur"},
+    return {"positions": positions, "lots": lots, "repos": {nom: t for nom, t in repos.items() if t is not None},
+            "erreurs": {flux: message[:300] for flux, (etat, _, message, _) in etats.items() if etat == "erreur"},
             "silence": 1e9 if derniere_fin is None else maintenant - derniere_fin}
 
 
@@ -93,10 +104,26 @@ def apres(lots: dict[str, tuple[float, float]], suivant: str, precedent: str) ->
     return precedent in lots and suivant in lots and lots[suivant][0] >= lots[precedent][1]
 
 
+def a_jour(etat: dict, suivant: str, precedent: str) -> bool:
+    """Vrai si `suivant` a lu la dernière écriture de `precedent`.
+
+    Deux preuves suffisent chacune : son dernier lot non vide a commencé après la fin du dernier lot de `precedent`, ou
+    bien Spark l'a trouvé sans donnée nouvelle (onQueryIdle) à un déclenchement commencé après cette fin et après son
+    propre dernier lot. La seconde couvre le lot de score qui a déjà lu les lignes de Silver alors que le lot de Silver
+    n'était pas encore fini (son bilan s'écrit après la table) : sans elle, l'attente ne finirait jamais."""
+    lots, instant = etat["lots"], etat.get("repos", {}).get(suivant)
+    if apres(lots, suivant, precedent):
+        return True
+    fin_precedent, fin_suivant = lots.get(precedent, (0.0, 0.0))[1], lots.get(suivant, (0.0, 0.0))[1]
+    return instant is not None and instant >= fin_precedent and instant >= fin_suivant
+
+
 def attendre_flux(minutes: float, calme: float, silence_max: float) -> int:
     fin = time.monotonic() + minutes * 60
     dernier_affichage = 0.0
-    with config.pg("analytics", "vigie_lecture", config.variable("VIGIE_PG_LECTURE_MDP")) as connexion:
+    # closing et non « with connexion » : avec psycopg2, ce dernier ouvre une transaction même en autocommit, et l'heure
+    # de la base resterait celle de la première requête.
+    with closing(config.pg("analytics", "vigie_lecture", config.variable("VIGIE_PG_LECTURE_MDP"))) as connexion:
         connexion.autocommit = True
         while True:
             fins = fins_kafka()
@@ -105,7 +132,7 @@ def attendre_flux(minutes: float, calme: float, silence_max: float) -> int:
             total = sum(fins.values())
             retard = total - sum(min(etat["positions"].get(p, 0), f) for p, f in fins.items())
             lots, silence = etat["lots"], etat["silence"]
-            silver_a_jour, score_a_jour = apres(lots, SILVER, BRONZE), apres(lots, SCORE, SILVER)
+            silver_a_jour, score_a_jour = a_jour(etat, SILVER, BRONZE), a_jour(etat, SCORE, SILVER)
             if time.monotonic() - dernier_affichage >= 60:
                 dernier_affichage = time.monotonic()
                 print(f"attente du flux : Bronze {total - retard}/{total} messages, Silver "
@@ -136,7 +163,7 @@ def choisir_efface() -> int:
         with corrige.open(encoding="utf-8", newline="") as fichier:
             for ligne in csv.DictReader(fichier):
                 exclus.update({ligne["id_employe_compte"], ligne["id_employe_malveillant"]})
-    with config.pg("rh") as connexion, connexion.cursor() as curseur:
+    with closing(config.pg("rh")) as connexion, connexion, connexion.cursor() as curseur:
         curseur.execute("SELECT id_employe FROM public.employes WHERE statut = 'parti' AND origine = 'ldap'")
         candidats = sorted((hashlib.sha256(i.encode()).hexdigest(), i) for (i,) in curseur.fetchall() if i not in exclus)
     if not candidats:
