@@ -42,7 +42,7 @@ Plusieurs limites encadrent la portée de ces résultats.
   \item \textbf{Une part simulée par le projet.} Les droits USB, leurs changements et le délai d'enquête de 14 jours sont
         des conventions du projet, pas des données du jeu : la règle sur l'usage USB sans droit dépend de cette
         simulation.
-  \item \textbf{Trois journaux sur cinq.} La navigation Web et les courriels sont exclus (décision D2), alors qu'ils
+  \item \textbf{Trois journaux sur cinq.} La navigation Web et les courriels sont exclus (décision~D2), alors qu'ils
         portent \mesure{donnees_corrige_part_ecartes} des événements malveillants du corrigé (\cref{sec-sources}).
   \item \textbf{Peu de personnes.} La validation compte \mesure{apprentissage_v1_regle_simple_val_personnes} personnes
         malveillantes et le test \mesure{evaluation_v1_regle_simple_test_personnes} : les intervalles restent larges, et un
@@ -65,8 +65,8 @@ Plusieurs limites encadrent la portée de ces résultats.
   \item \textbf{Une seule machine.} Le mode léger, réglé pour une machine de 8~Go, ne démarre qu'un groupe de services
         à la fois ; l'exécution complète a tourné sur une machine qui offrait \mesure{chaine_cert_machine_memoire_mo}~Mo
         à Docker (\cref{tab-r2-durees}), avec plus de cœurs et de mémoire pour Spark : la tenue du jeu complet sur 8~Go
-        reste à vérifier (\cref{sec-r2-modes}). Le mode complet n'a jamais été exécuté de bout en bout (décision D4).
-        Kafka n'a qu'un nœud, ni réplication, ni chiffrement (\cref{sec-r2-production}).
+        reste à vérifier (\cref{sec-r2-modes}). Le mode complet n'a jamais été exécuté de bout en bout (décision~D4).
+        Kafka n'a qu'un nœud, sans réplication ni chiffrement (\cref{sec-r2-production}).
   \item \textbf{Des essais encore manquants.} Aucun test automatique ne vérifie encore les contraintes de la base
         \code{enquete}, et l'aire sous la courbe ROC n'est pas calculée. Le tableau de bord de Superset n'a été vu que
         sur le jeu fictif : sur CERT, aucune de ses captures ne quitte la machine d'exécution (\cref{sec-r2-superset}).
@@ -94,7 +94,7 @@ Cinq suites prolongeraient naturellement ce travail.
 
 \section{Mot de la fin}
 
-Ce projet a été réalisé avec l'aide de l'assistant Claude Code, selon la méthode et les garde-fous décrits au
+Ce projet a été réalisé avec l'aide de l'assistant Claude Code, selon la méthode et les garde-fous décrits à la
 \cref{sec-methode} : des tests automatiques, des chiffres produits par des exécutions réelles, des sources relues et des
 décisions écrites. VigieInterne montre qu'une plateforme de détection peut être à la fois complète et prudente : chaque
 résultat chiffré est mesuré, chaque choix est justifié, et chaque alerte reste une question posée à un humain, jamais une réponse

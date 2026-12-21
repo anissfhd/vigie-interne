@@ -38,6 +38,9 @@
 % Source citée en bas d'une diapositive.
 \newcommand{\source}[1]{\par\vfill{\scriptsize\color{ardoise}Source : #1\par}}
 
+% En-tête de colonne sur plusieurs lignes, coupé à la main et aligné à droite : \entete{ligne 1\\ligne 2}
+\newcommand{\entete}[1]{\begin{tabular}[b]{@{}r@{}}#1\end{tabular}}
+
 \title{VigieInterne}
 \subtitle{Repérer les menaces internes avec une plateforme Big Data}
 \author{\infosAuteurs}
@@ -110,10 +113,10 @@
   \centering
   \schema[0.52\textheight]{r2-kappa}
   \begin{itemize}
-    \item Recalculer, c'est rejouer Kafka vers des tables \code{_v2}, puis comparer : \mesure{comparaison_nb_controles}
-          lignes de contrôle, dont \mesure{comparaison_nb_bloquants_faux} contrôle bloquant faux.
-    \item Flux et lot comparés événement par événement : \mesure{parite_v1_nb_ecarts} écart sur
-          \mesure{parite_v1_nb_evenements_compares} événements.
+    \item Recalculer, c'est rejouer Kafka vers des tables \code{_v2}, puis comparer : \mesure{comparaison_nb_controles}~lignes
+          de contrôle, dont \mesure{comparaison_nb_bloquants_faux}~contrôle bloquant faux.
+    \item Flux et lot comparés événement par événement : \mesure{parite_v1_nb_ecarts}~écart sur
+          \mesure{parite_v1_nb_evenements_compares}~événements.
   \end{itemize}
 \end{frame}
 
@@ -140,7 +143,7 @@
     \end{column}
     \begin{column}{0.42\textwidth}
       \small
-      \begin{tabular}{@{}l>{\raggedleft\arraybackslash}p{2.2cm}@{}}
+      \begin{tabular}{@{}lr@{}}
         \toprule
         Silver v1 & Lignes \\
         \midrule
@@ -177,7 +180,7 @@
 % ------------------------------------------------------------------------------------------------ 9. Méthode du modèle
 \begin{frame}{Le modèle est jugé sur l'avenir, sur un test lu une fois par réglage}
   \centering
-  \schema[0.40\textheight]{r2-decoupage}
+  \schema[0.39\textheight]{r2-decoupage}
   \begin{itemize}
     \item Découpage dans le temps : le hasard mêlerait le passé et l'avenir d'un même employé.
     \item Mesure principale : l'aire sous la courbe précision-rappel (AUC-PR), faite pour les cas rares.
@@ -188,12 +191,10 @@
 % ------------------------------------------------------------------------------------------------ 10. Résultats du modèle
 \begin{frame}{Sur le test, chaque score est comparé à la règle simple, au même budget}
   \small
-  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedleft\arraybackslash}X
-      >{\raggedleft\arraybackslash}X>{\raggedleft\arraybackslash}X@{}}
+  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
     \toprule
-    Score & AUC-PR journée & Personnes retrouvées (budget 5) & Alertes par jour ouvré \\
+    Score & AUC-PR journée & \entete{Personnes retrouvées\\(budget 5)} & \entete{Alertes par\\jour ouvré} \\
     \midrule
-    Hasard (part des positifs) & \mesure{evaluation_v1_regle_simple_test_taux_positifs_journee} & & \\
     Règle simple & \mesure{evaluation_v1_regle_simple_test_aucpr_journee}
       & \mesure{evaluation_v1_regle_simple_test_personnes_detectees}
       & \mesure{evaluation_v1_regle_simple_test_alertes_par_jour_ouvre} \\
@@ -207,13 +208,15 @@
       & \mesure{evaluation_v1_gradient_boosting_test_personnes_detectees}
       & \mesure{evaluation_v1_gradient_boosting_test_alertes_par_jour_ouvre} \\
     \bottomrule
-  \end{tabularx}
+  \end{tabular*}
 
   \medskip
-  Personnes malveillantes présentes dans le test : \mesure{evaluation_v1_regle_simple_test_personnes}. Candidat v1 :
-  \texttt{\mesure{promotion_v1_candidat_algorithme}}, \texttt{\mesure{promotion_v1_decision}} ; candidat v2 :
-  \texttt{\mesure{promotion_v2_candidat_algorithme}}, \texttt{\mesure{promotion_v2_decision}} par la promotion, puis mis
-  en service par la bascule (\mesure{evaluation_v2_foret_aleatoire_test_personnes_detectees} personnes retrouvées).
+  Un score tiré au hasard a pour AUC-PR la part des journées malveillantes :
+  \mesure{evaluation_v1_regle_simple_test_taux_positifs_journee}. Personnes malveillantes présentes dans le test :
+  \mesure{evaluation_v1_regle_simple_test_personnes}. Promotion : candidat v1
+  \texttt{\mesure{promotion_v1_candidat_algorithme}}, décision \texttt{\mesure{promotion_v1_decision}} ; candidat v2
+  \texttt{\mesure{promotion_v2_candidat_algorithme}}, décision \texttt{\mesure{promotion_v2_decision}}, puis mis en
+  service par la bascule (\mesure{evaluation_v2_foret_aleatoire_test_personnes_detectees}~personnes retrouvées).
 \end{frame}
 
 % ------------------------------------------------------------------------------------------------ 11. Temps réel et démonstration
@@ -269,12 +272,13 @@
 % ------------------------------------------------------------------------------------------------ 14. Tableau de bord
 \begin{frame}{Le tableau de bord classe les alertes pour l'analyste}
   \centering
-  \capture[0.58\textheight]{superset-vigieinterne.png}
+  \capture[0.55\textheight]{recadrees/superset-pilotage.png}
 
   \smallskip
-  {\small Une partie «~Pilotage~», en agrégats, et une partie «~Examen des alertes~», en pseudonymes, réservée à
-  l'analyste. Superset ne fait que lire la base \code{analytics}. Capture sur le jeu fictif : sur CERT, les départements
-  de l'annuaire ne quittent pas la machine.}
+  {\small Ici, le haut de la partie «~Pilotage~», en agrégats : alertes par semaine, signaux par département, activité
+  par heure, motifs. Plus bas, la partie «~Examen des alertes~», en pseudonymes, est réservée à l'analyste. Superset ne
+  fait que lire la base \code{analytics}. Capture sur le jeu fictif : les départements de CERT ne quittent pas la
+  machine.\par}
 \end{frame}
 
 % ------------------------------------------------------------------------------------------------ 15. Droit et éthique
@@ -293,7 +297,7 @@
 % ------------------------------------------------------------------------------------------------ 16. Résultats
 \begin{frame}{La plupart des exigences ont une preuve mesurée}
   \small
-  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X>{\raggedleft\arraybackslash}p{4.4cm}@{}}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X r@{}}
     \toprule
     Preuve & Valeur mesurée \\
     \midrule
@@ -301,9 +305,9 @@
     Faits d'activité dans Gold & \mesure{gold_v1_nb_faits_activites} \\
     Contrôles de Gold faux & \mesure{gold_v1_nb_controles_faux} \\
     Tests réussis, sur le jeu fictif & \mesure{tests_nb_reussis} / \mesure{tests_nb_total}
-      (\mesure{tests_nb_echecs} en échec, \mesure{tests_nb_ignores} ignorés) \\
+      (\mesure{tests_nb_echecs}~en échec, \mesure{tests_nb_ignores}~ignorés) \\
     Chaîne complète sur GitHub Actions, durée totale (s) & \mesure{chaine_cert_duree_totale_s} \\
-    Bascule vers le réglage v2 & \texttt{\mesure{chaine_cert_bascule_v2}} \\
+    Bascule vers le réglage v2, issue & \texttt{\mesure{chaine_cert_bascule_v2}} \\
     \bottomrule
   \end{tabularx}
 \end{frame}
@@ -315,7 +319,7 @@
     \begin{column}{0.48\textwidth}
       \textbf{Limites}
       \begin{itemize}
-        \item Des données synthétiques, bien plus riches en initiés qu'une entreprise réelle.
+        \item Des données synthétiques, bien plus riches en initiés que la réalité.
         \item Peu de personnes malveillantes par période : des intervalles larges.
         \item Alertes justes du modèle v1 : \mesure{evaluation_v1_gradient_boosting_test_precision_journee} (test).
         \item Une seule machine ; Kafka sans réplication ni chiffrement.
@@ -353,14 +357,14 @@
 % ================================================================================================ Secours
 \begin{frame}{Secours : ce que vérifie la comparaison du rejeu Kappa}
   \footnotesize
-  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X c>{\raggedleft\arraybackslash}p{3.3cm}@{}}
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X c r@{}}
     \toprule
     Code & Contrôle & Bloquant & Mesure \\
     \midrule
     C1 & Messages de Kafka = lignes lues par le rejeu & oui & \mesure{comparaison_c1_v1} / \mesure{comparaison_c1_v2} \\
-    C3 & Identifiants présents d'un seul côté : 0 & oui & \mesure{comparaison_c3_v1} / \mesure{comparaison_c3_v2} \\
-    C4 & Contenus différents pour un même identifiant : 0 & oui & \mesure{comparaison_c4_v2} \\
-    C5 & \code{hors_horaires} changé hors des heures modifiées : 0 & oui & \mesure{comparaison_c5_v2} \\
+    C3 & Identifiants présents d'un seul côté :~0 & oui & \mesure{comparaison_c3_v1} / \mesure{comparaison_c3_v2} \\
+    C4 & Contenus différents pour un même identifiant :~0 & oui & \mesure{comparaison_c4_v2} \\
+    C5 & \code{hors_horaires} changé hors des heures modifiées :~0 & oui & \mesure{comparaison_c5_v2} \\
     C7 & Au moins une ligne a changé & oui & \mesure{comparaison_c7_v2} \\
     C9 & Journées en alerte disparues, nouvelles & non & \mesure{comparaison_c9_disparues_v1},
       \mesure{comparaison_c9_nouvelles_v2} \\
@@ -401,19 +405,17 @@
   \end{description}
 \end{frame}
 
-\begin{frame}{Secours : captures de la démonstration}
-  \begin{columns}[T]
-    \begin{column}{0.48\textwidth}
-      \centering
-      \capture[0.55\textheight]{grafana-vigie-sante.png}\\[2pt]
-      {\scriptsize Grafana : santé de la plateforme}
-    \end{column}
-    \begin{column}{0.48\textwidth}
-      \centering
-      \capture[0.55\textheight]{airflow-vigie_quotidien-graph.png}\\[2pt]
-      {\scriptsize Airflow : chaîne quotidienne}
-    \end{column}
-  \end{columns}
+% Une capture par diapositive : chacune a toute la largeur.
+\begin{frame}{Secours : captures de la démonstration (Grafana)}
+  \centering
+  \capture[0.72\textheight]{grafana-vigie-sante.png}\\[2pt]
+  {\scriptsize Grafana : santé de la plateforme}
+\end{frame}
+
+\begin{frame}{Secours : captures de la démonstration (Airflow)}
+  \centering
+  \capture[0.72\textheight]{recadrees/airflow-vigie_quotidien-graph.png}\\[2pt]
+  {\scriptsize Airflow : chaîne quotidienne, avec ses tâches et leur état à gauche, et leur graphe à droite}
 \end{frame}
 
 \begin{frame}{Secours : en mode léger, un seul groupe de services à la fois}
@@ -431,8 +433,10 @@
   \end{tabularx}
 
   \medskip
-  Machine de l'exécution complète : \mesure{chaine_cert_machine_memoire_mo}~Mo offerts à Docker, avec des limites plus
-  hautes pour Spark ; tous les services ensemble, au repos, à la dernière étape : \mesure{chaine_cert_memoire_complet_mo}~Mo.
+  Les limites sont des réglages, en Mio comme dans Docker ; les relevés de l'exécution sont en Mo (1~Mio vaut environ
+  1,05~Mo). Machine de l'exécution complète : \mesure{chaine_cert_machine_memoire_mo}~Mo offerts à Docker, avec des
+  limites plus hautes pour Spark ; tous les services ensemble, au repos, à la dernière étape :
+  \mesure{chaine_cert_memoire_complet_mo}~Mo.
 \end{frame}
 
 \end{document}

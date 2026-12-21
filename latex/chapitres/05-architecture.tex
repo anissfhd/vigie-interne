@@ -35,7 +35,7 @@ VigieInterne suit la forme Kappa, pour trois raisons.
         mesurées à l'apprentissage et celles obtenues en production vient souvent de deux traitements différents dans les
         deux chaînes ; la règle conseillée est de réutiliser le même code \cite{zinkevichrulesml}. Les 24 variables du
         modèle sont donc calculées par un seul module Python, \code{vigie/profil.py}, appelé à l'identique par le calcul
-        par lot et par le flux (décision D5 du dépôt).
+        par lot et par le flux (décision~D5 du dépôt).
   \item \textbf{Une règle métier peut changer.} La définition des heures ouvrées en est l'exemple : la version v1 retient
         8~h-18~h, la version v2 7~h-20~h. Changer de définition oblige à recalculer tout l'historique. Avec Kappa, le
         même code relit Kafka depuis le début avec le réglage v2, écrit des tables suffixées \code{_v2}, puis une
@@ -53,7 +53,7 @@ mêmes fonctions de score, de signaux et d'alertes. Le travail \code{parite} vé
 exactement les mêmes scores, signaux et alertes (\cref{sec-r2-parite}).
 
 \begin{limite}
-Le rejeu n'est possible que sur la durée de rétention du topic des activités, fixée à 365 jours de temps réel : Kreps
+Le rejeu n'est possible que sur la durée de rétention du topic des activités, fixée à 365~jours de temps réel : Kreps
 rappelle que cette durée doit couvrir la période que l'on veut pouvoir rejouer \cite{kreps2014lambda}. Pendant un rejeu,
 le stockage des tables concernées double \cite{kreps2014lambda}. Enfin, garder un an d'activité dans Kafka n'est
 acceptable que parce que chaque message y est chiffré avec la clé de son employé (\cref{sec-r2-chiffrement}).
@@ -115,7 +115,7 @@ logiciels.
     Spark 4.0.1 & Toutes les transformations, en flux et par lot ; apprentissage avec MLlib & Même API pour le flux et
       le lot \cite{armbrust2018structured} \\
     Delta Lake 4.0.1 & Format des tables du lac & Transactions, versions lisibles, suppression (\cref{sec-r2-delta}) \\
-    MinIO & Stockage objet du lac, compatible S3 & Le code n'utilise que l'API S3 : le stockage peut changer \\
+    MinIO 2025.4.22 & Stockage objet du lac, compatible S3 & Le code n'utilise que l'API S3 : le stockage peut changer \\
     MLflow 3.1.4 & Essais, mesures et registre des modèles & Suivi et reproduction des essais \cite{zaharia2018mlflow} \\
     Airflow 2.10.5 & Planification des travaux par lot & Exécuteur local dans un seul conteneur \\
     Superset 4.1.2 & Tableaux de bord des analystes et du RSSI & Lecture directe de PostgreSQL \\
@@ -154,7 +154,7 @@ MinIO, car un renommage de fichier n'est pas atomique sur un stockage S3.
 \label{sec-r2-modes}
 
 Le PC de développement n'a que 8~Go de mémoire : les exécutions complètes ont donc lieu sur une machine de GitHub
-Actions (décision D4), dont la mémoire et le nombre de cœurs sont relevés à chaque exécution (\cref{tab-r2-durees}). Une
+Actions (décision~D4), dont la mémoire et le nombre de cœurs sont relevés à chaque exécution (\cref{tab-r2-durees}). Une
 démonstration en direct peut se faire dans Codespaces, sur 4 cœurs et 16~Go. La plateforme a deux modes, décrits par deux
 fichiers de réglages.
 \begin{itemize}
@@ -198,7 +198,7 @@ L'exécution complète (\code{tests/integration/chaine.sh}) tourne en mode lége
 qui offrait \mesure{chaine_cert_machine_memoire_mo}~Mo à Docker et \mesure{chaine_cert_machine_coeurs} cœurs
 (\cref{tab-r2-durees}), dont \mesure{chaine_cert_spark_coeurs} pour Spark. Elle ne montre donc pas que le jeu CERT complet passe
 sur une machine de 8~Go : cela reste à vérifier.
-En mode complet, les limites totalisent environ 13~Go ; ce mode n'a jamais été exécuté de bout en bout (décision D4).
+En mode complet, les limites totalisent environ 13~Go ; ce mode n'a jamais été exécuté de bout en bout (décision~D4).
 Seule la dernière étape de l'exécution complète démarre tous les services ensemble, sur une machine d'au moins 15~Go et
 avec les limites plus hautes de Spark (6 et 4~Gio), pour les captures : ils occupaient alors \mesure{chaine_cert_memoire_complet_mo}~Mo. Ce relevé est pris sans aucun travail par
 lot en cours : ce n'est pas la mémoire d'un moment chargé.

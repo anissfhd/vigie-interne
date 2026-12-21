@@ -79,12 +79,12 @@ amende de \num{10000} à \num{100000}~dirhams \cite[art.~52]{loi0908maroc}, doub
 
 \paragraph{Une liste de suspects ?} Les traitements relatifs aux infractions sont réservés à des acteurs désignés, et les
 registres centraux de personnes soupçonnées d'activités illicites aux seuls services publics que la loi habilite
-\cite[art.~49-50]{loi0908maroc}. La loi ne parle ni d'employeur ni de salarié. Une file d'alertes n'est pas un registre de
+\cite[art.~49--50]{loi0908maroc}. La loi ne parle ni d'employeur ni de salarié. Une file d'alertes n'est pas un registre de
 suspects : elle désigne des comptes à vérifier, et une alerte écartée est supprimée. Ce point reste néanmoins à faire
 confirmer (\cref{sec-questions}).
 
 La loi 09-08 n'impose ni registre interne, ni analyse d'impact, ni délégué à la protection des données, ni notification des
-violations de données ; elle institue un registre national tenu par la CNDP \cite[art.~45-46]{loi0908maroc}. C'est un écart
+violations de données ; elle institue un registre national tenu par la CNDP \cite[art.~45--46]{loi0908maroc}. C'est un écart
 avec le droit européen. VigieInterne applique quand même ces pratiques, de façon volontaire. Selon la presse, un projet de
 révision de la loi, préparé par la CNDP avec le ministère de la Justice, a été transmis au Secrétariat général du
 gouvernement ; l'information repose sur une source anonyme et aucun texte n'a été publié \cite{hespress2026loi0908}. Ce
@@ -105,12 +105,12 @@ repères, à appliquer par analogie et avec prudence.
         \cite[§~3~e]{cndp2013alerte}. Les données sont supprimées au plus tard deux mois après l'aboutissement de
         l'enquête, ou gardées jusqu'au terme d'une procédure disciplinaire ou judiciaire \cite[§~5]{cndp2013alerte}.
   \item \textbf{Caméras embarquées} : la délibération de 2026 ne vise que les camions qui transportent des hydrocarbures
-        \cite[4-5]{cndp2026dashcam}. Elle limite le dispositif à la sécurité, sans logique disciplinaire ni surveillance
+        \cite[4--5]{cndp2026dashcam}. Elle limite le dispositif à la sécurité, sans logique disciplinaire ni surveillance
         permanente \cite[2]{cndp2026dashcam}, et admet l'intelligence artificielle seulement si elle ne conduit, même indirectement,
         ni à une sanction ni à une évaluation des performances \cite[6]{cndp2026dashcam}.
   \item \textbf{Télétravail} : dans un texte d'urgence de 2020, la CNDP admet l'intérêt légitime comme fondement quand
         l'employeur est propriétaire des outils informatiques, à condition d'informer les salariés
-        \cite[2-3]{cndp2020teletravail}.
+        \cite[2--3]{cndp2020teletravail}.
 \end{itemize}
 
 \subsection{Le Code du travail et la loi sur la cybersécurité}
@@ -131,8 +131,9 @@ européenne, ou au suivi du comportement de personnes qui s'y trouvent \cite[art
 marocaine dont les salariés travaillent au Maroc, il sert surtout de comparaison. Il éclaire pourtant plusieurs choix.
 
 \begin{itemize}
-  \item \textbf{Les principes} (licéité, finalité, minimisation, exactitude, conservation limitée, sécurité) ont un
-        équivalent proche aux articles 3 et 23 de la loi 09-08 \cites[art.~5]{rgpd2016}[art.~3 et 23]{loi0908maroc}.
+  \item \textbf{Les principes} (licéité, finalité, minimisation, exactitude, conservation limitée, sécurité)
+        \cite[art.~5]{rgpd2016} ont un équivalent proche aux articles 3 et 23 de la loi 09-08
+        \cite[art.~3 et 23]{loi0908maroc}.
   \item \textbf{La pseudonymisation} est définie : une donnée pseudonymisée ne peut plus être rattachée à une personne sans
         informations supplémentaires, gardées à part et protégées \cite[art.~4]{rgpd2016}. Le comité européen de la
         protection des données (EDPB) précise que des données pseudonymisées restent personnelles, même après la
@@ -152,8 +153,8 @@ marocaine dont les salariés travaillent au Maroc, il sert surtout de comparaiso
 
 Les autorités européennes ajoutent des recommandations pratiques. Le consentement d'un salarié est rarement une base
 valable, car il dépend de son employeur ; l'intérêt légitime ne vaut que si le traitement est strictement nécessaire,
-proportionné et le moins intrusif possible \cite[6-7]{wp249}. Surveiller toute l'activité en ligne des salariés est jugé
-disproportionné \cite[13-14]{wp249}. Les salariés devraient pouvoir lire qui accède aux journaux suspects et pourquoi, et
+proportionné et le moins intrusif possible \cite[6--7]{wp249}. Surveiller toute l'activité en ligne des salariés est jugé
+disproportionné \cite[13--14]{wp249}. Les salariés devraient pouvoir lire qui accède aux journaux suspects et pourquoi, et
 la solution devrait être réévaluée au moins une fois par an \cite[14]{wp249}. La CNIL rappelle qu'une surveillance constante
 est en général excessive \cite{cnil2026controle}, et recommande de garder les journaux de six mois à un an
 \cite[3]{cnil2021journalisation}.
@@ -182,7 +183,7 @@ traduit dans VigieInterne par cinq choix.
         circulent.
   \item \textbf{Des agrégats qui ne désignent personne.} Une fonction rare peut suffire à reconnaître quelqu'un :
         \mesure{donnees_fonctions_un_titulaire} des \mesure{donnees_nb_fonctions} fonctions du jeu n'ont qu'un
-        titulaire. Le modèle ne reçoit donc qu'un indicateur « administrateur », et les cases du cube qui comptent moins de
+        titulaire. Le modèle ne reçoit donc qu'un indicateur «~administrateur~», et les cases du cube qui comptent moins de
         cinq employés sont masquées.
 \end{enumerate}
 
@@ -234,7 +235,7 @@ une entreprise ordinaire. Le \cref{tab-durees} propose donc des durées, avec le
     Alerte jamais examinée & 12 mois & même durée que les journaux \\
     Agrégats et supervision & 24 mois & choix du projet, sans donnée personnelle \\
     Journal des levées d'anonymat & 3 ans & CNIL : jusqu'à trois ans pour un contrôle interne
-      \cite[4-5]{cnil2021journalisation} \\
+      \cite[4--5]{cnil2021journalisation} \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -262,7 +263,7 @@ plus être recalculé. Le registre empêche que ses données soient ingérées d
 \begin{figure}[htbp]
   \centering
   \input{figures/r1-effacement}
-  \caption{Effacer un employé en détruisant sa clé : ses messages restent dans Kafka mais deviennent illisibles.}
+  \caption{Effacer un employé en détruisant sa clé : ses messages restent dans Kafka, illisibles.}
   \label{fig-effacement}
 \end{figure}
 
@@ -271,7 +272,7 @@ La CNIL décrit cette technique pour la blockchain, où effacer une donnée insc
 empreinte à clé empêche de vérifier quelle information avait été traitée, mais ce n'est pas un effacement au sens strict,
 et son équivalence avec les exigences du RGPD reste à évaluer \cite[10]{cnil2018blockchain}. L'appliquer à Kafka et à un lac
 Delta est une analogie. La CNIL rappelle aussi que l'information doit être supprimée des autres systèmes où elle était
-stockée, et que les clés doivent être protégées \cite[10-11]{cnil2018blockchain}. Trois limites en découlent : les clés sont
+stockée, et que les clés doivent être protégées \cite[10--11]{cnil2018blockchain}. Trois limites en découlent : les clés sont
 ici dans la même instance PostgreSQL que la base RH, alors qu'un coffre dédié serait préférable en production ; une
 sauvegarde du coffre garderait la clé détruite ; les fichiers préparés à partir du jeu contiennent encore la personne et
 doivent être supprimés à part. La mise en œuvre est présentée au \chapTraitements, et son essai au \chapTests.
@@ -287,7 +288,7 @@ rubriques de la déclaration prévues par la loi \cite[art.~15]{loi0908maroc}. E
 \begin{table}[htbp]
   \centering
   \small
-  \caption{Fiche du registre pour le traitement « détection des menaces internes ».}
+  \caption{Fiche du registre pour le traitement «~détection des menaces internes~».}
   \label{tab-registre}
   \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}X@{}}
     \toprule

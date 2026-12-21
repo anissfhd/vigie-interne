@@ -2,15 +2,17 @@
 % Relu contre le code de la branche realisation : src/vigie/lanceur.py, src/vigie/travail.py, dags/, conf/travaux.json,
 % src/vigie/restitution/exportateur.py, infra/{prometheus,grafana,superset}/, outils/captures.py.
 % Les captures sont produites par : python outils/captures.py --sortie preuves/captures
-\providecommand{\capturereelle}[3]{%
+% \capturereelle[hauteur maximale]{image}{légende}{étiquette} ; les images recadrées viennent de
+% outils/recadrer_captures.py (preuves/captures/recadrees).
+\providecommand{\capturereelle}[4][0.42\textheight]{%
   \begin{figure}[htbp]
     \centering
-    \IfFileExists{../preuves/captures/#1}%
-      {\includegraphics[width=\linewidth, height=0.42\textheight, keepaspectratio]{../preuves/captures/#1}}%
+    \IfFileExists{../preuves/captures/#2}%
+      {\includegraphics[width=\linewidth, height=#1, keepaspectratio]{../preuves/captures/#2}}%
       {\fbox{\parbox[c][3.2cm][c]{0.9\linewidth}{\centering\color{brique}\bfseries TODO : capture réelle attendue\\[3pt]
-        \normalfont\ttfamily preuves/captures/\detokenize{#1}}}}%
-    \caption{#2}
-    \label{#3}
+        \normalfont\ttfamily preuves/captures/\detokenize{#2}}}}%
+    \caption{#3}
+    \label{#4}
   \end{figure}}
 \chapter{Orchestration, supervision et restitution}
 \label{chap-orchestration}
@@ -25,7 +27,7 @@ de Superset.
 
 Airflow tourne dans son propre conteneur, et les travaux Spark doivent s'exécuter dans le conteneur \code{spark-lots},
 qui a Java, Spark et les clés du lac. La solution la plus courante consiste à monter dans Airflow le fichier
-\code{docker.sock}, qui permet de commander Docker. Elle est écartée (décision D10) : ce fichier donne le contrôle complet
+\code{docker.sock}, qui permet de commander Docker. Elle est écartée (décision~D10) : ce fichier donne le contrôle complet
 de la machine hôte, et un défaut d'Airflow deviendrait un accès à toute la machine. Deux autres voies ont été étudiées.
 \begin{itemize}
   \item \textbf{L'opérateur \code{SparkSubmitOperator}.} Le pilote de Spark tournerait dans le conteneur d'Airflow, qui
@@ -52,8 +54,8 @@ doublon (\cref{sec-r2-panne}), et \code{anomalies}, quand un message défectueux
   \label{fig-r2-lanceur}
 \end{figure}
 
-Une demande porte un jeton secret d'au moins 32 caractères, tiré au hasard par \code{./vigie.sh initialiser} ; sans
-lui, le lanceur répond 401. Il répond 201 quand il lance le travail, 409 si un autre travail tourne, 400 pour un
+La commande \mbox{\code{./vigie.sh initialiser}} tire au hasard un jeton secret d'au moins 32~caractères. Chaque demande
+doit le porter ; sans lui, le lanceur répond 401. Il répond 201 quand il lance le travail, 409 si un autre travail tourne, 400 pour un
 paramètre refusé, 404 pour un nom inconnu, 413 pour une demande de plus de 8\,192 octets. Chaque demande porte aussi une
 clé d'idempotence faite du nom du DAG, de la tâche et de l'exécution, sans le numéro d'essai : une tâche relancée par
 Airflow retrouve son travail en cours au lieu d'en lancer un second, et le lanceur répond alors 200. Airflow lit l'état
@@ -118,8 +120,9 @@ Quatre règles, écrites dans \code{dags/vigie_operateurs.py}, fixent le comport
 Une dérogation à la porte qualité se donne au déclenchement du DAG, avec sa justification écrite
 (\cref{sec-r2-porte}).
 
-% Capture : preuves/captures/airflow-vigie_quotidien-graph.png (outils/captures.py --seulement airflow)
-\capturereelle{airflow-vigie_quotidien-graph.png}{Capture réelle : graphe d'une exécution du DAG
+% Capture : preuves/captures/airflow-vigie_quotidien-graph.png (outils/captures.py --seulement airflow), sans le bas vide
+% de la page (outils/recadrer_captures.py).
+\capturereelle{recadrees/airflow-vigie_quotidien-graph.png}{Capture réelle : graphe d'une exécution du DAG
   \texttt{vigie\_quotidien} dans Airflow.}{fig-r2-capture-airflow}
 
 \section{Suivi des modèles avec MLflow}
@@ -140,9 +143,11 @@ Les lectures du test sont des exécutions à part, qui
 reçoivent l'étiquette \code{test_lu_le} : on peut compter les lectures (\cref{sec-r2-test-unique}). MLflow~3.1.4 range
 ces fichiers directement dans MinIO, sans les faire transiter par son serveur.
 
-% Capture : preuves/captures/mlflow-modele.png (outils/captures.py --seulement simples)
-\capturereelle{mlflow-modele.png}{Capture réelle : versions du modèle \texttt{vigie-detecteur} dans le registre de
-  MLflow.}{fig-r2-capture-mlflow}
+% Capture : preuves/captures/mlflow-modele.png (outils/captures.py --seulement simples), recadrée sur les versions 6 à 3
+% (outils/recadrer_captures.py).
+\capturereelle[0.62\textheight]{recadrees/mlflow-modele.png}{Capture réelle : versions 6 à 3 du modèle
+  \texttt{vigie-detecteur} dans le registre de MLflow, avec leurs étiquettes et les alias \texttt{candidat} et
+  \texttt{champion}.}{fig-r2-capture-mlflow}
 
 \section{Supervision technique}
 \label{sec-r2-supervision}
@@ -151,7 +156,7 @@ La supervision technique répond à une question différente de celle des tablea
 fonctionne-t-elle ? Un petit service du conteneur \code{outils}, l'\emph{exportateur}, lit quatre sources : le schéma
 \code{supervision} de la base \code{analytics}, le retard des slots de réplication de Debezium, les positions des topics
 de Kafka et le topic des alertes. Il présente le tout au format de Prometheus sur le port 9108.
-Prometheus les relève toutes les 15 secondes et évalue quatre règles d'alerte (\cref{tab-r2-alertes-techniques}) ;
+Prometheus les relève toutes les 15~secondes et évalue quatre règles d'alerte (\cref{tab-r2-alertes-techniques}) ;
 \code{promtool} vérifie, pour chacune, un cas qui la déclenche et un cas qui doit la laisser muette.
 Chaque règle est conçue pour ne pas sonner à tort : un gros retard qui diminue est un rattrapage normal, et une mesure sur
 trop peu de données n'est pas jugée. Une source que l'exportateur ne peut plus lire fait disparaître ses métriques au
@@ -189,8 +194,8 @@ s'affiche (\cref{fig-r2-capture-prometheus}).
 
 % Capture : preuves/captures/prometheus-alertes-panne.png, prise par tests/integration/chaine.sh pendant la panne
 % provoquée, quand l'alerte VigieFluxMuet est active (outils/captures.py --seulement panne).
-\capturereelle{prometheus-alertes-panne.png}{Capture réelle : alertes techniques dans Prometheus pendant la panne
-  provoquée.}{fig-r2-capture-prometheus}
+\capturereelle{recadrees/prometheus-alertes-panne.png}{Capture réelle : alertes techniques dans Prometheus pendant la
+  panne provoquée ; haut de la page, avec l'alerte \texttt{VigieFluxMuet} active pour les sept flux.}{fig-r2-capture-prometheus}
 
 \section{Tableau de bord de décision}
 \label{sec-r2-superset}
@@ -240,9 +245,20 @@ d'exécution, car les graphiques citent les départements et les fonctions de l'
 vient de l'exécution complète sur le jeu fictif, avec des employés et des pseudonymes inventés.
 
 % Capture : preuves/captures/superset-vigieinterne.png, prise à l'étape 9 de l'exécution sur le jeu fictif (artefact
-% preuves-essai ; le nom vient du titre du tableau de bord, «~VigieInterne~»).
-\capturereelle{superset-vigieinterne.png}{Capture réelle sur le jeu fictif : tableau de bord «~VigieInterne~» dans
-  Superset, vu par l'administrateur (employés et pseudonymes inventés).}{fig-r2-capture-superset}
+% preuves-essai ; le nom vient du titre du tableau de bord, «~VigieInterne~»), recadrée en deux parties par
+% outils/recadrer_captures.py.
+\begin{figure}[htbp]
+  \centering
+  \IfFileExists{../preuves/captures/recadrees/superset-pilotage.png}%
+    {\includegraphics[width=\linewidth, height=0.42\textheight, keepaspectratio]{../preuves/captures/recadrees/superset-pilotage.png}\\[6pt]
+     \includegraphics[width=\linewidth, height=0.42\textheight, keepaspectratio]{../preuves/captures/recadrees/superset-examen.png}}%
+    {\fbox{\parbox[c][3.2cm][c]{0.9\linewidth}{\centering\color{brique}\bfseries TODO : capture réelle attendue\\[3pt]
+      \normalfont\ttfamily preuves/captures/recadrees/superset-pilotage.png}}}%
+  \caption{Capture réelle sur le jeu fictif : tableau de bord «~VigieInterne~» dans Superset, vu par l'administrateur
+    (employés et pseudonymes inventés). En haut, les deux premières rangées de la partie «~Pilotage~» ; en bas, la
+    partie «~Examen des alertes~».}
+  \label{fig-r2-capture-superset}
+\end{figure}
 
 \begin{aretenir}
 Airflow enchaîne les travaux sans jamais toucher à Docker : un lanceur HTTP n'exécute qu'une liste fermée de travaux, un

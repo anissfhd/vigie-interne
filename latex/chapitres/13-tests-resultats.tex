@@ -70,7 +70,7 @@ donc démontrée qu'à l'étape de l'évaluation, et pour le réglage v1 seuleme
 le flux continu (\cref{tab-r2-parite}). Une règle de décision est une fonction pure, testable sans Spark
 (\code{porte.decider}, \code{promotion.decider}, \code{regles.gravite}). Enfin, chaque programme qui produit un chiffre du
 rapport l'écrit dans un fichier de mesures, que \code{outils/mesures_latex.py} transmet au rapport : aucun chiffre n'est
-recopié à la main (décision D11).
+recopié à la main (décision~D11).
 
 \section{Des exigences aux preuves}
 \label{sec-r2-preuves}
@@ -215,7 +215,7 @@ flux continu de l'exécution complète, juste après la menace simulée, pendant
 \end{table}
 
 Le délai attendu se déduit des réglages : l'alerte suppose 120 secondes sans battement, puis une minute de confirmation,
-avec une évaluation toutes les 15 secondes. Un message d'alerte métier peut partir deux fois si la panne tombe entre son
+avec une évaluation toutes les 15~secondes. Un message d'alerte métier peut partir deux fois si la panne tombe entre son
 envoi et l'écriture de sa gravité publiée (\cref{sec-r2-ordre}) ; ce doublon est attendu et reconnu par son identifiant.
 Le travail le compte donc à part, sur le topic des alertes : un même message (alerte, action, gravité) écrit deux fois
 n'est ni une perte ni un doublon du lac. Ce contrôle ne porte que sur les messages d'alerte écrits pendant l'essai,
@@ -265,14 +265,14 @@ Le \cref{tab-r2-durees} donne les durées relevées pendant l'exécution complè
 avec les cœurs et les limites de mémoire plus hautes que Spark reçoit sur une machine d'au moins 15~Go et quatre cœurs
 (\cref{sec-r2-modes}). Ces durées ne valent donc pas pour une machine de 8~Go : le passage du jeu CERT complet sur une
 telle machine reste à vérifier. Une exécution d'Actions dure au plus six heures, et \code{chaine.yml} s'arrête de
-lui-même après 355 minutes : la chaîne complète doit y tenir. Sur une machine d'au moins 15~Go et quatre cœurs, la
+lui-même après 355~minutes : la chaîne complète doit y tenir. Sur une machine d'au moins 15~Go et quatre cœurs, la
 dernière étape démarre tous les services ensemble et relève leur mémoire totale. Ce relevé est pris une seule fois, peu
 après le démarrage, sans travail lancé par la chaîne : il ne dit pas le pic de mémoire d'un travail Spark.
 
 \begin{table}[htbp]
   \centering
   \small
-  \caption[Durées et mémoire de l'exécution complète]{Durées et mémoire relevées pendant l'exécution complète (fichiers
+  \caption[Durées et mémoire de l'exécution complète.]{Durées et mémoire relevées pendant l'exécution complète (fichiers
     des travaux et \texttt{chaine\_cert.json}).}
   \label{tab-r2-durees}
   \begin{tabular}{@{}l>{\raggedleft\arraybackslash}p{5.6cm}@{}}
@@ -281,7 +281,7 @@ après le démarrage, sans travail lancé par la chaîne : il ne dit pas le pic 
     \midrule
     \multicolumn{2}{@{}l}{\emph{Travaux du réglage v1}} \\
     Rejeu vers Kafka, attente de Debezium comprise & \mesure{sources_rejeu_duree_s} \\
-    Variables par lot (s) & \mesure{variables_v1_duree_s} \\
+    Variables par lot & \mesure{variables_v1_duree_s} \\
     Apprentissage, grille \texttt{\mesure{apprentissage_v1_grille}} & \mesure{apprentissage_v1_duree_s} \\
     Évaluation sur le test & \mesure{evaluation_v1_duree_s} \\
     Gold & \mesure{gold_v1_duree_s} \\

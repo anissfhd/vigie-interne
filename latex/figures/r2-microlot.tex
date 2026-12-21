@@ -15,7 +15,8 @@
   \node[etape, bloc fort, font=\scriptsize] (e8) at (1.75, -0.2) {\textbf{Valider} l'état et les positions Kafka : en dernier};
   \foreach \i [count=\j from 2] in {1,...,7} { \draw[flux] (e\i) -- (e\j); }
   \foreach \i in {1,...,8} { \node[numero] at (e\i.north west) {\i}; }
-  \node[note, text width=14.5cm] at (7.9, -1.65) {Une panne entre deux étapes rejoue tout le micro-lot : les ajouts Delta portent le
-    numéro du lot et ne sont faits qu'une fois ; au pire, un message part deux fois et le lecteur le reconnaît à
-    (id\_alerte, gravite).};
+  % La note se place sous la rangée du bas, quelle que soit la hauteur des blocs (elle change avec la police).
+  \node[note, text width=11.5cm, anchor=north] at ([yshift=-1.5mm]current bounding box.south) {Une panne entre deux
+    étapes rejoue tout le micro-lot : les ajouts Delta portent le numéro du lot et ne sont faits qu'une fois ; au pire,
+    un message part deux fois et le lecteur le reconnaît à (id\_alerte, gravite).};
 \end{tikzpicture}

@@ -22,11 +22,16 @@
 \InputIfFileExists{commun/mesures.tex}{}{}
 
 \tikzset{
-  bloc/.style={draw=nuit, fill=brume, rounded corners=2pt, align=center, inner sep=5pt, font=\small},
+  % Aucune césure dans un schéma : un nom de table ou de commande coupé (« sil-ver.activites », « python - m ») se lit
+  % comme un autre nom. Les blocs, les stocks et les notes l'appliquent ; un schéma peut aussi le mettre sur toute la
+  % figure. Une ligne trop longue pour sa boîte se voit alors dans le journal (Overfull \hbox) : élargir la boîte.
+  sans cesure/.style={execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000\relax}},
+  bloc/.style={draw=nuit, fill=brume, rounded corners=2pt, align=center, inner sep=5pt, font=\small, sans cesure},
   bloc fort/.style={bloc, fill=nuit, text=white},
   bloc alerte/.style={bloc, draw=ambre, fill=ambre!12},
-  stock/.style={cylinder, shape border rotate=90, aspect=.22, draw=nuit, fill=white, align=center, inner sep=4pt, font=\small},
+  stock/.style={cylinder, shape border rotate=90, aspect=.22, draw=nuit, fill=white, align=center, inner sep=4pt,
+    font=\small, sans cesure},
   groupe/.style={draw=ardoise!60, dashed, rounded corners=4pt, inner sep=8pt},
   flux/.style={-{Stealth[length=2.2mm]}, thick, draw=ardoise},
-  note/.style={font=\footnotesize, text=ardoise, align=center},
+  note/.style={font=\footnotesize, text=ardoise, align=center, sans cesure},
 }

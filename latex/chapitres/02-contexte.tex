@@ -115,7 +115,7 @@ Les outils du marché se rangent en trois familles, souvent combinées dans un m
   \item[La prévention des fuites.] Un outil de \emph{DLP} (prévention des pertes de données) inspecte les données qui
         sortent, par courriel, par le Web ou vers une clé USB, et peut les bloquer. La CNIL range ces outils, quand ils
         analysent les courriels sortants, parmi les traitements qui exigent une analyse d'impact
-        \cite[2]{cnil2018aipd}. Le groupe de travail européen dit « article 29 » note qu'une fausse alerte peut alors
+        \cite[2]{cnil2018aipd}. Le groupe de travail européen dit «~article 29~» note qu'une fausse alerte peut alors
         exposer des courriels légitimes ou personnels, et recommande que les règles de détection soient connues des
         utilisateurs \cite[15]{wp249}.
 \end{description}
@@ -129,7 +129,7 @@ Web, et ne garde pas le contenu des fichiers copiés. Il ne bloque rien : il aid
 \label{sec-travaux}
 
 Le jeu CERT~r4.2, présenté au \cref{chap-donnees}, est très utilisé. Une revue systématique de 2026 retient 131 études
-publiées entre 2013 et septembre 2025 \cite[4-5]{jurisic2026cert}. Près de la moitié utilisent la version r4.2, et moins
+publiées entre 2013 et septembre 2025 \cite[4--5]{jurisic2026cert}. Près de la moitié utilisent la version r4.2, et moins
 d'un quart la version r6.2, pourtant jugée plus réaliste \cite[11]{jurisic2026cert}. Le \cref{tab-travaux} présente cinq
 travaux récents ou souvent cités. Les termes employés sont ceux de chaque article : la \emph{détection} de Li et ses
 coauteurs est un rappel, et l'AUC est l'aire sous la courbe ROC, qui relie le taux de vrais positifs au taux de faux
@@ -174,7 +174,7 @@ Ces scores paraissent élevés, mais ils ne se comparent ni entre eux ni avec ce
         ceux du test. C'est une \emph{fuite temporelle} : le modèle apprend avec des informations qu'il n'aurait pas en
         situation réelle, et ses résultats sont trop optimistes \cite[3973]{arp2022dos}. Sur 30 articles des grandes
         conférences de sécurité, Arp et ses coauteurs trouvent une fuite de données, au moins en partie, dans 73~\% des
-        cas \cite[3976-3977]{arp2022dos}.
+        cas \cite[3976--3977]{arp2022dos}.
   \item \textbf{La part de cas positifs change.} Le test de Ye et ses coauteurs contient autant d'utilisateurs
         malveillants que de normaux \cite{ye2025tcn}, alors que r4.2 compte un initié pour 14 utilisateurs
         \cite[11]{jurisic2026cert}. Or la précision dépend directement de cette part. Pour un classement au hasard, l'aire
@@ -187,14 +187,14 @@ Ces scores paraissent élevés, mais ils ne se comparent ni entre eux ni avec ce
         \cite[219]{alrowili2026sequence}.
   \item \textbf{Le jeu est plus facile que la réalité.} La version r4.2 compte un initié pour 14 utilisateurs, contre un
         pour 800 dans la version r6.2. La revue de 2026 juge donc les scores obtenus sur r4.2 souvent gonflés, et rappelle
-        qu'un bon score sur ce jeu garantit peu l'efficacité en conditions réelles \cite[11-12]{jurisic2026cert}.
+        qu'un bon score sur ce jeu garantit peu l'efficacité en conditions réelles \cite[11--12]{jurisic2026cert}.
 \end{enumerate}
 
 Deux critiques du jeu lui-même s'ajoutent. Pour Yuan et Wu, la plupart des activités et de leurs horaires sont tirés au
-hasard : le jeu ne contient pas de vraie routine quotidienne \cite[6-7]{yuanwu2021deep}. D'après les courbes publiées,
+hasard : le jeu ne contient pas de vraie routine quotidienne \cite[6--7]{yuanwu2021deep}. D'après les courbes publiées,
 environ 80~\% des menaces y sont faciles à détecter et 20~\% difficiles \cite[7]{yuanwu2021deep}. Ensuite, le nombre de
-jours malveillants n'est pas établi : Li et ses coauteurs, comme Ye et ses coauteurs, en comptent 966
-\cites[8]{li2021image}{ye2025tcn}, alors qu'un préprint de 2026, écrit par un seul auteur avec l'aide d'une IA générative et sans
+jours malveillants n'est pas établi : Li et ses coauteurs \cite[8]{li2021image}, comme Ye et ses
+coauteurs \cite{ye2025tcn}, en comptent 966, alors qu'un préprint de 2026, écrit par un seul auteur avec l'aide d'une IA générative et sans
 relecture par des pairs signalée, en compte \num{1362} après correction des calendriers d'incidents
 \cite[4]{angdembay2026}. Aucune source lue n'explique cet écart.
 
@@ -205,36 +205,9 @@ par une autre étude : le rappel cumulé, qui additionne les rappels obtenus qua
 croissant d'alertes \cite[8]{yuanwu2021deep}.
 \end{limite}
 
-\section{Ce que VigieInterne retient de ces travaux}
-\label{sec-retenu}
-
-Ces constats fixent cinq règles pour l'évaluation du projet, détaillées au \chapModele.
-
-\begin{itemize}
-  \item \textbf{Une unité réaliste} : la journée de compte, qui correspond au travail de l'analyste.
-  \item \textbf{Un découpage dans le temps} : apprentissage, validation, puis test, dans cet ordre ; le test n'est lu
-        qu'une fois par réglage, après le choix du modèle.
-  \item \textbf{Une mesure adaptée aux cas rares} : l'aire sous la courbe précision-rappel (AUC-PR), avec un intervalle
-        de confiance. Ce choix a ses limites : McDermott et ses coauteurs montrent que l'AUC-PR n'est pas toujours
-        préférable à l'AUC-ROC quand les classes sont déséquilibrées \cite{mcdermott2024closer}.
-  \item \textbf{Une mesure de charge} : ce que l'analyste trouve dans un budget fixé d'alertes par jour, et avec quel
-        délai.
-  \item \textbf{Une comparaison honnête} : le modèle est comparé à une règle simple sur les mêmes données, et jamais aux
-        scores des articles cités.
-\end{itemize}
-
-Enfin, VigieInterne n'utilise que trois des cinq journaux du jeu (\cref{chap-donnees}). Ses résultats ne se comparent donc
-pas à ceux d'articles qui utilisent aussi la navigation Web et les courriels.
-
-\section{Le projet de référence : FraudStream}
-\label{sec-fraudstream}
-
-Le module dispose d'un projet de référence, FraudStream, réalisé pour le même module à l'EMSI en 2026
-\cite{fraudstream}. Il détecte la fraude à la carte bancaire. Son dépôt a été consulté pour son architecture ; aucun code
-ni texte n'en a été repris. Son auteur le présente lui-même comme un projet en construction \cite{fraudstream}. Le
-\cref{tab-fraudstream} compare les deux projets.
-
-\begin{table}[htbp]
+% Tableau déclaré avant sa section, en haut de page : il partage une page avec le texte au lieu de rester seul, sur une
+% page à part, à la fin du chapitre.
+\begin{table}[tp]
   \centering
   \small
   \caption{FraudStream et VigieInterne : points communs et différences.}
@@ -259,6 +232,35 @@ ni texte n'en a été repris. Son auteur le présente lui-même comme un projet 
     \bottomrule
   \end{tabularx}
 \end{table}
+
+\section{Ce que VigieInterne retient de ces travaux}
+\label{sec-retenu}
+
+Ces constats fixent cinq règles pour l'évaluation du projet, détaillées au \chapModele.
+
+\begin{itemize}
+  \item \textbf{Une unité réaliste} : la journée de compte, qui correspond au travail de l'analyste.
+  \item \textbf{Un découpage dans le temps} : apprentissage, validation, puis test, dans cet ordre ; le test n'est lu
+        qu'une fois par réglage, après le choix du modèle.
+  \item \textbf{Une mesure adaptée aux cas rares} : l'aire sous la courbe précision-rappel (\mbox{AUC-PR}), avec un intervalle
+        de confiance. Ce choix a ses limites : McDermott et ses coauteurs montrent que l'AUC-PR n'est pas toujours
+        préférable à l'AUC-ROC quand les classes sont déséquilibrées \cite{mcdermott2024closer}.
+  \item \textbf{Une mesure de charge} : ce que l'analyste trouve dans un budget fixé d'alertes par jour, et avec quel
+        délai.
+  \item \textbf{Une comparaison honnête} : le modèle est comparé à une règle simple sur les mêmes données, et jamais aux
+        scores des articles cités.
+\end{itemize}
+
+Enfin, VigieInterne n'utilise que trois des cinq journaux du jeu (\cref{chap-donnees}). Ses résultats ne se comparent donc
+pas à ceux d'articles qui utilisent aussi la navigation Web et les courriels.
+
+\section{Le projet de référence : FraudStream}
+\label{sec-fraudstream}
+
+Le module dispose d'un projet de référence, FraudStream, réalisé pour le même module à l'EMSI en 2026
+\cite{fraudstream}. Il détecte la fraude à la carte bancaire. Son dépôt a été consulté pour son architecture ; aucun code
+ni texte n'en a été repris. Son auteur le présente lui-même comme un projet en construction \cite{fraudstream}. Le
+\cref{tab-fraudstream} compare les deux projets.
 
 Les deux projets partagent donc la même pile technique. Ils diffèrent par la nature du problème. Une fraude bancaire
 concerne une transaction et vise souvent un tiers ; une menace interne se lit dans la durée, sur le compte d'un employé,

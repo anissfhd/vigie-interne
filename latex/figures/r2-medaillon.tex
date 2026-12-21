@@ -1,31 +1,31 @@
 % Figure (rapport2) : les trois couches du lac (organisation en médaillon) et ce qui passe de l'une à l'autre.
 % Utilisée dans le chapitre 7 et dans la présentation.
-\begin{tikzpicture}[font=\small]
-  \tikzset{couche/.style={bloc, text width=4.0cm, minimum height=4.3cm, align=left, anchor=north}}
-  \node[couche] (bronze) at (2.2, 2.4) {};
-  \node[couche] (silver) at (7.3, 2.4) {};
-  \node[couche] (gold) at (12.4, 2.4) {};
+\begin{tikzpicture}[font=\small, sans cesure]
+  \tikzset{couche/.style={bloc, text width=4.0cm, minimum height=4.75cm, align=left, anchor=north}}
+  \node[couche] (bronze) at (1.85, 2.4) {};
+  \node[couche] (silver) at (7.4, 2.4) {};
+  \node[couche] (gold) at (12.95, 2.4) {};
   \node[anchor=north, font=\bfseries, text=ambre!80!black] at (bronze.north) {Bronze};
   \node[anchor=north, font=\bfseries, text=ardoise] at (silver.north) {Silver};
   \node[anchor=north, font=\bfseries, text=nuit] at (gold.north) {Gold};
-  \node[anchor=north west, font=\scriptsize, align=left, text width=3.8cm] at ([shift={(2mm,-6mm)}]bronze.north west)
+  \node[anchor=north west, font=\scriptsize, align=flush left, text width=3.8cm] at ([shift={(2mm,-6mm)}]bronze.north west)
     {Messages Kafka tels quels :\\ activités encore chiffrées, enveloppes Debezium, postes.\\[3pt]
      \textbf{Tables} : activites, cdc\_rh, postes.\\[3pt]
      \textbf{Contrôle} : aucun ; on garde tout, avec la partition et la position Kafka.};
-  \node[anchor=north west, font=\scriptsize, align=left, text width=3.8cm] at ([shift={(2mm,-6mm)}]silver.north west)
+  \node[anchor=north west, font=\scriptsize, align=flush left, text width=3.8cm] at ([shift={(2mm,-6mm)}]silver.north west)
     {Activités déchiffrées, contrôlées, dédoublonnées, pseudonymisées ; versions datées des employés et des droits.\\[3pt]
      \textbf{Tables} : activites, employes, habilitations, postes, quarantaine, etiquettes.\\[3pt]
      \textbf{Contrôle} : règles de qualité et bilan de chaque lot.};
-  \node[anchor=north west, font=\scriptsize, align=left, text width=3.8cm] at ([shift={(2mm,-6mm)}]gold.north west)
+  \node[anchor=north west, font=\scriptsize, align=flush left, text width=3.8cm] at ([shift={(2mm,-6mm)}]gold.north west)
     {Variables, scores, signaux, alertes ; étoile, cube et indicateurs pour la décision.\\[3pt]
      \textbf{Tables} : variables, profils, scores, signaux, alertes, dim\_*, fait\_*, cube\_activite, indicateurs\_jour.\\[3pt]
      \textbf{Contrôle} : contrôles G et porte qualité en amont.};
   \draw[flux] (bronze.east) -- node[note, font=\scriptsize, above] {silver} (silver.west);
   \draw[flux] (silver.east) -- node[note, font=\scriptsize, above] {porte} node[note, font=\scriptsize, below] {qualité} (gold.west);
-  \node[bloc alerte, text width=3.4cm, font=\scriptsize] (quarantaine) at (7.3, -2.75) {Quarantaine : lignes en défaut, gardées avec leur motif};
+  \node[bloc alerte, text width=3.4cm, font=\scriptsize] (quarantaine) at (7.4, -3.2) {Quarantaine : lignes en défaut, gardées avec leur motif};
   \draw[flux, draw=ambre] (silver.south) -- (quarantaine.north);
-  \node[bloc fort, text width=2.4cm, font=\scriptsize] (kafka) at (2.2, -2.75) {Kafka (rejouable)};
+  \node[bloc fort, text width=2.4cm, font=\scriptsize] (kafka) at (1.85, -3.2) {Kafka (rejouable)};
   \draw[flux] (kafka.north) -- (bronze.south);
-  \node[bloc, text width=2.8cm, font=\scriptsize] (pg) at (12.4, -2.75) {Base analytics, Superset};
+  \node[bloc, text width=2.8cm, font=\scriptsize] (pg) at (12.95, -3.2) {Base analytics, Superset};
   \draw[flux] (gold.south) -- node[note, font=\scriptsize, right] {publication} (pg.north);
 \end{tikzpicture}

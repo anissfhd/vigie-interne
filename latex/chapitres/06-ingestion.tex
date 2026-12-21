@@ -22,7 +22,7 @@ nombre de partitions différent de celui du contrat, car ce nombre fixe la place
   \small
   \caption{Topics Kafka du contrat (\texttt{docs/CONTRAT.md}).}
   \label{tab-r2-topics}
-  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.7cm}c>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}X@{}}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.5cm}c>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}X@{}}
     \toprule
     Topic & Partitions & Clé & Contenu et conservation \\
     \midrule
@@ -140,7 +140,7 @@ prolonge l'activité : chaque employé encore présent rejoue une de ses vraies 
 \code{generateur}. Une horloge commune fait avancer le temps métier de 60 secondes par seconde réelle par défaut. L'option
 \code{--menace} ajoute un scénario, par exemple une fuite par clé USB, sur un compte de démonstration encore actif, sans
 droit USB et jamais visé par une démonstration précédente. La vérité de ce scénario est écrite dans un fichier local
-(\code{verite_demo.csv}), jamais dans Kafka : comme les étiquettes du jeu CERT, elle reste hors du flux (décision D6).
+(\code{verite_demo.csv}), jamais dans Kafka : comme les étiquettes du jeu CERT, elle reste hors du flux (décision~D6).
 Dans l'exécution complète, le générateur lancé avec la fuite par clé USB a envoyé \mesure{sources_generateur_nb_messages}
 messages, dont \mesure{sources_generateur_nb_menace} pour le scénario de menace. Un second générateur, sans menace,
 fournit ensuite l'activité de la panne provoquée (\cref{chap-tests}) : ses messages ne sont pas comptés ici.
@@ -177,8 +177,8 @@ référence \cite{fraudstream}.
 
 \subsection{Réglage du connecteur}
 
-Le connecteur (\code{infra/debezium/rh.json}) suit les tables \code{public.employes} et \code{public.habilitations}
-(\cref{fig-r2-cdc}). Ses réglages traduisent des choix précis.
+Le connecteur suit les tables \code{public.employes} et \mbox{\code{public.habilitations}} (\cref{fig-r2-cdc}). Ses
+réglages, écrits dans \mbox{\code{infra/debezium/rh.json}}, traduisent des choix précis.
 \begin{itemize}
   \item \textbf{Un emplacement et une publication à lui} (\code{vigie_rh}, \code{vigie_pub}). La documentation demande un
         emplacement de réplication par connecteur, sous peine de perdre des événements \cite{debezium27postgresql}.

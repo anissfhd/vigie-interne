@@ -19,6 +19,9 @@
 \graphicspath{{figures/}}
 \setstretch{1.12}
 \setlist{itemsep=3pt, topsep=4pt}
+% Un nom de code ou une date qu'on interdit de couper peut rendre un paragraphe impossible à justifier : TeX élargit
+% alors un peu les espaces de tout le paragraphe au lieu de laisser une ligne déborder dans la marge.
+\setlength{\emergencystretch}{1.5em}
 \captionsetup{font=small, labelfont={bf, color=nuit}}
 
 \titleformat{\chapter}[display]{\normalfont\color{nuit}}
@@ -47,7 +50,40 @@
     {→}{{$\rightarrow$}}1 {≥}{{$\geq$}}1 {≤}{{$\leq$}}1 {×}{{$\times$}}1
 }
 
-\newtcolorbox{aretenir}[1][À retenir]{enhanced, breakable, colback=brume, colframe=nuit, boxrule=0pt,
-  leftrule=3pt, arc=0pt, coltitle=nuit, fonttitle=\bfseries, title={#1}, attach title to upper={\par\smallskip}}
-\newtcolorbox{limite}[1][Limite]{enhanced, breakable, colback=ambre!6, colframe=ambre, boxrule=0pt,
-  leftrule=3pt, arc=0pt, coltitle=ambre, fonttitle=\bfseries, title={#1}, attach title to upper={\par\smallskip}}
+% Encadrés « À retenir » et « Limite ». Le titre est la première ligne du texte de l'encadré. Une coupure de page n'est
+% permise ni juste après le titre, ni après la première ligne d'un paragraphe, et elle laisse au moins trois lignes du
+% paragraphe sur la page suivante. Un encadré ne commence en bas de page que s'il y reste au moins neuf lignes : un
+% encadré court (huit lignes ou moins) n'est donc jamais coupé, il passe entier à la page suivante.
+\makeatletter
+\newcommand{\vigie@debutencadre}{\clubpenalty=\@M \@clubpenalty=\@M \widowpenalties=3 10000 10000 0\relax
+  \ifx\tcbtitletext\@empty\else\tcbtitle\par\nobreak\smallskip\fi}
+\tcbset{vigie encadre/.style={enhanced, breakable, lines before break=9, boxrule=0pt, leftrule=3pt, arc=0pt,
+  fonttitle=\bfseries, detach title, before upper=\vigie@debutencadre}}
+\makeatother
+\newtcolorbox{aretenir}[1][À retenir]{vigie encadre, colback=brume, colframe=nuit, coltitle=nuit, title={#1}}
+\newtcolorbox{limite}[1][Limite]{vigie encadre, colback=ambre!6, colframe=ambre, coltitle=ambre, title={#1}}
+
+% Pages de flottants : les flottants sont placés en haut de la page, les uns sous les autres, et non centrés en hauteur.
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{\floatsep}
+\setlength{\@fpbot}{0pt plus 1fil}
+\makeatother
+
+% Un titre suivi d'une étiquette puis d'un autre titre (\section, \label, \subsection) ne doit pas rester seul en bas de
+% page : l'étiquette laisse un point où la page peut se couper entre les deux titres. Cette coupure est interdite.
+\makeatletter
+\patchcmd{\ttl@straight@ii}{\ttl@titlespace{\@tempskipa}}{\nobreak\ttl@titlespace{\@tempskipa}}{}
+  {\PackageWarningNoLine{preambule-rapport}{Titres consécutifs : correctif de titlesec non appliqué}}
+\makeatother
+
+% Bibliographie en drapeau, sans blanc étiré autour des « / . : - _ » des adresses et des DOI. Les intervalles de pages
+% prennent un tiret demi-cadratin, dans les citations comme dans la bibliographie (biblatex en français met un trait
+% d'union, même si la source écrit --).
+\renewcommand*{\bibfont}{\normalfont\normalsize\raggedright}
+\biburlbigskip=0mu\relax
+% Une adresse ne se coupe ni après ses deux-points (« https: » seul en fin de ligne) ni entre ses deux barres obliques.
+% Elle peut se couper après « https:// », après une barre oblique, un point ou un trait d'union. Les deux-points
+% rejoignent les caractères après lesquels url.sty ne coupe jamais, comme la parenthèse ouvrante.
+\appto\biburlsetup{\def\UrlBigBreaks{\do\-}\def\UrlNoBreaks{\do\(\do\[\do\{\do\<\do\:}}
+\DefineBibliographyExtras{french}{\protected\def\bibrangedash{\textendash\penalty\hyphenpenalty}}

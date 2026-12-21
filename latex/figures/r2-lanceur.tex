@@ -1,9 +1,9 @@
 % Figure (rapport2) : Airflow lance un travail Spark par le lanceur HTTP du conteneur spark-lots, sans docker.sock.
 % Contrat du lanceur : note de conception plateforme ; code écrit par le module orchestration (src/vigie/lanceur.py). Chapitre 11.
 \begin{tikzpicture}[font=\small]
-  \node[bloc, text width=2.1cm] (airflow) at (1.25, 0) {\textbf{Airflow}\\[-1pt]{\scriptsize une tâche par travail}};
+  \node[bloc, text width=1.9cm] (airflow) at (1.15, 0) {\textbf{Airflow}\\[-1pt]{\scriptsize une tâche par travail}};
   \node[bloc fort, text width=2.4cm] (lanceur) at (7.6, 0) {\textbf{Lanceur}\\[-1pt]{\scriptsize spark-lots, port 8070}};
-  \node[bloc, text width=2.6cm] (travail) at (14.3, 0) {\textbf{python -m} module\\[-1pt]{\scriptsize liste d'arguments, sans shell}};
+  \node[bloc, text width=2.6cm] (travail) at (14.3, 0) {\textbf{\mbox{python -m}} module\\[-1pt]{\scriptsize liste d'arguments, sans shell}};
   \draw[flux] ([yshift=2mm]airflow.east) -- node[note, font=\scriptsize, above] {POST /travaux, avec jeton} ([yshift=2mm]lanceur.west);
   \draw[flux] ([yshift=-2mm]lanceur.west) -- node[note, font=\scriptsize, below] {état, toutes les 5 s} ([yshift=-2mm]airflow.east);
   \draw[flux] ([yshift=2mm]lanceur.east) -- node[note, font=\scriptsize, above] {travail du catalogue} ([yshift=2mm]travail.west);

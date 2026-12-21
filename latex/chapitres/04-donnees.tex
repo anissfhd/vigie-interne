@@ -20,7 +20,7 @@ Glasser et Lindauer décrivent ce générateur. Il visait à imiter les journaux
 les postes d'une grande organisation, pour le programme ADAMS de la DARPA \cite[98]{glasser2013bridging}. Il simule
 lui-même le capteur et écrit directement les journaux, sans piloter de vraies applications \cite[99]{glasser2013bridging}.
 Plusieurs modèles reliés par des causes et des effets décrivent les relations entre employés, leurs équipements, leurs
-centres d'intérêt, une personnalité fixe et une satisfaction au travail qui varie \cite[100-101]{glasser2013bridging}. Les
+centres d'intérêt, une personnalité fixe et une satisfaction au travail qui varie \cite[100--101]{glasser2013bridging}. Les
 scénarios malveillants ont été conçus avec des experts du contre-espionnage, puis injectés sous la même forme que
 l'activité normale \cite[101]{glasser2013bridging}. L'article décrit le générateur en général et ne nomme aucune version
 du jeu : les chiffres propres à r4.2 ne viennent donc pas de lui.
@@ -28,24 +28,24 @@ du jeu : les chiffres propres à r4.2 ne viennent donc pas de lui.
 Les auteurs reconnaissent eux-mêmes plusieurs limites. Les données ne sont réalistes que dans les dimensions qui ont été
 demandées, conçues et testées \cite[99]{glasser2013bridging}. Elles permettent de vérifier qu'un système repère une
 anomalie définie, pas que cette anomalie trahit une personne malveillante \cite[100]{glasser2013bridging}. Elles sont bien
-plus propres et cohérentes que des données réelles \cite[102-103]{glasser2013bridging}, et la plupart des paramètres ont
+plus propres et cohérentes que des données réelles \cite[102--103]{glasser2013bridging}, et la plupart des paramètres ont
 été fixés au jugé, faute de données réelles comparables \cite[103]{glasser2013bridging}. Les auteurs estiment enfin que des
-données synthétiques ne remplacent pas des données réelles \cite[103-104]{glasser2013bridging}.
+données synthétiques ne remplacent pas des données réelles \cite[103--104]{glasser2013bridging}.
 
 \begin{limite}[Licence et droits d'auteur]
 La page de dépôt du jeu, sur KiltHub, affiche une licence CC~BY~4.0, qui permet la réutilisation à condition de citer
 l'auteur \cite{lindauer2020dataset}. Mais le fichier de licence livré dans l'archive interdit de redistribuer les données.
-Le projet applique la règle la plus stricte (décision D3) : le dépôt de code ne contient aucune donnée, même un extrait,
+Le projet applique la règle la plus stricte (décision~D3) : le dépôt de code ne contient aucune donnée, même un extrait,
 seulement un script qui télécharge l'archive et vérifie son empreinte. Ce rapport ne reproduit aucune ligne du jeu, et ne
-donne que des comptes et des proportions. Le jeu porte la mention suivante : « Copyright © 2011 ExactData, LLC, All
-Rights Reserved. »
+donne que des comptes et des proportions. Le jeu porte la mention suivante : «~Copyright © 2011 ExactData, LLC, All
+Rights Reserved.~»
 \end{limite}
 
 \section{Sources retenues et écartées}
 \label{sec-sources}
 
 Le jeu r4.2 contient cinq journaux d'activité, un annuaire mensuel des employés et des scores psychologiques. Le projet
-en garde trois journaux et l'annuaire (décision D2). Le \cref{tab-sources} donne les volumes, et la \cref{fig-sources}
+en garde trois journaux et l'annuaire (décision~D2). Le \cref{tab-sources} donne les volumes, et la \cref{fig-sources}
 montre ce que devient chaque fichier.
 
 \begin{table}[htbp]
@@ -80,8 +80,8 @@ montre ce que devient chaque fichier.
   \label{fig-sources}
 \end{figure}
 
-Au total, la plateforme reçoit \mesure{donnees_nb_messages} événements, produits par \mesure{donnees_nb_employes}
-employés entre le \mesure{donnees_premier_jour} et le \mesure{donnees_dernier_jour}. Ce volume se traite sur les machines
+Au total, la plateforme reçoit \mesure{donnees_nb_messages}~événements, produits par \mesure{donnees_nb_employes}~employés
+entre le \mbox{\mesure{donnees_premier_jour}} et le \mbox{\mesure{donnees_dernier_jour}}. Ce volume se traite sur les machines
 disponibles, alors que la navigation Web et les courriels le multiplieraient. Les scores psychologiques sont écartés pour une
 autre raison : ils n'aident pas à la détection visée et seraient disproportionnés pour un employeur (\cref{chap-droit}).
 
@@ -211,9 +211,9 @@ répartition.
 Les \mesure{donnees_nb_etiquettes} événements gardés deviennent les \emph{étiquettes} du projet : un événement présent
 dans cette liste est positif, tous les autres sont négatifs. Ils représentent \mesure{donnees_part_positifs} des
 événements reçus. Un contrôle bloquant vérifie que chacun retrouve son événement dans le flux, avec la même date, le même
-compte et le même poste. Le premier date du \mesure{donnees_premier_positif}.
+compte et le même poste. Le premier date du \mbox{\mesure{donnees_premier_positif}}.
 
-Les étiquettes ne passent jamais par le flux (décision D6). En entreprise, personne ne sait au moment des faits qu'un
+Les étiquettes ne passent jamais par le flux (décision~D6). En entreprise, personne ne sait au moment des faits qu'un
 événement est malveillant : on l'apprend plus tard, par une enquête. Le projet simule ce délai. Chaque incident reçoit une
 date de connaissance, égale à sa fin plus quatorze jours, et un apprentissage daté d'un jour T n'utilise que les étiquettes
 connues à ce jour-là (\chapModele).
@@ -256,7 +256,7 @@ connexions et déconnexions malveillantes sont donc enregistrées sous \mesure{d
 victimes. Les événements positifs portent ainsi sur \mesure{donnees_comptes_positifs} comptes, pour
 \mesure{donnees_nb_incidents} personnes malveillantes.
 
-Le projet en tire deux règles (décision D12). Les alertes se regroupent par compte, puisque c'est tout ce que les journaux
+Le projet en tire deux règles (décision~D12). Les alertes se regroupent par compte, puisque c'est tout ce que les journaux
 montrent. Mais les personnes détectées se comptent d'après le corrigé, par personne responsable : sinon, l'évaluation
 compterait les victimes parmi les personnes malveillantes. La conséquence pour l'usage est essentielle :
 
@@ -268,7 +268,7 @@ d'un vol de mot de passe.
 \section{Réel, déduit ou simulé}
 \label{sec-nature}
 
-Dans ce rapport, « réel » signifie « venu du jeu CERT ». Le jeu est lui-même fabriqué : aucun vrai employé n'y figure. Le
+Dans ce rapport, «~réel~» signifie «~venu du jeu CERT~». Le jeu est lui-même fabriqué : aucun vrai employé n'y figure. Le
 \cref{tab-nature} donne la nature de chaque donnée. Les résultats du modèle (personnes retrouvées, précision, AUC-PR) ne portent que sur l'historique rejoué :
 l'activité simulée pour la démonstration en est toujours exclue.
 
@@ -290,7 +290,7 @@ l'activité simulée pour la démonstration en est toujours exclue.
     Droit USB et ses changements & simulée & graine fixe, usage passé seulement \\
     Étiquettes, scénarios, début et fin des incidents & réelle & corrigé officiel \\
     Date de connaissance d'un incident & simulée & fin de l'incident plus quatorze jours \\
-    Activité après le \mesure{donnees_dernier_jour} & simulée & générée à partir de vraies journées, pour la
+    Activité après le \mbox{\mesure{donnees_dernier_jour}} & simulée & générée à partir de vraies journées, pour la
       démonstration \\
     \bottomrule
   \end{tabularx}
@@ -303,7 +303,7 @@ Plusieurs défauts du jeu limitent la portée des résultats. Ils sont présent�
 suivants soient lus avec eux.
 
 \paragraph{Des initiés beaucoup trop nombreux.} Le jeu compte \mesure{donnees_nb_incidents} personnes malveillantes pour
-\mesure{donnees_nb_employes} employés. Yuan et Wu le décrivent comme une version dense en initiés
+\mesure{donnees_nb_employes}~employés. Yuan et Wu le décrivent comme une version dense en initiés
 \cite[3]{yuanwu2021deep}. La version r6.2, jugée plus réaliste, compte un initié pour 800 utilisateurs, et la revue de 2026
 estime que cette densité rend r4.2 bien plus facile \cite[11]{jurisic2026cert}. Or la précision d'un détecteur baisse
 quand les cas positifs se raréfient \cite{saito2015precision} : les résultats obtenus ici sont donc probablement
@@ -315,13 +315,13 @@ qui utilisait déjà une clé en janvier 2010. Le scénario 2 se lit surtout par
 sur ces scénarios montre que la plateforme retrouve ce que le générateur a injecté, pas qu'elle détecterait une menace
 réelle d'une autre forme \cite[100]{glasser2013bridging}.
 
-\paragraph{Des horaires trop réguliers.} Le choix des heures ouvrées change beaucoup la part d'activité « hors horaires ».
+\paragraph{Des horaires trop réguliers.} Le choix des heures ouvrées change beaucoup la part d'activité «~hors horaires~».
 Avec des heures ouvrées de 8~h à 18~h, \mesure{donnees_part_hors_horaires_v1} des événements tombent en dehors, week-ends
 compris. Avec 7~h à 20~h, il n'en reste que \mesure{donnees_part_hors_horaires_v2}. Ces parts sont calculées sur tous
 les événements antérieurs à la fin de la validation, sans ouvrir le test. La première définition rendait donc banal ce qui
 devait être rare. Le passage au second réglage se fait par un rejeu complet de l'historique, selon l'architecture Kappa
 (\chapTraitements). Pour Yuan et Wu, la plupart des activités du jeu et leurs horaires sont tirés au hasard, sans
-vraie routine quotidienne \cite[6-7]{yuanwu2021deep}.
+vraie routine quotidienne \cite[6--7]{yuanwu2021deep}.
 
 \paragraph{Des fuites possibles.} Le départ, le droit USB simulé et la date de connaissance sont des informations que le
 modèle ne doit pas voir, ou seulement au bon moment. Le \chapModele{} liste les variables interdites et la façon dont
@@ -337,7 +337,9 @@ modèle.
 \begin{figure}[htbp]
   \centering
   \input{figures/r1-chronologie}
-  \caption{Chronologie des données et périodes du découpage. La chauffe remplit les profils, la validation sert aux choix,
-  l'attente laisse les enquêtes se terminer, et le test n'est lu qu'une fois par réglage (\chapModele).}
+  \caption[Chronologie des données et périodes du découpage. La chauffe remplit les profils, la validation sert aux
+  choix, l'attente laisse les enquêtes se terminer, et le test n'est lu qu'une fois par réglage.]{Chronologie des données
+  et périodes du découpage. La chauffe remplit les profils, la validation sert aux choix, l'attente laisse les enquêtes
+  se terminer, et le test n'est lu qu'une fois par réglage (\chapModele).}
   \label{fig-chronologie}
 \end{figure}

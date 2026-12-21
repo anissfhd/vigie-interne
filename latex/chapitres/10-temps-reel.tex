@@ -2,15 +2,17 @@
 % flux.py, parite.py ; vigie/regles.py). Les durées et la latence passent par \mesure : parite_v1.json, variables_v1.json
 % et chaine_cert.json (tests/integration/chaine.sh, qui lit la latence dans Prometheus).
 % Les captures sont produites par : python outils/captures.py --sortie preuves/captures
-\providecommand{\capturereelle}[3]{%
+% \capturereelle[hauteur maximale]{image}{légende}{étiquette} ; les images recadrées viennent de
+% outils/recadrer_captures.py (preuves/captures/recadrees).
+\providecommand{\capturereelle}[4][0.42\textheight]{%
   \begin{figure}[htbp]
     \centering
-    \IfFileExists{../preuves/captures/#1}%
-      {\includegraphics[width=\linewidth, height=0.42\textheight, keepaspectratio]{../preuves/captures/#1}}%
+    \IfFileExists{../preuves/captures/#2}%
+      {\includegraphics[width=\linewidth, height=#1, keepaspectratio]{../preuves/captures/#2}}%
       {\fbox{\parbox[c][3.2cm][c]{0.9\linewidth}{\centering\color{brique}\bfseries TODO : capture réelle attendue\\[3pt]
-        \normalfont\ttfamily preuves/captures/\detokenize{#1}}}}%
-    \caption{#2}
-    \label{#3}
+        \normalfont\ttfamily preuves/captures/\detokenize{#2}}}}%
+    \caption{#3}
+    \label{#4}
   \end{figure}}
 \chapter{Détection en temps réel}
 \label{chap-temps-reel}
@@ -45,7 +47,7 @@ dans RocksDB, une base clé-valeur embarquée, et enregistré dans le point de r
 raisons.
 \begin{enumerate}
   \item \textbf{Le même code que le lot.} Le \code{Profileur} appelle \code{profil.avancer}, la fonction qui sert à
-        l'apprentissage (décision D5). Un opérateur écrit en SQL ou en Scala obligerait à programmer les variables une
+        l'apprentissage (décision~D5). Un opérateur écrit en SQL ou en Scala obligerait à programmer les variables une
         seconde fois.
   \item \textbf{Un état de départ venu du lot.} L'opérateur accepte un état initial : chaque profil est amorcé depuis
         \code{gold.profils}. Le flux ne relit donc jamais l'historique, et démarre là où le lot s'est arrêté.
@@ -63,7 +65,7 @@ change ce format, le flux refuse l'ancien état et demande un nouvel amorçage.
 
 \begin{limite}
 Le calcul passe par Python pour chaque événement, ce qui est plus lent qu'une fonction native de Spark : c'est le coût
-accepté de la décision D5. L'opérateur est récent, et peu de retours d'expérience existent. Un repli a été étudié
+accepté de la décision~D5. L'opérateur est récent, et peu de retours d'expérience existent. Un repli a été étudié
 pendant la conception, sans être programmé : garder les profils dans une table Delta, relue et réécrite à chaque
 micro-lot.
 \end{limite}
@@ -72,7 +74,7 @@ micro-lot.
 \label{sec-r2-ordre}
 
 Spark Structured Streaming peut rejouer un micro-lot après une panne. Pour qu'un rejeu ne change rien, la requête écrit
-dans un ordre fixe.
+dans un ordre fixe :
 \begin{enumerate}
   \item les scores, puis les signaux, dans \code{gold.scores_flux} et \code{gold.signaux_flux} ;
   \item les alertes des journées touchées, recalculées à partir de \emph{tous} leurs signaux, anciens et nouveaux : le
@@ -91,7 +93,7 @@ rendue sans effet par un identifiant stable.
 \label{sec-r2-alertes}
 
 Un \emph{signal} est un événement qui porte au moins un motif ; une \emph{alerte} réunit tous les signaux d'un compte pour
-un jour (décision D7). Les règles sont écrites une seule fois, en Python pur, dans \code{vigie/regles.py}, et servent au
+un jour (décision~D7). Les règles sont écrites une seule fois, en Python pur, dans \code{vigie/regles.py}, et servent au
 lot comme au flux. Le \cref{tab-r2-motifs} donne les quatre motifs.
 
 \begin{table}[htbp]
@@ -99,7 +101,7 @@ lot comme au flux. Le \cref{tab-r2-motifs} donne les quatre motifs.
   \small
   \caption{Motifs d'un signal (\texttt{regles.motifs}).}
   \label{tab-r2-motifs}
-  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}X@{}}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.9cm}>{\raggedright\arraybackslash}X@{}}
     \toprule
     Motif & Condition \\
     \midrule
@@ -155,8 +157,8 @@ des valeurs réellement mesurées ; seule la moyenne est exacte.
 \begin{table}[htbp]
   \centering
   \small
-  \caption[Latence de bout en bout des alertes]{Latence de bout en bout des alertes pendant l'exécution complète
-    (fichier \texttt{chaine\_cert.json}).}
+  \caption[Latence de bout en bout des alertes.]{Latence de bout en bout des alertes, exécution complète
+    (\texttt{chaine\_cert.json}).}
   \label{tab-r2-latence}
   \begin{tabular}{@{}l>{\raggedleft\arraybackslash}p{3.6cm}@{}}
     \toprule
@@ -180,8 +182,9 @@ des valeurs réellement mesurées ; seule la moyenne est exacte.
 L'interface de Spark montre, pour chaque requête continue, son état, ses débits moyens d'entrée et de traitement et le
 numéro de son dernier micro-lot (\cref{fig-r2-capture-spark}).
 
-% Capture : preuves/captures/spark-flux.png (outils/captures.py --seulement simples), prise par l'exécution complète.
-\capturereelle{spark-flux.png}{Capture réelle : requêtes continues dans l'interface de Spark du conteneur
+% Capture : preuves/captures/spark-flux.png (outils/captures.py --seulement simples), prise par l'exécution complète,
+% sans le bas vide de la page (outils/recadrer_captures.py).
+\capturereelle{recadrees/spark-flux.png}{Capture réelle : requêtes continues dans l'interface de Spark du conteneur
   \texttt{spark-flux}.}{fig-r2-capture-spark}
 
 \section{Le flux donne-t-il ce que donne le lot ?}
@@ -224,7 +227,7 @@ complète ne la vérifie qu'avec le réglage v1 : elle ne relance pas le travail
 Le programme \code{vigie.traitements.flux} fait tourner les trois groupes de requêtes dans une seule session Spark. Avant
 de démarrer un groupe, il prend un verrou PostgreSQL par point de reprise : un travail par lot qui voudrait écrire au
 même endroit le trouve pris. Une requête en échec arrête son groupe, qui repart après une attente doublée à chaque échec,
-de 5 secondes à 5 minutes. Un écouteur Spark note l'état de chaque requête et un battement toutes les 15 secondes dans
+de 5~secondes à 5~minutes. Un écouteur Spark note l'état de chaque requête et un battement toutes les 15~secondes dans
 \code{supervision.flux_etat}, avec l'heure du dernier déclenchement qui n'a trouvé aucune donnée nouvelle
 (\code{onQueryIdle}), et chaque micro-lot dans \code{supervision.lots_flux} : début, durée, lignes lues, positions Kafka
 atteintes. Ces écritures sont faites au mieux : une panne de PostgreSQL n'arrête pas le flux. À l'arrêt demandé par

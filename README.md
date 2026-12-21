@@ -37,7 +37,7 @@ directement dans `preuves/mesures/`.
 
 | Preuve | Résultat |
 |---|---|
-| Tests automatiques (sans Spark, Spark, intégration) | 531 tests, 517 réussis, 14 ignorés, 0 échec |
+| Tests automatiques (sans Spark, Spark, intégration) | 535 tests, 521 réussis, 14 ignorés, 0 échec |
 | Événements CERT rejoués dans Kafka | 1 705 820, sans perte de la préparation à Gold |
 | Détection par le modèle v1 (gradient boosting) sur la période de test, budget de 5 alertes par jour ouvré | 14 personnes malveillantes sur 14 retrouvées (règle simple : 9) ; 18,8 % des journées signalées sont malveillantes |
 | Même calcul en flux et en lot | 358 337 événements comparés, 0 écart |
@@ -97,6 +97,7 @@ Rapport et présentation (LaTeX, avec latexmk) :
 
 ```bash
 python outils/mesures_latex.py                 # preuves/mesures/*.json -> latex/commun/mesures.tex
+python outils/recadrer_captures.py             # preuves/captures -> preuves/captures/recadrees (Pillow)
 cd latex && latexmk -pdf rapport.tex presentation.tex
 ```
 

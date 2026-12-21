@@ -31,8 +31,8 @@ définition des heures ouvrées existent en deux versions, la seconde suffixée 
 \section{Bronze : tout garder, tel quel}
 \label{sec-r2-bronze}
 
-Trois requêtes continues du conteneur \code{spark-flux} (\code{bronze_activites}, \code{bronze_cdc},
-\code{bronze_postes}) copient les topics dans Bronze sans rien interpréter. Chaque ligne garde la valeur du message, sa
+Trois requêtes continues du conteneur \code{spark-flux} copient les topics dans Bronze sans rien interpréter. Elles se
+nomment \mbox{\code{bronze_activites}}, \mbox{\code{bronze_cdc}} et \mbox{\code{bronze_postes}}. Chaque ligne garde la valeur du message, sa
 clé, son topic, sa partition, sa position et sa date d'arrivée dans Kafka ; les tables sont partitionnées par jour
 d'ingestion. Les activités y restent chiffrées. Aucune règle de qualité ne s'applique : Databricks conseille de réduire
 les contrôles de Bronze au minimum \cite{databricks2026medallion}, et une copie fidèle permet de rejouer Silver sans
@@ -68,7 +68,8 @@ ligne par ligne.
   \item \textbf{Enrichissement.} Le poste est remplacé par son pseudonyme, la colonne \code{hors_horaires} est calculée
         selon le réglage, et l'état RH valable à la date de l'événement est ajouté (\cref{sec-r2-pseudo}).
   \item \textbf{Écriture.} La quarantaine, puis \code{silver.activites}, puis, dans une transaction PostgreSQL, le bilan
-        du lot et un contrôle par règle (\code{supervision.bilans_lots} et \code{supervision.controles_qualite}).
+        du lot dans \mbox{\code{supervision.bilans_lots}} et un contrôle par règle dans
+        \mbox{\code{supervision.controles_qualite}}.
 \end{enumerate}
 
 L'ordre des écritures a une raison. Spark peut rejouer un micro-lot après une panne (\code{foreachBatch} garantit au
@@ -184,9 +185,9 @@ par des défauts fabriqués exprès.
 \label{sec-r2-porte}
 
 La porte qualité décide si Silver peut être publié vers Gold. Sa décision est une fonction Python pure, sans Spark ni
-base de données, ce qui permet de la tester seule. Le programme \code{vigie.traitements.porte} l'applique dans une
-transaction de la base \code{analytics} : il lit les lots écrits depuis le dernier verdict favorable, enregistre son
-verdict dans \code{supervision.verdicts_qualite}, et ne ferme les lots que si le verdict est favorable. Le verdict est
+base de données, ce qui permet de la tester seule. Elle est appliquée par le programme \mbox{\code{vigie.traitements.porte}},
+dans une transaction de la base \code{analytics} : il lit les lots écrits depuis le dernier verdict favorable, enregistre son
+verdict dans \mbox{\code{supervision.verdicts_qualite}}, et ne ferme les lots que si le verdict est favorable. Le verdict est
 enregistré même en cas d'échec, pour qu'une alerte puisse porter sur une publication trop ancienne. Le
 \cref{tab-r2-porte} donne les conditions dans leur ordre : la première vraie l'emporte.
 
@@ -242,6 +243,9 @@ pour l'employé ; la règle sur l'usage USB sans droit ne s'applique pas encore.
 
 \section{Le rejeu Kappa : de v1 à v2}
 \label{sec-r2-rejeu}
+
+Cette section décrit ce que change le réglage v2, puis le rejeu de l'historique avec ce réglage, et enfin la
+comparaison des deux versions et la bascule de l'une à l'autre.
 
 \subsection{Ce qui change}
 
@@ -308,8 +312,8 @@ un retour arrière se fait par une nouvelle ligne dans la même table.
 
 Le travail \code{bascule} rend le code 0 quand la bascule est faite, et le code 2 quand une condition manque ; il rend
 aussi le code 2, sans rien écrire, si PostgreSQL ou MLflow ne répondent pas, et son journal en donne alors la raison.
-L'exécution complète note «~acceptee~» quand le DAG \code{vigie_bascule} réussit, puis lit le test avec le réglage v2 ;
-elle note «~refusee~» seulement quand le travail \code{bascule} a rendu le code 2, et la v1 reste alors en service ; tout
+L'exécution complète note \code{acceptee} quand le DAG \code{vigie_bascule} réussit, puis lit le test avec le réglage v2 ;
+elle note \code{refusee} seulement quand le travail \code{bascule} a rendu le code 2, et la v1 reste alors en service ; tout
 autre échec arrête la chaîne. Lors de l'exécution complète, la bascule vers la v2 a eu pour issue
 \texttt{\mesure{chaine_cert_bascule_v2}}. Le modèle en service jusque-là, appris sur les variables v1, ne pouvait pas
 noter la v2 : la bascule a mis en service avec elle le candidat appris sur ses variables

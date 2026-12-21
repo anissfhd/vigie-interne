@@ -41,6 +41,13 @@ class TestCharger(unittest.TestCase):
         lignes = produire(charger(self.dossier)).splitlines()
         self.assertEqual(lignes[1:], [r"\definirmesure{alpha}{\num{1}}", r"\definirmesure{zeta}{\num{2}}"])
 
+    def test_duree_en_nombre_seul_avec_unite(self):
+        self.deposer("v.json", {"variables_v1_duree_s": 74.9, "panne_duree_s": 251, "notation_v1_ecart": 74.9})
+        lignes = produire(charger(self.dossier)).splitlines()
+        self.assertIn(r"\definirmesure{variables_v1_duree_s}{\num{74.9}~s}", lignes)
+        self.assertIn(r"\definirmesure{panne_duree_s}{\num{251}}", lignes)  # entier : nombre seul, comme avant
+        self.assertIn(r"\definirmesure{notation_v1_ecart}{\num{74.90}}", lignes)
+
     def test_cle_en_double_refusee(self):
         self.deposer("a.json", {"lignes": 1})
         self.deposer("b.json", {"lignes": 2})

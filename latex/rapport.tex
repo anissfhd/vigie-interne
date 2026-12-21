@@ -43,16 +43,17 @@
 \DeclareUrlCommand\code{\urlstyle{tt}\let\Url@ObeySp\vigie@espaces\def\Url@space{\penalty\UrlBreakPenalty\ }}
 \makeatother
 
-% Renvois vers les chapitres écrits à part. Si la numérotation change, il suffit de corriger ces lignes.
-\newcommand*{\chapArchitecture}{chapitre~5}
-\newcommand*{\chapIngestion}{chapitre~6}
-\newcommand*{\chapTraitements}{chapitre~7}
-\newcommand*{\chapEntrepot}{chapitre~8}
-\newcommand*{\chapModele}{chapitre~9}
-\newcommand*{\chapTempsReel}{chapitre~10}
-\newcommand*{\chapOrchestration}{chapitre~11}
-\newcommand*{\chapTests}{chapitre~13}
-\newcommand*{\chapConclusion}{chapitre~14}
+% Renvois vers les chapitres écrits à part. Chaque chapitre a maintenant son étiquette : le renvoi est un lien, comme
+% \cref{chap-droit}, et son numéro suit la numérotation. Ne pas les employer dans une légende sans titre court.
+\newcommand*{\chapArchitecture}{\cref{chap-architecture}}
+\newcommand*{\chapIngestion}{\cref{chap-ingestion}}
+\newcommand*{\chapTraitements}{\cref{chap-traitements}}
+\newcommand*{\chapEntrepot}{\cref{chap-entrepot}}
+\newcommand*{\chapModele}{\cref{chap-modele}}
+\newcommand*{\chapTempsReel}{\cref{chap-temps-reel}}
+\newcommand*{\chapOrchestration}{\cref{chap-orchestration}}
+\newcommand*{\chapTests}{\cref{chap-tests}}
+\newcommand*{\chapConclusion}{\cref{chap-conclusion}}
 
 % Inclusion des chapitres et des annexes. latexmkrc écrit rapport-chapitres.aux avec les fichiers présents ;
 % sans latexmk, la liste prévue plus bas sert de repli. Les annexes viennent après la bibliographie.

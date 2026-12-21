@@ -142,8 +142,8 @@ ressources. Le \cref{tab-enf} présente les huit retenues.
       commande qui l'a produite \\
     ENF5 & Explicabilité des alertes & Chaque alerte garde ses motifs et les variables qui ont le plus pesé \\
     ENF6 & Sécurité de la plateforme & Secrets hors du dépôt, rôles séparés, aucun conteneur ne reçoit le contrôle de
-      Docker (décision D10) \\
-    ENF7 & Confidentialité des données & Aucune donnée CERT dans le dépôt (décision D3), pseudonymes, chiffrement par
+      Docker (décision~D10) \\
+    ENF7 & Confidentialité des données & Aucune donnée CERT dans le dépôt (décision~D3), pseudonymes, chiffrement par
       employé \\
     ENF8 & Latence de détection connue & Latence mesurée de bout en bout, de l'arrivée d'un événement à son alerte \\
     \bottomrule
@@ -151,7 +151,7 @@ ressources. Le \cref{tab-enf} présente les huit retenues.
 \end{table}
 
 L'exigence ENF2 découle d'une contrainte réelle : l'ordinateur de développement ne peut pas faire tourner la plateforme
-complète. Les exécutions ont donc lieu sur les machines de GitHub Actions, en mode léger (décision D4). Ces machines
+complète. Les exécutions ont donc lieu sur les machines de GitHub Actions, en mode léger (décision~D4). Ces machines
 sont plus grandes qu'un PC de 8~Go, et Spark y reçoit plus de cœurs et de mémoire : elles ne montrent donc pas encore que
 la plateforme tient sur une petite machine. Un mode complet existe, mais il n'a jamais été exécuté de bout en bout. Le
 \chapArchitecture{} détaille les deux modes.
@@ -171,7 +171,7 @@ Le \cref{tab-perimetre} dit ce que le projet couvre et ce qu'il laisse de côté
     Inclus & Exclu, et pourquoi \\
     \midrule
     Connexions, clés USB et copies de fichiers du jeu CERT~r4.2 & Navigation Web et courriels : trop volumineux pour les
-      machines disponibles (décision D2) \\
+      machines disponibles (décision~D2) \\
     Base RH : employés, départs, droits & Scores psychologiques du jeu : inutiles à la détection visée et
       disproportionnés (\cref{chap-droit}) \\
     Initié malveillant, traître ou usurpateur & Incidents involontaires et violence au travail : invisibles dans ces

@@ -22,14 +22,14 @@ Trois niveaux coexistent, du plus technique au plus utile.
 \end{description}
 Les modèles sont choisis sur la journée de compte, parce qu'elle correspond au travail de l'analyste ; la personne mesure
 ce qui intéresse l'entreprise. Une personne n'est comptée comme retrouvée que si l'un de ses événements malveillants
-dépasse le seuil : une fausse alerte sur son compte ne compte pas (décision D7).
+dépasse le seuil : une fausse alerte sur son compte ne compte pas (décision~D7).
 
 \subsection{Les étiquettes}
 \label{sec-r2-etiquettes}
 
 Un événement est positif s'il figure dans le corrigé (\cref{sec-corrige}), négatif sinon. Le travail \code{etiquettes}
 charge le corrigé préparé dans \code{silver.etiquettes}, avec les mêmes pseudonymes que le reste du lac ; les étiquettes
-ne passent jamais par Kafka ni par Bronze, et n'entrent jamais dans l'étoile (décision D6). Le corrigé préparé compte
+ne passent jamais par Kafka ni par Bronze, et n'entrent jamais dans l'étoile (décision~D6). Le corrigé préparé compte
 \mesure{etiquettes_nb_lignes} étiquettes, pour \mesure{etiquettes_nb_incidents} incidents ;
 \mesure{etiquettes_nb_comptes_differents} étiquettes sont portées par le compte d'une autre personne que la personne malveillante.
 
@@ -117,7 +117,7 @@ liste les fuites identifiées dans ce projet et la parade de chacune.
       chauffe exclus \\
     Étiquette connue trop tôt & Apprendre ce que l'enquête n'a pas encore établi & Étiquette utilisée seulement si elle est
       connue à la mise en service \\
-    Étiquette dans le flux & Le flux verrait la réponse & Aucun champ d'étiquette dans les messages (décision D6) \\
+    Étiquette dans le flux & Le flux verrait la réponse & Aucun champ d'étiquette dans les messages (décision~D6) \\
     Postes déduits avec le futur & Le référentiel contiendrait l'avenir & Référentiel construit avec janvier 2010
       seulement (\cref{sec-postes}) \\
     Activité simulée & Le générateur recopie de vraies journées & Apprentissage et mesures sur l'origine «~rejeu~»
@@ -198,7 +198,7 @@ la même façon à chaque exécution. Chaque essai est une exécution MLflow, av
 le découpage utilisé ; le meilleur essai de chaque algorithme entre au registre des modèles avec ses seuils.
 
 Une \emph{règle simple}, sans apprentissage, sert de référence. Elle ne regarde que les branchements USB et prend le plus
-grand de deux signes : un usage rare à une heure inhabituelle (\code{usb_inhabituel_hors_horaires}), ou un excès de
+grand de deux signes : un usage rare à une heure inhabituelle (\mbox{\code{usb_inhabituel_hors_horaires}}), ou un excès de
 branchements sur l'habitude, ramené entre 0 et 1. Elle passe par les mêmes mesures, le même budget et le même calcul de
 seuil que les modèles. Un modèle qui ne la bat pas n'est jamais mis en service : c'est alors elle qui reste en service,
 telle qu'elle a été évaluée, avec son score et les seuils fixés sur la validation de la dernière session décidée pour ce
@@ -207,7 +207,7 @@ réglage, au lot comme dans le flux.
 Pour l'apprentissage v1, la grille \texttt{\mesure{apprentissage_v1_grille}} a été utilisée, en mode léger. Après le retrait de
 \mesure{apprentissage_v1_nb_retires_zone_grise} événements de zone grise, il restait
 \mesure{apprentissage_v1_nb_evenements} événements, dont \mesure{apprentissage_v1_nb_positifs} positifs portés par
-\mesure{apprentissage_v1_nb_personnes} personnes ; comme le mode léger ne garde qu'un négatif sur trois,
+\mesure{apprentissage_v1_nb_personnes}~personnes ; comme le mode léger ne garde qu'un négatif sur trois,
 \mesure{apprentissage_v1_nb_lignes_apprises} lignes ont été apprises. La session a duré
 \mesure{apprentissage_v1_duree_s}.
 
@@ -285,7 +285,7 @@ avec la v2.
 
 Choisir un modèle d'après son score de test rendrait ce score flatteur : le test deviendrait une seconde validation, et
 plus rien ne mesurerait la performance sur des données vraiment nouvelles \cite{arp2022dos}. Le travail
-\code{evaluation} ne s'ouvre donc qu'après une décision, promotion ou refus, sur la session (décision D9). Il lit le test
+\code{evaluation} ne s'ouvre donc qu'après une décision, promotion ou refus, sur la session (décision~D9). Il lit le test
 pour la règle et pour chaque modèle enregistré de la session, avec les seuils de la validation : rien n'y est choisi ni
 réglé. Une seconde lecture pour la même session demande l'option \code{--confirmer-test}, et toutes les lectures sont
 comptées, même une lecture interrompue : elle est notée dans MLflow avant que la première ligne du test soit lue. Le
@@ -389,7 +389,7 @@ ouvré. La ligne «~hasard~» est la part de journées malveillantes, que vaut l
 
 Le \cref{tab-r2-scenarios} détaille les personnes retrouvées par scénario, et le \cref{tab-r2-budgets} montre comment
 leur nombre varie avec le budget. Un scénario représenté par une seule personne ne permet aucune conclusion générale : on
-écrit alors «~retrouvée~» ou «~manquée~», jamais un pourcentage.
+donne alors le nombre de personnes retrouvées, 0 ou 1, jamais un pourcentage.
 
 \begin{table}[htbp]
   \centering

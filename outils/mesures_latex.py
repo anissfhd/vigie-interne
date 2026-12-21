@@ -71,9 +71,17 @@ def charger(dossier: Path, ecartes: list[str] | None = None) -> dict[str, object
     return mesures
 
 
+def avec_unite(cle: str, mesure):
+    """Une durée en secondes notée en nombre seul (clé en _duree_s) s'affiche comme les autres durées : une décimale
+    et l'unité « s ». Les nombres seuls des autres clés gardent leur format."""
+    if cle.endswith("_duree_s") and isinstance(mesure, float):
+        return {"valeur": mesure, "decimales": 1, "unite": "s"}
+    return mesure
+
+
 def produire(mesures: dict[str, object]) -> str:
     lignes = ["% Fichier généré par outils/mesures_latex.py : ne pas modifier à la main."]
-    lignes += [rf"\definirmesure{{{cle}}}{{{formater(mesures[cle])}}}" for cle in sorted(mesures)]
+    lignes += [rf"\definirmesure{{{cle}}}{{{formater(avec_unite(cle, mesures[cle]))}}}" for cle in sorted(mesures)]
     return "\n".join(lignes) + "\n"
 
 
