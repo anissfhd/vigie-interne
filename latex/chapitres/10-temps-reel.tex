@@ -136,8 +136,10 @@ chez le courtier (\code{LogAppendTime}), et chaque alerte garde l'heure d'arriv�
 (\code{recue_le}) : la latence est leur différence. Les deux dates viennent de la même horloge, celle du courtier : aucun
 décalage d'horloge ne s'y mêle. Elle additionne l'attente du déclencheur de Silver, le micro-lot de Silver, l'attente du
 déclencheur du score et le micro-lot du score. L'exportateur range chaque latence dans un histogramme à seuils fixes (1,
-2, 5, 10, 15, 30, 60, 120 et 300~secondes), et l'exécution complète en tire la médiane et le 95\textsuperscript{e}
-centile : ce sont des estimations par intervalle, pas des valeurs exactes.
+2, 5, 10, 15, 30, 60, 120 et 300~secondes, puis 10, 20 et 30~minutes, 1 et 2~heures), et l'exécution complète en tire la
+médiane et le 95\textsuperscript{e} centile : ce sont des estimations par intervalle, pas des valeurs exactes. Un centile
+qui tomberait au-delà du dernier seuil fini n'est pas noté, car Prometheus rendrait alors ce seuil, sans avertissement ;
+la moyenne, elle, est exacte.
 
 La mesure distingue deux origines (\cref{tab-r2-latence}). Les alertes de l'activité simulée par le générateur, menace
 comprise, mesurent le temps réel. Celles de la période de test, rejouée d'un coup dans Kafka, mesurent surtout le temps de
@@ -161,6 +163,7 @@ rattrapage du retard : elles ne disent rien de la latence en régime normal.
     \midrule
     \multicolumn{2}{@{}l}{\emph{Période de test rejouée d'un coup}} \\
     Alertes mesurées & \mesure{chaine_cert_latence_rejeu_nb} \\
+    Latence moyenne & \mesure{chaine_cert_latence_rejeu_moyenne_s} \\
     Médiane estimée & \mesure{chaine_cert_latence_rejeu_p50_s} \\
     {95\textsuperscript{e}} centile estimé & \mesure{chaine_cert_latence_rejeu_p95_s} \\
     \bottomrule
