@@ -296,6 +296,12 @@ esac
 dag vigie_quotidien '{}' 240 || echouer "vigie_quotidien après le flux"
 travail parite || echouer "parité entre le flux et les lots"
 dag vigie_evaluation '{}' 180 || echouer "vigie_evaluation"
+# Temps de réponse (chapitre 8) : la même question au cube que vigie_evaluation vient de publier, puis aux faits de Gold.
+code=0; travail temps_cube || code=$?
+if [ "$code" -ne 0 ]; then # bloquant sur le jeu fictif, signalé sur CERT (la mesure manque alors au rapport)
+  [ "$JEU" = cert ] || echouer "temps de réponse du cube et des faits (code $code)"
+  info "ATTENTION : temps de réponse du cube non mesuré (code $code)"
+fi
 
 # --- 6. Rejeu Kappa ---------------------------------------------------------------------------------------------------
 etape 7 kappa "Airflow : vigie_rejeu (v2), vigie_bascule, puis évaluation du réglage v2"
