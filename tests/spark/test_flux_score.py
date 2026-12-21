@@ -196,10 +196,14 @@ class TestScore(unittest.TestCase):
         self.assertEqual(scores.where(F.col("version_modele") != "7").count(), 0)
         self.assertEgales(c.lire(spark, "gold", "signaux_flux").select(*COLONNES_SIGNAL),
                           attendus_signaux.select(*COLONNES_SIGNAL), "signaux")
+        # Alertes : quelques dizaines de lignes, comparées en Python. exceptAll sur la sortie de signaux.alertes fait
+        # échouer l'optimiseur de Spark 4.0.1 ([INTERNAL_ERROR] Couldn't find id_alerte).
         colonnes_alerte = [n for n in spark.createDataFrame([], schemas.ALERTE).columns if n != "calcule_le"]
         alertes = c.lire(spark, "gold", "alertes_flux")
-        self.assertEgales(alertes.select(*colonnes_alerte), attendues.select(*colonnes_alerte), "alertes")
-        self.assertEqual(alertes.count(), alertes.select("id_alerte").distinct().count())
+        obtenues = [l.asDict() for l in alertes.select(*colonnes_alerte).collect()]
+        self.assertEqual(len(obtenues), len({a["id_alerte"] for a in obtenues}), "une ligne par alerte")
+        self.assertEqual({a["id_alerte"]: a for a in obtenues},
+                         {l["id_alerte"]: l.asDict() for l in attendues.select(*colonnes_alerte).collect()})
         self.verifier_messages({l["id_alerte"]: l.asDict() for l in alertes.collect()}, len(pendant_panne))
 
     def verifier_messages(self, alertes: dict, doublons_attendus: int):
