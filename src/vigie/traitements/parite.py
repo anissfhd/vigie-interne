@@ -10,6 +10,9 @@ gold.alertes_flux (calcul en flux), sur la plage d'événements commune :
   alerte réunit tous les signaux de sa journée.
 Une ligne en double dans une table du flux compte aussi comme un écart. Code 2 au moindre écart, ou si rien n'a pu être
 comparé (la parité n'est alors pas démontrée). Mesures : preuves/mesures/parite_<reglage>.json.
+Seule exception : aucune table du flux n'existe encore pour ce réglage (première mise en service, le flux ne peut pas
+noter sans modèle). Le travail le dit et rend 0, pour que le premier entraînement de vigie_entrainement puisse avoir lieu ;
+la parité est vérifiée dès que le flux a tourné.
 """
 from __future__ import annotations
 
@@ -123,6 +126,10 @@ def main(argv=None) -> int:
     spark = commun.session("parite")
     tables = ("scores", "signaux", "alertes", "scores_flux", "signaux_flux", "alertes_flux")
     absentes = [t for t in tables if not commun.existe(spark, "gold", t, reglage)]
+    if absentes == [t for t in tables if t.endswith("_flux")]:
+        print(f"parité {reglage} non vérifiable : le flux n'a encore rien noté avec ce réglage (première mise en service) ; "
+              "elle sera vérifiée dès que le flux aura tourné")
+        return 0
     if absentes:
         print(f"parité : tables absentes {absentes} ; lancer d'abord la notation et le flux")
         return 2

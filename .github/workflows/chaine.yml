@@ -78,7 +78,7 @@ jobs:
           # Masque tout ce qui ressemble à un identifiant CERT : employé, poste, événement, courriel.
           bash tests/integration/chaine.sh "$JEU" --jusqu-a "$JUSQU_A" 2>&1 | sed -u -E \
             -e 's/\b[A-Z]{3}[0-9]{4}\b/<employe>/g' -e 's/\bPC-[0-9]{4}\b/<poste>/g' \
-            -e 's/\{[A-Z0-9]{4}-[A-Z0-9]{8}-[A-Z0-9]{8}\}/<evenement>/g' \
+            -e 's/\{?[A-Z0-9]{4}-[A-Z0-9]{8}-[A-Z0-9]{8}\}?/<evenement>/g' \
             -e 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}/<courriel>/g'
 
       - name: Contrôle des preuves avant envoi
