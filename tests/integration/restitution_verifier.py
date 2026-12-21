@@ -71,10 +71,15 @@ def verifier_prometheus() -> None:
     assert REGLES <= regles, f"règles manquantes : {REGLES - regles}"
     print(f"Prometheus : cibles en marche, règles chargées {sorted(regles)}")
     for requete, attendue in ATTENDUES.items():
-        trouvees = attendre(requete, lambda: valeurs(requete), limite=120)
-        assert len(trouvees) == 1, f"{requete} : {len(trouvees)} séries"
-        if attendue is not None:
-            assert abs(trouvees[0] - attendue) < 1e-9, f"{requete} = {trouvees[0]} au lieu de {attendue}"
+        def conforme(requete=requete, attendue=attendue):
+            # la dernière collecte peut dater d'avant l'écriture des lignes : attendre la suivante
+            trouvees = valeurs(requete)
+            if len(trouvees) == 1 and (attendue is None or abs(trouvees[0] - attendue) < 1e-9):
+                return trouvees
+            print(f"  {requete} : {trouvees}, attendu {attendue}")
+            return None
+
+        trouvees = attendre(requete, conforme, limite=120)
         print(f"  {requete} = {trouvees[0]}")
     for requete in ABSENTES:
         assert not valeurs(requete), f"{requete} ne devrait pas exister"

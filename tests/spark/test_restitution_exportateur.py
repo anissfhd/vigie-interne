@@ -87,7 +87,8 @@ class TestExportateurReel(unittest.TestCase):
         executer("DELETE FROM supervision.flux_etat WHERE flux = %s", (FLUX,))
         with administrateur() as connexion, connexion.cursor() as curseur:
             curseur.execute("SELECT pg_drop_replication_slot(slot_name) FROM pg_replication_slots WHERE slot_name = %s", (SLOT,))
-        for futur in AdminClient({"bootstrap.servers": KAFKA}).delete_topics([T_ACTIVITES, T_ALERTES]).values():
+        admin = AdminClient({"bootstrap.servers": KAFKA})  # garder le client : sans lui, les futurs sont abandonnés
+        for futur in admin.delete_topics([T_ACTIVITES, T_ALERTES]).values():
             futur.result(30)
 
     def test_1_collecte(self):
