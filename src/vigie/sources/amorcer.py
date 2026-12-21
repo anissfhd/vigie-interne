@@ -46,6 +46,8 @@ def decrire(admin, noms: list[str], essais: int = 5) -> dict[str, dict]:
     from confluent_kafka import KafkaException
     from confluent_kafka.admin import ConfigResource, ResourceType
 
+    if not noms:  # describe_configs refuse une liste vide
+        return {}
     for essai in range(essais):
         try:
             futurs = admin.describe_configs([ConfigResource(ResourceType.TOPIC, nom) for nom in noms])
@@ -76,7 +78,12 @@ def verifier_topics(topics: kafka.Topics, attente: float, sortie=print) -> list[
             except KafkaException as erreur:
                 if erreur.args[0].code() != KafkaError.TOPIC_ALREADY_EXISTS:  # créé entre-temps par un autre : rien à faire
                     problemes.append(f"création de {nom} refusée : {erreur}")
-    partitions = attendre_kafka(admin, attente) or {}
+    limite = time.monotonic() + attente
+    while True:  # un topic tout juste créé peut manquer quelques instants dans les métadonnées d'un broker chargé
+        partitions = attendre_kafka(admin, attente) or {}
+        if all(nom in partitions for nom in voulus) or time.monotonic() > limite:
+            break
+        time.sleep(1)
     for nom, (attendues, _) in voulus.items():
         if nom not in partitions:
             problemes.append(f"topic {nom} absent")

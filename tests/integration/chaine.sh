@@ -1,0 +1,250 @@
+#!/usr/bin/env bash
+# Chaîne complète de VigieInterne sur une seule machine, dans l'ordre du jour de la démonstration :
+#   1. données : jeu fictif fabriqué, ou CERT r4.2 déjà téléchargé, préparé sur l'hôte ;
+#   2. collecte : amorçage (topics, coffre, état RH, Debezium), rejeu de l'historique jusqu'au début du test ;
+#   3. Airflow : vigie_quotidien (Bronze jusqu'à la publication), puis vigie_entrainement (modèle mis en service) ;
+#   4. temps réel : le flux Spark lit la période de test rejouée, puis une menace simulée par le générateur ;
+#   5. Airflow : vigie_quotidien sur toute la période, puis vigie_evaluation (seule lecture du test) ;
+#   6. rejeu Kappa : vigie_rejeu avec le réglage v2, vigie_bascule, puis l'évaluation du réglage v2 ;
+#   7. effacement d'un employé : destruction de sa clé, suppression portée par Debezium, travail effacement ;
+#   8. restitution : Superset, Grafana, MLflow, captures d'écran, et tous les services ensemble si la machine le permet.
+#
+#     tests/integration/chaine.sh essai|cert [--jusqu-a <étape>]
+#
+# Lancé depuis la racine du dépôt après « ./vigie.sh initialiser ». Pour cert, les données brutes doivent être dans
+# donnees/cert/brut (scripts/extraire_donnees.sh). Mode léger, un groupe de services à la fois (8 Go suffisent) ; sur une
+# machine d'au moins 15 Go, Spark reçoit plus de coeurs et de mémoire, et l'étape 8 démarre tous les services ensemble.
+# Le journal ne cite aucune valeur du jeu : des étapes, des durées et des totaux. Chaque étape écrit sa durée dans
+# preuves/mesures/chaine_<jeu>.json.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+JEU=${1:-}
+case $JEU in essai | cert) ;; *) echo "usage : $0 essai|cert [--jusqu-a <étape>]" >&2; exit 2 ;; esac
+JUSQU_A=${3:-fin}
+[ "${2-}" != --jusqu-a ] || [ -n "${3-}" ] || { echo "--jusqu-a demande un numéro d'étape" >&2; exit 2; }
+export VIGIE_JEU=$JEU
+
+MESURES=preuves/mesures/chaine_$JEU.json
+DEBUT_CHAINE=$SECONDS
+ETAPE_EN_COURS=""
+DEBUT_ETAPE=$SECONDS
+
+noter() { # <clé> <valeur numérique ou texte> : ajoute une mesure à preuves/mesures/chaine_<jeu>.json
+  python3 - "$MESURES" "chaine_${JEU}_$1" "$2" <<'PY'
+import json, os, sys
+chemin, cle, valeur = sys.argv[1:]
+mesures = json.load(open(chemin, encoding="utf-8")) if os.path.exists(chemin) else {}
+try:
+    valeur = int(valeur)
+except ValueError:
+    try:
+        valeur = round(float(valeur), 3)
+    except ValueError:
+        pass
+mesures[cle] = valeur
+tmp = chemin + ".tmp"
+with open(tmp, "w", encoding="utf-8") as f:
+    json.dump(mesures, f, ensure_ascii=False, indent=1, sort_keys=True)
+os.replace(tmp, chemin)
+PY
+}
+fin_etape() {
+  [ -z "$ETAPE_EN_COURS" ] || noter "duree_${ETAPE_EN_COURS}_s" $((SECONDS - DEBUT_ETAPE))
+  ETAPE_EN_COURS=""
+}
+etape() { # <numéro> <nom court> <description>
+  fin_etape
+  if [ "$JUSQU_A" != fin ] && [ "$1" -gt "$JUSQU_A" ]; then
+    noter duree_totale_s $((SECONDS - DEBUT_CHAINE))
+    echo "== arrêt demandé après l'étape $JUSQU_A"
+    exit 0
+  fi
+  ETAPE_EN_COURS=$2
+  DEBUT_ETAPE=$SECONDS
+  echo
+  echo "== $(date +%H:%M:%S) étape $1 : $3"
+}
+info() { echo "-- $(date +%H:%M:%S) $*"; }
+echouer() { echo "ECHEC (étape ${ETAPE_EN_COURS:-?}) : $*" >&2; exit 1; }
+
+# --- Machine et mode --------------------------------------------------------------------------------------------------
+memoire_mo=$(($(docker info --format '{{.MemTotal}}' | tr -d '\r') / 1000000))
+coeurs=$(nproc)
+GRANDE=non
+if [ "$memoire_mo" -ge 15000 ] && [ "$coeurs" -ge 4 ]; then
+  GRANDE=oui
+  # Mode léger (un groupe à la fois), mais Spark profite de la machine : mêmes tas Java, plus de coeurs et de marge.
+  export SPARK_COEURS=$coeurs LOTS_MEM=6g FLUX_MEM=4g
+fi
+mkdir -p preuves/mesures preuves/captures
+rm -f "$MESURES"
+noter machine_memoire_mo "$memoire_mo"
+noter machine_coeurs "$coeurs"
+noter spark_coeurs "${SPARK_COEURS:-2}"
+info "machine : $coeurs coeurs, $memoire_mo Mo pour Docker ; grande machine : $GRANDE ; jeu : $JEU"
+
+groupe() { # <groupe> : démarre ce groupe de services en mode léger (les autres services s'arrêtent)
+  info "groupe de services : $1"
+  ./vigie.sh demarrer leger "$1" > /tmp/vigie_demarrer.log 2>&1 || { tail -n 40 /tmp/vigie_demarrer.log; echouer "démarrage du groupe $1"; }
+  tail -n 5 /tmp/vigie_demarrer.log
+}
+outil() { ./vigie.sh outil "$@"; }
+travail() { # <nom> [param=valeur...] : lance un travail Spark par le lanceur, comme Airflow
+  local debut=$SECONDS code=0
+  ./vigie.sh travail "$@" || code=$?
+  info "travail $1 : code $code en $((SECONDS - debut)) s"
+  return $code
+}
+airflow() { ./vigie.sh compose exec -T airflow airflow "$@"; }
+etat_execution() { # <dag> <run_id> : état de l'exécution Airflow, vide si elle n'existe pas encore
+  airflow dags list-runs -d "$1" -o json 2>/dev/null | python3 -c '
+import json, sys
+texte = sys.stdin.read()
+try:
+    lignes = json.loads(texte[texte.index("["):])
+except ValueError:
+    lignes = []
+print(next((l["state"] for l in lignes if l.get("run_id") == sys.argv[1]), ""))' "$2"
+}
+etats_taches() { # <dag> <run_id> : une ligne par tâche, avec son état
+  airflow tasks states-for-dag-run "$1" "$2" -o json 2>/dev/null | python3 -c '
+import json, sys
+texte = sys.stdin.read()
+try:
+    lignes = json.loads(texte[texte.index("["):])
+except ValueError:
+    lignes = []
+for l in lignes:
+    print("   %s : %s" % (l.get("task_id"), l.get("state")))'
+}
+dag() { # <dag> <conf JSON> <minutes au plus> : déclenche le DAG à la main et attend sa fin ; 0 s'il a réussi
+  local nom=$1 conf=$2 limite=$(($3 * 60)) id="chaine_${1}_$(date +%Y%m%dT%H%M%S)" debut=$SECONDS etat=""
+  airflow dags trigger "$nom" -r "$id" -c "$conf" > /dev/null || echouer "déclenchement de $nom"
+  info "DAG $nom déclenché ($id)"
+  while :; do
+    sleep 20
+    etat=$(etat_execution "$nom" "$id")
+    case $etat in success | failed) break ;; esac
+    [ $((SECONDS - debut)) -lt "$limite" ] || { etat=delai; break; }
+  done
+  etats_taches "$nom" "$id"
+  noter "dag_${nom}_${ETAPE_EN_COURS}_s" $((SECONDS - debut))
+  info "DAG $nom : $etat en $((SECONDS - debut)) s"
+  [ "$etat" = success ] || { ./vigie.sh travail --liste 2>/dev/null | tail -n 12 || true; return 1; }
+}
+derniers_journaux() { # en cas d'échec : fin des journaux des services (le workflow masque les identifiants CERT)
+  ./vigie.sh compose ps -a || true
+  for s in spark-lots spark-flux airflow connect outils; do
+    echo "----- $s"
+    ./vigie.sh compose logs --no-color --tail 60 "$s" 2>/dev/null || true
+  done
+}
+en_sortant() {
+  local code=$?
+  [ "$code" -eq 0 ] || { echo "ECHEC pendant l'étape ${ETAPE_EN_COURS:-?} (code $code)"; derniers_journaux; }
+}
+trap en_sortant EXIT
+
+periode() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["periodes"][sys.argv[2]][sys.argv[3] == "fin" and 1 or 0])' "conf/$JEU.json" "$1" "$2"; }
+DEBUT_TEST=$(periode test debut)
+
+# --- 1. Données -------------------------------------------------------------------------------------------------------
+etape 1 donnees "préparation des données ($JEU)"
+if [ "$JEU" = essai ]; then
+  rm -rf donnees/essai
+  PYTHONPATH=src python3 -m vigie.sources.jeu_essai --sortie donnees/essai --conf conf/essai.json
+  PYTHONPATH=src python3 -m vigie.sources.preparer --brut donnees/essai/brut --sortie donnees/essai/prepare --conf donnees/essai/conf.json
+else
+  [ -d donnees/cert/brut ] || echouer "donnees/cert/brut absent : lancer d'abord scripts/extraire_donnees.sh"
+  PYTHONPATH=src python3 -m vigie.sources.preparer --brut donnees/cert/brut --sortie donnees/cert/prepare --conf conf/cert.json
+fi
+chmod -R a+rwX donnees preuves # les conteneurs tournent sous un autre utilisateur
+
+etape 2 images "construction des images"
+./vigie.sh construire > /tmp/vigie_construire.log 2>&1 || { tail -n 60 /tmp/vigie_construire.log; echouer "construction des images"; }
+docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep -E '^vigie' || true
+
+# --- 2. Collecte ------------------------------------------------------------------------------------------------------
+etape 3 collecte "amorçage et rejeu de l'historique jusqu'au $DEBUT_TEST (début du test)"
+groupe collecte
+outil vigie.sources.rejeu --facteur 0 --jusqu-au "$DEBUT_TEST"
+
+# --- 3. Lots v1 par Airflow -------------------------------------------------------------------------------------------
+etape 4 lots_v1 "Airflow : vigie_quotidien puis vigie_entrainement (réglage v1)"
+groupe orchestration
+dag vigie_quotidien '{}' 240 || echouer "vigie_quotidien"
+dag vigie_entrainement '{}' 300 || echouer "vigie_entrainement"
+
+# --- 4. Temps réel ----------------------------------------------------------------------------------------------------
+etape 5 temps_reel "flux Spark sur la période de test, puis une menace simulée en direct"
+groupe demo
+outil vigie.sources.rejeu --facteur 0
+outil vigie.chaine attendre-flux --minutes 90 || echouer "le flux n'a pas rattrapé Kafka"
+outil vigie.sources.generateur --facteur 60 --heures 3 --menace fuite_usb
+outil vigie.chaine attendre-flux --minutes 20 || echouer "le flux n'a pas traité la menace simulée"
+if [ -f outils/captures.py ] && python3 -c 'import playwright' 2> /dev/null; then
+  python3 outils/captures.py --sortie preuves/captures --seulement grafana,simples || info "captures du temps réel incomplètes"
+fi
+
+# --- 5. Lots sur toute la période et évaluation ------------------------------------------------------------------------
+etape 6 evaluation "Airflow : vigie_quotidien sur toute la période, parité flux/lots, vigie_evaluation"
+groupe orchestration
+dag vigie_quotidien '{}' 240 || echouer "vigie_quotidien après le flux"
+travail parite || echouer "parité entre le flux et les lots"
+dag vigie_evaluation '{}' 180 || echouer "vigie_evaluation"
+
+# --- 6. Rejeu Kappa ---------------------------------------------------------------------------------------------------
+etape 7 kappa "Airflow : vigie_rejeu (v2), vigie_bascule, puis évaluation du réglage v2"
+dag vigie_rejeu '{"reglage": "v2"}' 420 || echouer "vigie_rejeu"
+if dag vigie_bascule '{"vers": "v2"}' 60; then
+  noter bascule_v2 acceptee
+  dag vigie_evaluation '{"reglage": "v2"}' 180 || echouer "vigie_evaluation v2"
+else
+  noter bascule_v2 refusee
+  info "bascule vers v2 refusée par ses contrôles : le réglage v1 reste en service"
+fi
+if [ -f outils/captures.py ] && python3 -c 'import playwright' 2> /dev/null; then
+  python3 outils/captures.py --sortie preuves/captures --seulement airflow || info "captures d'Airflow incomplètes"
+fi
+for d in vigie_quotidien vigie_entrainement; do airflow dags pause "$d" > /dev/null; done # rien ne part seul à l'étape 8
+
+# --- 7. Effacement ----------------------------------------------------------------------------------------------------
+etape 8 effacement "effacement d'un employé parti (droit à l'effacement)"
+groupe collecte
+# L'identifiant choisi ne passe jamais par le journal : il va directement de PostgreSQL à l'entrée standard d'effacer.
+outil vigie.chaine choisir-efface | outil vigie.sources.effacer --employe - --demande DEM-CHAINE-1
+travail bronze || echouer "Bronze après l'effacement"
+travail silver reglage=v2 || echouer "Silver après l'effacement"
+travail effacement || echouer "travail effacement"
+
+# --- 8. Restitution ---------------------------------------------------------------------------------------------------
+etape 9 restitution "tableaux de bord et captures d'écran"
+if [ "$GRANDE" = oui ]; then
+  info "tous les services ensemble (mode complet)"
+  ./vigie.sh demarrer complet complet > /tmp/vigie_demarrer.log 2>&1 || { tail -n 40 /tmp/vigie_demarrer.log; echouer "mode complet"; }
+  sleep 90 # Prometheus relève l'exportateur et Spark plusieurs fois avant les captures
+  docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' | sort
+  noter memoire_complet_mo "$(docker stats --no-stream --format '{{.MemUsage}}' | python3 -c '
+import re, sys
+unites = {"B": 1e-6, "KiB": 1.024e-3, "MiB": 1.048576, "GiB": 1073.741824, "kB": 1e-3, "MB": 1, "GB": 1000}
+total = 0.0
+for ligne in sys.stdin:
+    m = re.match(r"\s*([\d.]+)\s*([A-Za-z]+)", ligne)
+    if m:
+        total += float(m.group(1)) * unites.get(m.group(2), 0)
+print(round(total))')"
+  ensemble=superset,grafana,airflow,simples
+else
+  groupe restitution
+  sleep 60
+  ensemble=superset,simples
+fi
+if [ -f outils/captures.py ] && python3 -c 'import playwright' 2> /dev/null; then
+  python3 outils/captures.py --sortie preuves/captures --seulement "$ensemble" || info "captures incomplètes"
+fi
+
+fin_etape
+noter duree_totale_s $((SECONDS - DEBUT_CHAINE))
+info "chaîne terminée en $(((SECONDS - DEBUT_CHAINE) / 60)) min"
+ls preuves/mesures

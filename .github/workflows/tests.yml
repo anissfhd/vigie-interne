@@ -109,7 +109,7 @@ jobs:
         run: |
           nom=${PREFIXE#essai/}
           if [ -n "$nom" ]; then scripts=$(ls tests/integration/${nom}*.sh 2>/dev/null | tr '\n' ' ' || true)
-          else scripts=$(ls tests/integration/*.sh 2>/dev/null | tr '\n' ' ' || true); fi
+          else scripts=$(ls tests/integration/*.sh 2>/dev/null | grep -v '/chaine.sh$' | tr '\n' ' ' || true); fi  # chaine.sh : workflow à part
           echo "Scripts retenus : ${scripts:-aucun}"
           echo "scripts=$scripts" >> "$GITHUB_OUTPUT"
       - name: Place sur le disque

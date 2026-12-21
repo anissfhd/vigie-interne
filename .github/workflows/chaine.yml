@@ -1,0 +1,100 @@
+name: Chaîne complète
+
+# Toute la plateforme sur une machine de GitHub, de la préparation des données jusqu'aux captures des tableaux de bord
+# (tests/integration/chaine.sh). Seuls les mesures agrégées (preuves/mesures) et les captures d'écran quittent la machine.
+# Les données CERT ne vont ni dans un cache ni dans un artefact (licence) ; le journal, visible par tous, est filtré.
+on:
+  workflow_dispatch:
+    inputs:
+      jeu:
+        description: "Jeu de données : essai (fictif, environ 1 h) ou cert (CERT r4.2, plusieurs heures)"
+        type: choice
+        options: [essai, cert]
+        default: essai
+      jusqu_a:
+        description: "Dernière étape à exécuter (1 à 9), ou fin"
+        default: fin
+  push:
+    branches: ["chaine/essai"]
+
+concurrency:
+  group: chaine-${{ inputs.jeu || 'essai' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  chaine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    env:
+      JEU: ${{ inputs.jeu || 'essai' }}
+      JUSQU_A: ${{ inputs.jusqu_a || 'fin' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Machine
+        run: |
+          echo "coeurs : $(nproc)"; free -m; df -h / | tail -1
+          docker version --format 'Docker {{.Server.Version}}'; docker compose version
+
+      - name: Place sur le disque
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          docker system prune -af > /dev/null
+          df -h / | tail -1
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Outils de l'hôte (captures d'écran)
+        run: |
+          python -m pip install -q requests==2.32.3 playwright==1.49.1
+          python -m playwright install --with-deps chromium > /dev/null
+
+      - name: Données CERT r4.2 (téléchargées à la source)
+        if: env.JEU == 'cert'
+        run: |
+          set -o pipefail
+          time bash scripts/extraire_donnees.sh 2>&1 | grep -vE '\b[A-Z]{3}[0-9]{4}\b' || true
+          test -d donnees/cert/brut
+          du -sh donnees/cert/brut
+
+      - name: Secrets de cette exécution
+        run: ./vigie.sh initialiser
+
+      - name: Chaîne
+        run: |
+          set -o pipefail
+          # Masque tout ce qui ressemble à un identifiant CERT : employé, poste, événement, courriel.
+          bash tests/integration/chaine.sh "$JEU" --jusqu-a "$JUSQU_A" 2>&1 | sed -u -E \
+            -e 's/\b[A-Z]{3}[0-9]{4}\b/<employe>/g' -e 's/\bPC-[0-9]{4}\b/<poste>/g' \
+            -e 's/\{[A-Z0-9]{4}-[A-Z0-9]{8}-[A-Z0-9]{8}\}/<evenement>/g' \
+            -e 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}/<courriel>/g'
+
+      - name: Contrôle des preuves avant envoi
+        if: always()
+        run: |
+          mkdir -p preuves/mesures preuves/captures
+          if grep -rlE '\b[A-Z]{3}[0-9]{4}\b|PC-[0-9]{4}|@dtaa\.com' preuves/mesures; then
+            echo "une mesure contient un identifiant du jeu : rien n'est envoyé" >&2
+            rm -rf preuves/mesures preuves/captures
+            exit 1
+          fi
+          ls -la preuves/mesures preuves/captures
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: preuves-${{ env.JEU }}
+          path: |
+            preuves/mesures/*.json
+            preuves/captures/*
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Arrêt
+        if: always()
+        run: ./vigie.sh compose down -v --remove-orphans > /dev/null 2>&1 || true
