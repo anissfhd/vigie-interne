@@ -32,3 +32,10 @@ __pycache__/
 
 # Notes de conception, gardées sur ce PC seulement
 notes_travail/
+
+# Rapport et présentation : PDF compilés et mesures générées
+latex/*.pdf
+latex/commun/mesures.tex
+
+# Suivi MLflow local des tests (sans serveur)
+mlruns/
