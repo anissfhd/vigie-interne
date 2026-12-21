@@ -23,6 +23,7 @@ JEU=${1:-}
 case $JEU in essai | cert) ;; *) echo "usage : $0 essai|cert [--jusqu-a <étape>]" >&2; exit 2 ;; esac
 JUSQU_A=${3:-fin}
 [ "${2-}" != --jusqu-a ] || [ -n "${3-}" ] || { echo "--jusqu-a demande un numéro d'étape" >&2; exit 2; }
+case $JUSQU_A in fin | [1-9]) ;; *) echo "--jusqu-a : un numéro d'étape de 1 à 9, ou fin" >&2; exit 2 ;; esac
 export VIGIE_JEU=$JEU
 
 MESURES=preuves/mesures/chaine_$JEU.json
@@ -91,11 +92,15 @@ groupe() { # <groupe> : démarre ce groupe de services en mode léger (les autre
 }
 outil() { ./vigie.sh outil "$@"; }
 travail() { # <nom> [param=valeur...] : lance un travail Spark par le lanceur, comme Airflow (journal recopié en direct)
-  local debut=$SECONDS code=0
-  ./vigie.sh travail "$@" || code=$?
-  info "travail $1 : code $code en $((SECONDS - debut)) s"
-  noter "travail_${1}_${ETAPE_EN_COURS}_s" $((SECONDS - debut))
+  local debut=$SECONDS code=0 cle=$1 p
+  for p in "${@:2}"; do cle="${cle}_${p#*=}"; done
+  ./vigie.sh travail "$@" < /dev/null || code=$?
+  info "travail $* : code $code en $((SECONDS - debut)) s"
+  noter "travail_${cle}_${ETAPE_EN_COURS}_s" $((SECONDS - debut))
   return $code
+}
+dernier_code() { # <travail> : code du dernier travail de ce nom dans l'historique du lanceur, vide s'il n'y en a pas
+  ./vigie.sh travail --liste 2> /dev/null < /dev/null | awk -v nom="$1" '$3 == nom && $5 == "code" { print $6; exit }'
 }
 airflow() { ./vigie.sh compose exec -T airflow airflow "$@"; }
 etat_execution() { # <dag> <run_id> : état de l'exécution Airflow, vide si elle n'existe pas encore
@@ -136,14 +141,14 @@ dag() { # <dag> <conf JSON> <minutes au plus> : déclenche le DAG à la main et 
 }
 journaux_travaux() { # derniers travaux du lanceur, puis la fin du journal du dernier travail en échec de chaque nom
   local liste vus="" id nom
-  liste=$(./vigie.sh travail --liste 2>/dev/null || true)
+  liste=$(./vigie.sh travail --liste 2>/dev/null < /dev/null || true)
   echo "$liste" | head -n 15
   while read -r id _ nom etat _; do
     [ "$etat" = echoue ] || continue
     case " $vus " in *" $nom "*) continue ;; esac
     vus="$vus $nom"
     echo "----- journal du travail $nom ($id), fin"
-    ./vigie.sh travail --suivre "$id" 2>&1 | tail -n 60 || true
+    ./vigie.sh travail --suivre "$id" < /dev/null 2>&1 | tail -n 60 || true # sans < /dev/null, exec lirait la liste
   done <<< "$liste"
 }
 derniers_journaux() { # en cas d'échec : fin des journaux des services (le workflow masque les identifiants CERT)
@@ -236,31 +241,38 @@ etape 6 evaluation "Airflow : vigie_quotidien sur toute la période, parité flu
 groupe orchestration
 dag vigie_quotidien '{}' 240 || echouer "vigie_quotidien après le flux"
 travail parite || echouer "parité entre le flux et les lots"
-travail etiquettes || echouer "étiquettes de la période de test" # leurs événements sont maintenant dans Silver
 dag vigie_evaluation '{}' 180 || echouer "vigie_evaluation"
 
 # --- 6. Rejeu Kappa ---------------------------------------------------------------------------------------------------
 etape 7 kappa "Airflow : vigie_rejeu (v2), vigie_bascule, puis évaluation du réglage v2"
 dag vigie_rejeu '{"reglage": "v2"}' 420 || echouer "vigie_rejeu"
-if dag vigie_bascule '{"vers": "v2"}' 60; then
+if dag vigie_bascule '{"vers": "v2"}' 120; then
   noter bascule_v2 acceptee
   dag vigie_evaluation '{"reglage": "v2"}' 180 || echouer "vigie_evaluation v2"
-else
+elif [ "$(dernier_code bascule)" = 2 ]; then # code 2 : décision du travail bascule, ses contrôles l'ont refusée
   noter bascule_v2 refusee
   info "bascule vers v2 refusée par ses contrôles : le réglage v1 reste en service"
+else
+  echouer "vigie_bascule : ni acceptée ni refusée par ses contrôles (code $(dernier_code bascule))"
 fi
 if [ -f outils/captures.py ] && python3 -c 'import playwright' 2> /dev/null; then
   python3 outils/captures.py --sortie preuves/captures --seulement airflow || info "captures d'Airflow incomplètes"
 fi
-for d in vigie_quotidien vigie_entrainement; do airflow dags pause "$d" > /dev/null; done # rien ne part seul à l'étape 8
+if [ "$GRANDE" = oui ]; then # en mode complet (étape 9), ces DAG ont un horaire et partiraient tout seuls
+  for d in vigie_quotidien vigie_entrainement; do airflow dags pause "$d" > /dev/null; done
+  info "vigie_quotidien et vigie_entrainement en pause (pour les reprendre : airflow dags unpause <dag>)"
+fi
 
 # --- 7. Effacement ----------------------------------------------------------------------------------------------------
 etape 8 effacement "effacement d'un employé parti (droit à l'effacement)"
 groupe collecte
 # L'identifiant choisi ne passe jamais par le journal : il va directement de PostgreSQL à l'entrée standard d'effacer.
-outil vigie.chaine choisir-efface | outil vigie.sources.effacer --employe - --demande DEM-CHAINE-1
+# Numéro de demande propre à cette exécution : une seconde chaîne sur les mêmes volumes choisit un autre employé.
+outil vigie.chaine choisir-efface | outil vigie.sources.effacer --employe - --demande "DEM-CHAINE-$(date +%Y%m%dT%H%M%S)"
+# Les suppressions portées par Debezium doivent être dans Bronze, puis lues par les deux réglages de Silver, avant la
+# purge : un VACUUM immédiat retire les fichiers que Silver n'aurait pas encore lus.
 travail bronze || echouer "Bronze après l'effacement"
-travail silver reglage=v2 || echouer "Silver après l'effacement"
+for r in v1 v2; do travail silver reglage=$r || echouer "Silver $r après l'effacement"; done
 travail effacement immediat=oui || echouer "travail effacement"
 
 # --- 8. Restitution ---------------------------------------------------------------------------------------------------

@@ -34,7 +34,7 @@ ORDRES = {
                         "publication", "maintenance", "gardien"],
     "vigie_entrainement": ["verifier_prealables", "etiquettes", "variables", "parite", "apprentissage", "promotion",
                            "notation", "gold", "publication", "gardien"],
-    "vigie_evaluation": ["verifier_prealables", "evaluation", "publication", "gardien"],
+    "vigie_evaluation": ["verifier_prealables", "etiquettes", "evaluation", "publication", "gardien"],
     "vigie_rejeu": ["verifier_prealables", "silver", "porte", "variables", "apprentissage", "promotion", "notation",
                     "gold", "comparaison", "gardien"],
     "vigie_bascule": ["verifier_prealables", "bascule", "publication", "gardien"],

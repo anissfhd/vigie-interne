@@ -1,11 +1,14 @@
 """Aides de la chaîne complète (tests/integration/chaine.sh), lancées dans le conteneur outils.
 
-    python -m vigie.chaine attendre-flux [--minutes 60] [--calme 30]
+    python -m vigie.chaine attendre-flux [--minutes 60] [--calme 30] [--silence-max 1200]
     python -m vigie.chaine choisir-efface
 
-attendre-flux rend 0 quand chaque requête continue qui lit Kafka (Bronze et score) a atteint la fin actuelle du topic
-des activités, d'après supervision.lots_flux, puis qu'aucun micro-lot n'a rien lu de nouveau pendant --calme secondes.
-Il rend 2 si le délai est dépassé ou si une requête est en erreur dans supervision.flux_etat.
+attendre-flux rend 0 quand le flux a tout traité : Bronze a lu le topic des activités jusqu'à sa fin actuelle, Silver a
+fait un micro-lot commencé après la fin du dernier lot de Bronze, score en a fait un commencé après la fin du dernier lot
+de Silver, puis aucun lot n'a rien lu pendant --calme secondes. Un lot n'est noté dans supervision.lots_flux qu'à sa
+fin : comparer les débuts aux fins évite de conclure pendant un long micro-lot encore en cours. Si Silver n'écrit rien
+de nouveau (derniers messages en quarantaine), score ne repart pas : après --silence-max secondes sans aucun lot, Bronze
+étant à jour, la commande conclut quand même. Elle rend 2 si le délai est dépassé ou si une requête est en erreur.
 
 choisir-efface écrit sur sa sortie standard, et nulle part ailleurs, l'identifiant d'un employé parti qui n'est dans
 aucune étiquette du corrigé : la chaîne le passe directement à « vigie.sources.effacer --employe - ». Le choix est
@@ -23,7 +26,7 @@ import time
 from vigie import config
 
 TOPIC = "activites.brutes"
-FLUX_KAFKA = ("bronze_activites", "score")  # requêtes qui lisent le topic des activités
+BRONZE, SILVER, SCORE = "bronze_activites", "silver_activites", "score"  # silver_activites_v2 pour le réglage v2
 
 
 def fins_kafka() -> dict[int, int]:
@@ -39,30 +42,48 @@ def fins_kafka() -> dict[int, int]:
         consommateur.close()
 
 
-def etat_flux(curseur) -> tuple[dict[str, dict[int, int]], dict[str, str], float]:
-    """Positions atteintes par la requête actuelle de chaque flux, erreurs en cours, secondes depuis un lot non vide."""
+def famille(flux: str) -> str:
+    return SILVER if flux.startswith(SILVER) else flux
+
+
+def etat_flux(curseur) -> dict:
+    """Pour la requête actuelle de chaque flux : positions Kafka atteintes par Bronze, début et fin du dernier micro-lot
+    non vide (secondes depuis l'époque), erreurs en cours, et secondes écoulées depuis la fin du dernier lot non vide."""
     curseur.execute("SELECT flux, etat, id_requete, coalesce(message, '') FROM supervision.flux_etat")
     etats = {flux: (etat, requete, message) for flux, etat, requete, message in curseur.fetchall()}
-    atteintes: dict[str, dict[int, int]] = {}
-    for flux in FLUX_KAFKA:
-        if flux not in etats:
-            continue
+    positions: dict[int, int] = {}
+    if BRONZE in etats:
         curseur.execute("SELECT offsets_fin FROM supervision.lots_flux WHERE flux = %s AND id_requete = %s "
-                        "AND offsets_fin IS NOT NULL", (flux, etats[flux][1]))
-        positions: dict[int, int] = {}
+                        "AND offsets_fin IS NOT NULL", (BRONZE, etats[BRONZE][1]))
         for (offsets,) in curseur.fetchall():
             for cle, valeur in (offsets if isinstance(offsets, dict) else json.loads(offsets)).items():
                 topic, _, partition = cle.rpartition("|")
                 if topic == TOPIC:
                     positions[int(partition)] = max(positions.get(int(partition), 0), int(valeur))
-        atteintes[flux] = positions
-    erreurs = {flux: message[:300] for flux, (etat, _, message) in etats.items() if etat == "erreur"}
-    curseur.execute("SELECT coalesce(extract(epoch FROM now() - max(debut_le)), 1e9) FROM supervision.lots_flux "
-                    "WHERE nb_lus > 0")
-    return atteintes, erreurs, float(curseur.fetchone()[0])
+    curseur.execute(
+        "SELECT l.flux, extract(epoch FROM max(l.debut_le)), "
+        "       extract(epoch FROM max(l.debut_le + l.duree_ms * interval '1 millisecond')) "
+        "FROM supervision.lots_flux l JOIN supervision.flux_etat e ON e.flux = l.flux AND e.id_requete = l.id_requete "
+        "WHERE l.nb_lus > 0 GROUP BY l.flux")
+    lots: dict[str, tuple[float, float]] = {}
+    for flux, debut, fin in curseur.fetchall():
+        nom = famille(flux)
+        if nom in (BRONZE, SILVER, SCORE) and (nom not in lots or float(fin) > lots[nom][1]):
+            lots[nom] = (float(debut), float(fin))
+    curseur.execute("SELECT extract(epoch FROM now())")
+    maintenant = float(curseur.fetchone()[0])
+    derniere_fin = max((fin for _, fin in lots.values()), default=None)
+    return {"positions": positions, "lots": lots,
+            "erreurs": {flux: message[:300] for flux, (etat, _, message) in etats.items() if etat == "erreur"},
+            "silence": 1e9 if derniere_fin is None else maintenant - derniere_fin}
 
 
-def attendre_flux(minutes: float, calme: float) -> int:
+def apres(lots: dict[str, tuple[float, float]], suivant: str, precedent: str) -> bool:
+    """Vrai si le dernier lot de `suivant` a commencé après la fin du dernier lot de `precedent` : il a vu son écriture."""
+    return precedent in lots and suivant in lots and lots[suivant][0] >= lots[precedent][1]
+
+
+def attendre_flux(minutes: float, calme: float, silence_max: float) -> int:
     fin = time.monotonic() + minutes * 60
     dernier_affichage = 0.0
     with config.pg("analytics", "vigie_lecture", config.variable("VIGIE_PG_LECTURE_MDP")) as connexion:
@@ -70,27 +91,30 @@ def attendre_flux(minutes: float, calme: float) -> int:
         while True:
             fins = fins_kafka()
             with connexion.cursor() as curseur:
-                atteintes, erreurs, silence = etat_flux(curseur)
+                etat = etat_flux(curseur)
             total = sum(fins.values())
-            retards = {flux: total - sum(min(atteintes.get(flux, {}).get(p, 0), f) for p, f in fins.items())
-                       for flux in FLUX_KAFKA}
+            retard = total - sum(min(etat["positions"].get(p, 0), f) for p, f in fins.items())
+            lots, silence = etat["lots"], etat["silence"]
+            silver_a_jour, score_a_jour = apres(lots, SILVER, BRONZE), apres(lots, SCORE, SILVER)
             if time.monotonic() - dernier_affichage >= 60:
                 dernier_affichage = time.monotonic()
-                print("attente du flux : " + ", ".join(f"{flux} {total - r}/{total}" for flux, r in retards.items()),
-                      flush=True)
-            if erreurs and silence > 120:
-                print(f"flux en erreur : {json.dumps(erreurs, ensure_ascii=False)}", file=sys.stderr)
+                print(f"attente du flux : Bronze {total - retard}/{total} messages, Silver "
+                      f"{'à jour' if silver_a_jour else 'en cours'}, score {'à jour' if score_a_jour else 'en cours'}, "
+                      f"{min(silence, 99999):.0f} s sans lot", flush=True)
+            if etat["erreurs"] and silence > 120:
+                print(f"flux en erreur : {json.dumps(etat['erreurs'], ensure_ascii=False)}", file=sys.stderr)
                 return 2
-            if all(r == 0 for r in retards.values()) and silence >= calme:
-                print(f"flux à jour : {total} messages lus par {', '.join(FLUX_KAFKA)}", flush=True)
+            if retard == 0 and silver_a_jour and score_a_jour and silence >= calme:
+                print(f"flux à jour : {total} messages lus par Bronze, puis traités par Silver et score", flush=True)
                 return 0
-            if retards["bronze_activites"] == 0 and silence >= max(calme, 180):
-                # Bronze a tout lu et plus rien ne bouge : les derniers messages non notés sont en quarantaine, en
-                # double ou d'une personne effacée (ils n'entrent jamais dans silver.activites).
-                print(f"flux à jour : {total} messages dans Bronze, {retards['score']} sans note (hors Silver)", flush=True)
+            if retard == 0 and silence >= silence_max:
+                print(f"flux à jour : {total} messages dans Bronze ; aucun lot depuis {silence:.0f} s (Silver "
+                      f"{'à jour' if silver_a_jour else 'sans lot après Bronze'}, score "
+                      f"{'à jour' if score_a_jour else 'sans lot après Silver : rien de nouveau à noter'})", flush=True)
                 return 0
             if time.monotonic() > fin:
-                print(f"délai dépassé : retards {retards}", file=sys.stderr)
+                print(f"délai dépassé : {retard} messages pas encore dans Bronze, Silver {silver_a_jour}, score "
+                      f"{score_a_jour}", file=sys.stderr)
                 return 2
             time.sleep(10)
 
@@ -119,10 +143,12 @@ def main(argv=None) -> int:
     attente = commandes.add_parser("attendre-flux")
     attente.add_argument("--minutes", type=float, default=60)
     attente.add_argument("--calme", type=float, default=30)
+    attente.add_argument("--silence-max", type=float, default=1200,
+                         help="secondes sans aucun micro-lot après lesquelles, Bronze étant à jour, l'attente s'arrête")
     commandes.add_parser("choisir-efface")
     options = parametres.parse_args(argv)
     if options.commande == "attendre-flux":
-        return attendre_flux(options.minutes, options.calme)
+        return attendre_flux(options.minutes, options.calme, options.silence_max)
     return choisir_efface()
 
 
