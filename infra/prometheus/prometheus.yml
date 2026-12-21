@@ -1,0 +1,18 @@
+# Prometheus de VigieInterne : monté en lecture seule dans /etc/prometheus (compose.yaml).
+# Deux cibles : l'exportateur du conteneur outils et Prometheus lui-même. Pas d'Alertmanager : les alertes
+# s'affichent dans Grafana par la série ALERTS.
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+  evaluation_interval: 15s
+
+rule_files:
+  - regles.yml
+
+scrape_configs:
+  - job_name: outils
+    static_configs:
+      - targets: ["outils:9108"]
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

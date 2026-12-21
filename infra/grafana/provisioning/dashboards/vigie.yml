@@ -1,0 +1,12 @@
+# Tableaux de bord lus dans /etc/vigie/tableaux (dossier infra/grafana/tableaux monté en lecture seule).
+apiVersion: 1
+providers:
+  - name: vigie
+    folder: VigieInterne
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 60
+    options:
+      path: /etc/vigie/tableaux
+      foldersFromFilesStructure: false
