@@ -15,17 +15,21 @@ class ControleAbsent(RuntimeError):
     """La validation est vide ou trop petite : ne rien conclure plutôt que de promouvoir sans contrôle."""
 
 
-def decider(candidat: dict, en_service: dict | None, regle: dict, controle: dict) -> tuple[bool, str]:
+def decider(candidat: dict, en_service: dict | None, regle: dict, controle: dict,
+            minima: dict | None = None) -> tuple[bool, str]:
     """Rend (promu, raison). Toutes les mesures portent sur les mêmes événements de validation.
 
     `candidat`, `en_service` et `regle` contiennent val_aucpr_journee et val_personnes_detectees.
     `controle` contient nb_evenements et nb_personnes réellement évalués.
+    `minima` : clé « promotion » du jeu en cours (conf/cert.json, conf/essai.json) ; sans elle, EVENEMENTS_MIN et PERSONNES_MIN.
     """
     for mesures in (candidat, en_service or {}, regle):
         interdites = [nom for nom in mesures if not nom.startswith("val_")]
         if interdites:
             raise ValueError(f"mesure hors validation refusée : {', '.join(sorted(interdites))}")
-    if controle["nb_evenements"] < EVENEMENTS_MIN or controle["nb_personnes"] < PERSONNES_MIN:
+    minima = minima or {}
+    if (controle["nb_evenements"] < minima.get("evenements_min", EVENEMENTS_MIN)
+            or controle["nb_personnes"] < minima.get("personnes_min", PERSONNES_MIN)):
         raise ControleAbsent(f"validation trop petite : {controle['nb_evenements']} événements, {controle['nb_personnes']} personnes")
     if any(isnan(m["val_aucpr_journee"]) for m in (candidat, regle)):
         raise ControleAbsent("AUC-PR non définie sur la validation")
