@@ -467,7 +467,8 @@ def creer_serveur(lanceur: Lanceur, jeton: str, port: int, hote: str = "0.0.0.0"
 
     class Requete(BaseHTTPRequestHandler):
         timeout = 30
-        wbufsize = -1  # réponse envoyée d'un seul bloc : en deux écritures, la connexion se coupait parfois (mesuré)
+        wbufsize = -1  # réponse en un seul bloc, demandé par le module restitution : en deux écritures, la connexion
+        # se coupait parfois
         server_version = "vigie-lanceur"
         sys_version = ""
 

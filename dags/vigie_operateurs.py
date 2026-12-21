@@ -8,8 +8,13 @@ Issue d'un travail dans Airflow :
   code 0                      tâche réussie
   code 99 (rien de nouveau)   tâche sautée : les étapes suivantes sont sautées aussi
   code 2 d'un verdict         échec sans reprise (porte fermée) : la relancer donnerait la même réponse
-  autre échec, délai, arrêt   échec, reprise selon `retries` ; la même clé ne lance jamais deux fois le même travail
+  autre échec, délai, arrêt   échec, reprise selon `retries` ; la clé de la demande (sans numéro d'essai) fait
+                              retrouver un travail encore en cours au lieu d'en lancer un second
   demande refusée             échec sans reprise (nom, paramètre ou jeton faux)
+
+Une tâche déjà réussie puis effacée dans l'interface (« Clear ») n'est pas relancée : même clé, le lanceur rend
+l'ancien résultat et le journal le dit. Une nouvelle exécution du DAG relance tout (nouvelle clé) ; dans une exécution
+déclenchée avec {"forcer": true}, « Clear » relance aussi les travaux réussis.
 
 Ce fichier est écarté de la recherche des DAG par .airflowignore ; les DAG l'importent.
 """
@@ -126,9 +131,9 @@ class TravailVigie(BaseOperator):
             if demande.nouveau:
                 self.log.info("travail %s accepté par le lanceur : identifiant %s", self.travail, self._ident)
             elif demande.travail["etat"] == "reussi":
-                self.log.info("déjà réussi le %s avec la même clé, non relancé (déclencher le DAG avec "
-                              "{\"forcer\": true} pour le relancer) : %s", demande.travail["fin"],
-                              client_lanceur.resume(demande.travail))
+                self.log.info("déjà réussi le %s avec la même clé, non relancé : une nouvelle exécution du DAG le "
+                              "relance, ou « Clear » dans une exécution déclenchée avec {\"forcer\": true} : %s",
+                              demande.travail["fin"], client_lanceur.resume(demande.travail))
             else:
                 self.log.info("travail déjà en cours avec la même clé, suivi repris : %s", self._ident)
             final = self._client.suivre(self._ident, ecrire=self.log.info)

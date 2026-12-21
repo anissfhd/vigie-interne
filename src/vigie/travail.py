@@ -109,7 +109,8 @@ class Client:
         self.url = (url or os.environ.get("URL_LANCEUR") or URL_DEFAUT).rstrip("/")
         self.jeton = os.environ.get("JETON_LANCEUR", "") if jeton is None else jeton
         self.pause, self.tolerance, self.pause_place = pause, tolerance, pause_place
-        self.dire = dire or (lambda texte: print(texte, file=sys.stderr, flush=True))
+        # Messages sur la sortie standard, comme le journal : « docker compose exec » mélangerait l'ordre des deux flux.
+        self.dire = dire or (lambda texte: print(texte, flush=True))
 
     def _appel(self, methode: str, chemin: str, corps=None, tolerance: float | None = None) -> Reponse:
         """Une requête ; une coupure ou une erreur 5xx est retentée pendant `tolerance` secondes."""
@@ -280,7 +281,7 @@ def afficher_catalogue(catalogue: dict) -> None:
 
 
 def terminer(travail: dict) -> int:
-    print(f"== {resume(travail)}", file=sys.stderr, flush=True)
+    print(f"== {resume(travail)}", flush=True)
     return code_sortie(travail)
 
 

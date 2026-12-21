@@ -71,8 +71,9 @@ class Client(unittest.TestCase):
             code, sortie, erreurs = self.commande("bronze", "--code", valeur)
             self.assertEqual(code, int(valeur), erreurs)
             self.assertIn(f"faux travail : fin, code {valeur}", sortie, "journal recopié")
-            self.assertIn("accepté par le lanceur", erreurs)
-            self.assertIn(f"code {valeur}", erreurs.splitlines()[-1])
+            self.assertIn("accepté par le lanceur", sortie.splitlines()[0])
+            self.assertRegex(sortie.splitlines()[-1], rf"^== travail bronze \(\w+\) : .*code {valeur}", "résumé en dernier")
+            self.assertEqual(erreurs, "", "la sortie d'erreur ne sert qu'aux erreurs")
 
     def test_formes_des_parametres(self):
         for argv in (["porte", "--reglage", "v2"], ["porte", "--reglage=v2"], ["porte", "reglage=v2"]):

@@ -118,17 +118,28 @@ for _ in $(seq 60); do
   airflow dags trigger vigie_bascule -r essai_integration -c '{"vers": "v1"}' > /dev/null 2>&1 && break
   sleep 3  # le DAG doit d'abord être lu par le planificateur
 done
-etat_dag=""
-for _ in $(seq 200); do
-  etat_dag=$(etat_execution vigie_bascule essai_integration)
-  case $etat_dag in success | failed) break ;; esac
+# On attend la fin de la tâche bascule seulement : si le travail réussit (modules écrits), la publication qui suit
+# peut prendre ses reprises, sans rien apprendre de plus sur l'orchestration.
+etat_tache=""
+for _ in $(seq 100); do
+  etat_tache=$(airflow tasks state vigie_bascule bascule essai_integration 2>/dev/null | tail -n 1 || true)
+  case $etat_tache in success | failed | skipped | upstream_failed) break ;; esac
   sleep 3
 done
-echo "exécution essai_integration : ${etat_dag:-introuvable}"
-case $etat_dag in success | failed) ;; *) echouer "exécution non terminée" ;; esac
+echo "tâche bascule : ${etat_tache:-introuvable}"
+case $etat_tache in success | failed | skipped) ;; *) echouer "tâche bascule non terminée ($etat_tache)" ;; esac
 [ "$(airflow tasks state vigie_bascule verifier_prealables essai_integration 2>/dev/null | tail -n 1)" = success ] \
   || echouer "verifier_prealables n'a pas réussi dans le planificateur"
-etat_tache=$(airflow tasks state vigie_bascule bascule essai_integration 2>/dev/null | tail -n 1)
+if [ "$etat_tache" = failed ]; then  # le gardien doit mettre l'exécution en échec
+  etat_dag=""
+  for _ in $(seq 60); do
+    etat_dag=$(etat_execution vigie_bascule essai_integration || true)
+    case $etat_dag in success | failed) break ;; esac
+    sleep 3
+  done
+  echo "exécution essai_integration : ${etat_dag:-introuvable}"
+  [ "$etat_dag" = failed ] || echouer "un échec n'a pas mis l'exécution en échec"
+fi
 attendu 200 "$(appeler GET '/travaux?derniers=20' "$jeton")" "historique après l'exécution"
 etat_lanceur=$(champ '[t["etat"] for t in d["travaux"] if t["cle"] == "vigie_bascule|bascule|essai_integration"][0]')
 echo "tâche bascule : $etat_tache ; travail dans le lanceur : $etat_lanceur"
@@ -136,7 +147,6 @@ case $etat_lanceur/$etat_tache in
   reussi/success | rien_de_nouveau/skipped | echoue/failed | expire/failed) ;;
   *) echouer "issue Airflow ($etat_tache) incohérente avec le lanceur ($etat_lanceur)" ;;
 esac
-[ "$etat_tache" = success ] || [ "$etat_dag" = failed ] || echouer "un échec n'a pas mis l'exécution en échec"
 journal_tache=$(./vigie.sh compose exec -T airflow bash -c \
   'cat /opt/airflow/logs/dag_id=vigie_bascule/run_id=essai_integration/task_id=bascule/attempt=1.log')
 grep -q "accepté par le lanceur" <<< "$journal_tache" || { echo "$journal_tache"; echouer "demande absente du journal"; }
