@@ -4,7 +4,8 @@
     python tests/integration/sources_verifier.py rejeu 2010-02-15T00:00:00
     python tests/integration/sources_verifier.py effacement EMP0005
 
-Chaque vérification affiche ce qu'elle a vu et rend 0, ou 1 avec la raison.
+Chaque vérification affiche ce qu'elle a vu et rend 0, ou 1 avec la raison, sans jamais afficher un identifiant
+d'employé : les journaux d'Actions sont publics.
 """
 from __future__ import annotations
 
@@ -75,10 +76,10 @@ def cdc() -> None:
         lus = attendre(lambda: evenements(T.employes),
                        lambda e: any(v["op"] == "u" and v["after"]["fonction"] == "Essai CDC" for _, v, _ in e), 60)
         maj = [v for _, v, _ in lus if v["op"] == "u" and v["after"]["fonction"] == "Essai CDC"]
-        verifier(len(maj) == 1, f"modification de {identifiant} absente du topic {T.employes}")
+        verifier(len(maj) == 1, f"modification du premier employé absente du topic {T.employes}")
         verifier(not EXCLUES & set(maj[0]["after"]), "colonnes exclues dans la modification")
         verifier(maj[0]["after"]["id_employe"] == identifiant, "mauvaise ligne")
-        print(f"modification de {identifiant} reçue dans {T.employes}, sans les colonnes exclues")
+        print(f"modification du premier employé reçue dans {T.employes}, sans les colonnes exclues")
     finally:
         base.fermer()
 
@@ -135,15 +136,15 @@ def rejeu(coupure: str) -> None:
 def effacement(identifiant: str) -> None:
     base = BaseRh()
     try:
-        verifier(identifiant not in base.coffre(), f"{identifiant} a encore une clé")
+        verifier(identifiant not in base.coffre(), "l'employé effacé a encore une clé")
         empreinte = pseudo.empreinte_registre(config.cle("VIGIE_CLE_REGISTRE"), identifiant)
         verifier(empreinte in base.empreintes_effacees(), "demande absente du registre")
         verifier(identifiant not in base.statuts(), "ligne RH encore présente")
     finally:
         base.fermer()
     suppressions = [k for k, v, _ in evenements(T.employes) if v["op"] == "d"]
-    verifier({"id_employe": identifiant} in suppressions, f"suppression de {identifiant} absente de {T.employes}")
-    print(f"{identifiant} : clé détruite, demande au registre, suppression portée par Debezium")
+    verifier({"id_employe": identifiant} in suppressions, f"suppression de l'employé effacé absente de {T.employes}")
+    print("employé effacé : clé détruite, demande au registre, suppression portée par Debezium")
 
 
 if __name__ == "__main__":
