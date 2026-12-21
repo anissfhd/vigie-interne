@@ -30,6 +30,7 @@ from vigie.traitements import commun as c
 
 RETENTION_NORMALE = 168  # heures : en dessous, Delta refuse VACUUM sauf contrôle désactivé (lecteurs en cours)
 CONTROLE_RETENTION = "spark.databricks.delta.retentionDurationCheck.enabled"
+PARALLELISME = "spark.sql.sources.parallelPartitionDiscovery.parallelism"
 # (couche, table) -> (colonne de date, mois gardés, référence). Référence « metier » : dernier événement de silver.activites ;
 # « table » : plus grande valeur de la colonne dans la table elle-même (temps d'ingestion ou de rejet).
 CONSERVATION = {
@@ -66,17 +67,28 @@ def flux_actifs() -> list[str]:
 
 
 def vacuum(spark: SparkSession, chemin: str, retention_heures: int) -> int:
-    """VACUUM d'une table : retire les fichiers inutilisés depuis plus de `retention_heures`. Rend leur nombre."""
-    court = retention_heures < RETENTION_NORMALE
-    if court:
-        spark.conf.set(CONTROLE_RETENTION, "false")
+    """VACUUM d'une table : retire les fichiers inutilisés depuis plus de `retention_heures`. Rend leur nombre.
+
+    VACUUM liste les fichiers en autant de tâches que spark.sql.sources.parallelPartitionDiscovery.parallelism, soit
+    10 000 par défaut : sur une seule machine, chaque VACUUM durait alors une minute pour quelques fichiers. Le temps de
+    la commande, ce nombre est ramené à celui des cœurs.
+    """
+    reglages = {PARALLELISME: str(max(2, spark.sparkContext.defaultParallelism))}
+    if retention_heures < RETENTION_NORMALE:
+        reglages[CONTROLE_RETENTION] = "false"
+    anciens = {cle: spark.conf.get(cle, None) for cle in reglages}
+    for cle, valeur in reglages.items():
+        spark.conf.set(cle, valeur)
     try:
         nombre = spark.sql(f"VACUUM delta.`{chemin}` RETAIN {int(retention_heures)} HOURS DRY RUN").count()
         spark.sql(f"VACUUM delta.`{chemin}` RETAIN {int(retention_heures)} HOURS").collect()
         return nombre
     finally:
-        if court:
-            spark.conf.unset(CONTROLE_RETENTION)
+        for cle, valeur in anciens.items():
+            if valeur is None:
+                spark.conf.unset(cle)
+            else:
+                spark.conf.set(cle, valeur)
 
 
 def tables_existantes(spark: SparkSession) -> list[tuple[str, str, str]]:
