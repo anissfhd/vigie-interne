@@ -190,8 +190,39 @@ for origine in ("generateur", "rejeu"):
 json.dump(mesures, open(chemin, "w", encoding="utf-8"), ensure_ascii=False, indent=1, sort_keys=True)
 PY
 }
+somme_activites() { python3 -c 'import json, sys; print(sum(int(v) for v in json.load(sys.stdin)["activites.brutes"].values()))'; }
+generateur_arrete() { # attend qu'aucun générateur ne tourne plus dans le conteneur outils (60 s au plus)
+  local i
+  for i in $(seq 1 30); do
+    ./vigie.sh compose exec -T outils python -c '
+import pathlib, sys
+motif = b"vigie.sources." + b"generateur"  # en deux morceaux : ce programme-ci ne se reconnaît pas lui-même
+def lire(chemin):
+    try:
+        return chemin.read_bytes()
+    except OSError:
+        return b""
+sys.exit(1 if any(motif in lire(c) for c in pathlib.Path("/proc").glob("[0-9]*/cmdline")) else 0)' < /dev/null && return 0
+    sleep 2
+  done
+  return 1
+}
 panne_provoquee() { # spark-flux tué en plein micro-lot pendant que le générateur envoie ; délai de l'alerte VigieFluxMuet
   mkdir -p preuves/panne
+  # Le générateur de la menace part à 22 h 30 (temps métier, 60 fois plus vite) : il est déjà en pleine nuit, sans
+  # activité. Un générateur neuf repart au prochain 9 h métier, pour que des messages arrivent pendant toute la panne.
+  outil vigie.sources.generateur --arreter > /dev/null 2>&1 || true
+  generateur_arrete || echouer "le générateur de la menace ne s'arrête pas"
+  ./vigie.sh compose exec -d outils python -m vigie.sources.generateur --debut prochain:09:00 --facteur 60 \
+    || echouer "lancement du générateur pour la panne provoquée"
+  local depart envoyes=0 essai=0
+  depart=$(outil vigie.chaine positions-kafka | somme_activites)
+  while [ "$essai" -lt 24 ] && [ "$envoyes" -lt 200 ]; do
+    sleep 5; essai=$((essai + 1))
+    envoyes=$(( $(outil vigie.chaine positions-kafka | somme_activites) - depart ))
+  done
+  [ "$envoyes" -gt 0 ] || echouer "le générateur n'envoie rien : pas de panne provoquée sans activité"
+  info "générateur en marche : $envoyes messages d'activité en $((essai * 5)) s ; le flux les traite"
   outil vigie.chaine positions-kafka > preuves/panne/avant.json
   local debut delai
   debut=$(date +%s.%N)
@@ -282,6 +313,7 @@ latences_prometheus
 panne_provoquee
 sleep 60 # le flux rattrape ce qui s'est accumulé pendant la panne, le générateur envoie encore
 outil vigie.sources.generateur --arreter || true
+generateur_arrete || echouer "le générateur ne s'arrête pas après la panne provoquée"
 outil vigie.chaine attendre-flux --minutes 30 || echouer "le flux n'a pas rattrapé la panne et la journée simulée"
 fin_de_panne
 if [ -f outils/captures.py ] && python3 -c 'import playwright' 2> /dev/null; then
