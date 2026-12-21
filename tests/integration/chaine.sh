@@ -146,6 +146,32 @@ en_sortant() {
 }
 trap en_sortant EXIT
 
+latences_prometheus() { # délai des alertes (date Kafka de l'alerte - date Kafka de l'événement), relevé par l'exportateur
+  python3 - "$MESURES" "$JEU" <<'PY'
+import json, os, sys, urllib.parse, urllib.request
+chemin, jeu = sys.argv[1:]
+def valeur(requete):
+    url = "http://127.0.0.1:9090/api/v1/query?" + urllib.parse.urlencode({"query": requete})
+    resultat = json.load(urllib.request.urlopen(url, timeout=30))["data"]["result"]
+    return float(resultat[0]["value"][1]) if resultat else None
+mesures = json.load(open(chemin, encoding="utf-8")) if os.path.exists(chemin) else {}
+for origine in ("generateur", "rejeu"):
+    selection = f'origine="{origine}"'
+    nombre = valeur(f"sum(vigie_latence_alerte_seconds_count{{{selection}}})") or 0
+    if not nombre:
+        continue
+    p = f"chaine_{jeu}_latence_{origine}_"
+    mesures[p + "nb"] = int(nombre)
+    mesures[p + "moyenne_s"] = {"valeur": valeur(f"sum(vigie_latence_alerte_seconds_sum{{{selection}}})") / nombre,
+                                "decimales": 1, "unite": "s"}
+    for q in (0.5, 0.95):
+        v = valeur(f"histogram_quantile({q}, sum by (le) (vigie_latence_alerte_seconds_bucket{{{selection}}}))")
+        if v is not None and v == v:
+            mesures[p + f"p{int(q * 100)}_s"] = {"valeur": v, "decimales": 1, "unite": "s"}
+    print(f"délai des alertes ({origine}) : {int(nombre)} messages, moyenne {mesures[p + 'moyenne_s']['valeur']:.1f} s")
+json.dump(mesures, open(chemin, "w", encoding="utf-8"), ensure_ascii=False, indent=1, sort_keys=True)
+PY
+}
 periode() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["periodes"][sys.argv[2]][sys.argv[3] == "fin" and 1 or 0])' "conf/$JEU.json" "$1" "$2"; }
 DEBUT_TEST=$(periode test debut)
 
@@ -182,8 +208,12 @@ etape 5 temps_reel "flux Spark sur la période de test, puis une menace simulée
 groupe demo
 outil vigie.sources.rejeu --facteur 0
 outil vigie.chaine attendre-flux --minutes 90 || echouer "le flux n'a pas rattrapé Kafka"
-outil vigie.sources.generateur --facteur 60 --heures 3 --menace fuite_usb
-outil vigie.chaine attendre-flux --minutes 20 || echouer "le flux n'a pas traité la menace simulée"
+# Menace « fuite_usb » en direct : outils/demo.py lance le générateur et attend l'alerte vue par l'exportateur.
+python3 outils/demo.py menace --attente 900 || echouer "aucune alerte pour la menace simulée"
+sleep 30 # dernier relevé de Prometheus
+latences_prometheus
+outil vigie.sources.generateur --arreter || true
+outil vigie.chaine attendre-flux --minutes 20 || echouer "le flux n'a pas traité la journée simulée"
 if [ -f outils/captures.py ] && python3 -c 'import playwright' 2> /dev/null; then
   python3 outils/captures.py --sortie preuves/captures --seulement grafana,simples || info "captures du temps réel incomplètes"
 fi
