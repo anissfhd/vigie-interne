@@ -288,8 +288,14 @@ conforme ou accordé par dérogation, et un modèle appris sur les variables v2 
 le relais. La bascule ajoute une ligne dans \code{supervision.versions_actives}. Le flux continu suit cette table : il
 relance ses requêtes Silver et score avec le nouveau réglage, et le nouveau score reste muet jusqu'à la dernière position
 traitée par l'ancien, si bien qu'aucune alerte n'est envoyée deux fois. Rien n'est renommé ni écrasé : pendant 7~jours,
-un retour arrière se fait par une nouvelle ligne dans la même table. Lors de l'exécution complète, la bascule vers la
-v2 a eu pour issue \texttt{\mesure{chaine_cert_bascule_v2}}.
+un retour arrière se fait par une nouvelle ligne dans la même table.
+
+Le travail \code{bascule} rend le code 0 quand la bascule est faite, et le code 2 quand une condition manque ; il rend
+aussi le code 2, sans rien écrire, si PostgreSQL ou MLflow ne répondent pas, et son journal en donne alors la raison.
+L'exécution complète note «~acceptee~» quand le DAG \code{vigie_bascule} réussit, puis lit le test avec le réglage v2 ;
+elle note «~refusee~» seulement quand le travail \code{bascule} a rendu le code 2, et la v1 reste alors en service ; tout
+autre échec arrête la chaîne. Lors de l'exécution complète, la bascule vers la v2 a eu pour issue
+\texttt{\mesure{chaine_cert_bascule_v2}}.
 
 \section{Effacer une personne dans le lac}
 \label{sec-r2-effacement}
@@ -305,6 +311,12 @@ La \cref{sec-effacement} explique pourquoi l'effacement repose sur la destructio
         \code{_flux} comprises ; retrait de ses alertes déjà publiées dans la base \code{analytics} ; enfin VACUUM de
         chaque table, puis vérification qu'il ne reste plus aucune ligne, sinon le code 2.
 \end{enumerate}
+Par défaut, VACUUM ne retire que les fichiers devenus inutiles depuis plus de 7~jours. L'option \code{--immediat}, prévue
+pour la démonstration et prise par l'exécution complète, les retire tout de suite ; elle est refusée tant qu'une requête
+du flux est active, car elle lui retirerait des fichiers. Les suppressions
+portées par Debezium doivent alors avoir été lues avant la purge : un VACUUM immédiat retire les fichiers que Silver
+n'aurait pas encore lus. L'exécution complète relance donc Bronze, puis Silver avec les réglages v1 et v2, avant le
+travail \code{effacement} (\cref{sec-r2-essai-effacement}).
 Chaque suppression passe par un MERGE dont la source est construite en mémoire : le journal Delta ne garde que la
 condition, faite de noms de colonnes, jamais un pseudonyme. Relancer le travail ne supprime rien de plus. Le cube et les
 indicateurs, où la personne n'est qu'un compte parmi d'autres, sont recalculés au passage suivant de Gold. L'essai de cette

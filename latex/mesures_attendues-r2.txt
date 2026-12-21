@@ -55,8 +55,9 @@ chaine_cert_latence_rejeu_p95_s | 95e centile estimé du délai, alertes du reje
 chaine_cert_machine_coeurs | cœurs de la machine de l'exécution complète | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
 chaine_cert_machine_memoire_mo | mémoire offerte à Docker sur la machine de l'exécution complète, en Mo | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
 chaine_cert_memoire_complet_mo | mémoire de tous les services démarrés ensemble à l'étape restitution, en Mo (grande machine seulement) | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
-comparaison_c1_v1 | C1 : messages de Kafka sous les positions finales de Silver, côté v1 | src/vigie/traitements/comparaison.py (comparaison.json)
-comparaison_c1_v2 | C1 : lignes lues par Silver v2 (égales aux messages côté v1) | src/vigie/traitements/comparaison.py (comparaison.json)
+chaine_cert_spark_coeurs | cœurs donnés à Spark pendant l'exécution complète (tous ceux de la machine à partir de 15 Go et 4 cœurs, sinon 2) | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
+comparaison_c1_v1 | C1 : messages de Kafka (copie Bronze) sous les positions finales de Silver v2, valeur attendue | src/vigie/traitements/comparaison.py (comparaison.json)
+comparaison_c1_v2 | C1 : lignes lues par Silver v2 (doivent égaler comparaison_c1_v1) | src/vigie/traitements/comparaison.py (comparaison.json)
 comparaison_c3_v1 | C3 : identifiants présents seulement en v1 | src/vigie/traitements/comparaison.py (comparaison.json)
 comparaison_c3_v2 | C3 : identifiants présents seulement en v2 | src/vigie/traitements/comparaison.py (comparaison.json)
 comparaison_c4_v2 | C4 : empreintes différentes pour un même identifiant (attendu : 0) | src/vigie/traitements/comparaison.py (comparaison.json)
@@ -67,8 +68,8 @@ comparaison_c9_disparues_v1 | C9 : journées en alerte en v1 seulement | src/vig
 comparaison_c9_nouvelles_v2 | C9 : journées en alerte en v2 seulement | src/vigie/traitements/comparaison.py (comparaison.json)
 comparaison_nb_bloquants_faux | contrôles bloquants faux dans la dernière comparaison | src/vigie/traitements/comparaison.py (comparaison.json)
 comparaison_nb_controles | contrôles écrits par la dernière comparaison | src/vigie/traitements/comparaison.py (comparaison.json)
-cube_requete_cube_ms | temps de réponse de la requête de pilotage sur le cube précalculé, en ms | aucun programme connu : chronométrer la même requête de pilotage sur public.cube_activite et sur public.fait_activites (millisecondes, nombre seul)
-cube_requete_detail_ms | temps de réponse de la même requête recalculée sur les faits, en ms | aucun programme connu : chronométrer la même requête de pilotage sur public.cube_activite et sur public.fait_activites (millisecondes, nombre seul)
+cube_requete_cube_ms | médiane de cinq passages, après un passage de chauffe, de la question « part des employés signalés par département » posée à public.cube_activite (PostgreSQL), en ms (nombre seul) | src/vigie/traitements/temps_cube.py (temps_cube.json), travail temps_cube écrit en parallèle : absent de origin/realisation au moment de cette vérification
+cube_requete_detail_ms | médiane de cinq passages, après un passage de chauffe, de la même question recalculée par Spark sur les faits rejoués de gold.fait_activites joints à gold.dim_employe, en ms (nombre seul) | src/vigie/traitements/temps_cube.py (temps_cube.json), travail temps_cube écrit en parallèle : absent de origin/realisation au moment de cette vérification
 donnees_corrige_part_ecartes | part des événements malveillants du corrigé portés par le Web et les courriels | outils/mesures_donnees.py
 donnees_nb_employes | employés fictifs du jeu CERT r4.2 | outils/mesures_donnees.py
 donnees_nb_etiquettes | événements malveillants du corrigé | outils/mesures_donnees.py
@@ -85,9 +86,10 @@ effacement_nb_lignes_silver | lignes supprimées dans Silver | src/vigie/traitem
 effacement_nb_personnes | personnes effacées | src/vigie/traitements/effacement.py (effacement.json)
 effacement_nb_restantes | lignes encore liées aux personnes effacées après le travail (attendu : 0) | src/vigie/traitements/effacement.py (effacement.json)
 effacement_nb_tables | tables Delta nettoyées | src/vigie/traitements/effacement.py (effacement.json)
-etiquettes_nb_comptes_differents | étiquettes où le compte utilisé n'est pas celui de la personne malveillante | src/vigie/traitements/etiquettes.py (etiquettes.json)
-etiquettes_nb_incidents | incidents du corrigé retrouvés | src/vigie/traitements/etiquettes.py (etiquettes.json)
-etiquettes_nb_lignes | lignes de la table des étiquettes | src/vigie/traitements/etiquettes.py (etiquettes.json)
+etiquettes_nb_comptes_differents | étiquettes du corrigé préparé où le compte utilisé n'est pas celui de la personne malveillante | src/vigie/traitements/etiquettes.py (etiquettes.json)
+etiquettes_nb_ecrites | étiquettes écrites dans silver.etiquettes au dernier passage (période déjà rejouée, personnes effacées retirées) ; absente si un contrôle a échoué | src/vigie/traitements/etiquettes.py (etiquettes.json)
+etiquettes_nb_incidents | incidents du corrigé préparé (incidents.csv) | src/vigie/traitements/etiquettes.py (etiquettes.json)
+etiquettes_nb_lignes | lignes du corrigé préparé (etiquettes.csv), toutes périodes, avant tout contrôle | src/vigie/traitements/etiquettes.py (etiquettes.json)
 evaluation_v1_duree_s | durée du travail d'évaluation v1 (unité s incluse) | src/vigie/modele/evaluation.py (evaluation_v1.json)
 evaluation_v1_foret_aleatoire_test_alertes_par_jour_ouvre | alertes par jour ouvré au seuil du budget par défaut, test, forêt aléatoire | src/vigie/modele/evaluation.py (evaluation_v1.json)
 evaluation_v1_foret_aleatoire_test_aucpr_journee | AUC-PR par journée de compte, test, forêt aléatoire | src/vigie/modele/evaluation.py (evaluation_v1.json)
@@ -167,9 +169,12 @@ gold_v1_nb_faits_alertes | lignes de fait_alertes | src/vigie/traitements/gold.p
 gold_v1_nb_faits_signales | faits d'activité signalés | src/vigie/traitements/gold.py (gold_v1.json)
 gold_v1_nb_silver | lignes de silver.activites lues par Gold | src/vigie/traitements/gold.py (gold_v1.json)
 gold_v1_part_employe_inconnu | part des faits sans version d'employé connue | src/vigie/traitements/gold.py (gold_v1.json)
-panne_flux_delai_alerte_s | délai entre l'arrêt de spark-flux et l'alerte VigieFluxMuet, en secondes | aucun programme connu : relevé de l'essai de panne du chapitre 13 (docker kill spark-flux, puis comparaison des identifiants)
-panne_nb_doublons | alertes publiées deux fois après la reprise (attendu : 0) | aucun programme connu : relevé de l'essai de panne du chapitre 13 (docker kill spark-flux, puis comparaison des identifiants)
-panne_nb_perdus | alertes attendues mais jamais publiées après la reprise (attendu : 0) | aucun programme connu : relevé de l'essai de panne du chapitre 13 (docker kill spark-flux, puis comparaison des identifiants)
+panne_duree_panne_s | durée de la panne, de l'arrêt de spark-flux à son redémarrage (unité s incluse) | src/vigie/traitements/panne.py, étape 6 de tests/integration/chaine.sh, d'après preuves/panne/essai.json écrit à l'étape 5 (panne.json)
+panne_flux_delai_alerte_s | délai entre l'arrêt de spark-flux (SIGKILL) et l'alerte VigieFluxMuet active dans Prometheus (unité s incluse) | src/vigie/traitements/panne.py, étape 6 de tests/integration/chaine.sh, d'après preuves/panne/essai.json écrit à l'étape 5 (panne.json)
+panne_nb_alertes_en_double | messages du topic des alertes écrits deux fois (même alerte, action et gravité) : doublon attendu, compté à part | src/vigie/traitements/panne.py, étape 6 de tests/integration/chaine.sh, d'après preuves/panne/essai.json écrit à l'étape 5 (panne.json)
+panne_nb_doublons | lignes en trop pour une même position Kafka dans Bronze, Silver et les scores du flux (attendu : 0) | src/vigie/traitements/panne.py, étape 6 de tests/integration/chaine.sh, d'après preuves/panne/essai.json écrit à l'étape 5 (panne.json)
+panne_nb_messages | messages d'activité écrits dans Kafka entre les deux relevés de positions de l'essai | src/vigie/traitements/panne.py, étape 6 de tests/integration/chaine.sh, d'après preuves/panne/essai.json écrit à l'étape 5 (panne.json)
+panne_nb_perdus | messages perdus : Kafka absent de Bronze + Bronze absent de Silver (valides et quarantaine) + Silver absent des scores du flux (attendu : 0) | src/vigie/traitements/panne.py, étape 6 de tests/integration/chaine.sh, d'après preuves/panne/essai.json écrit à l'étape 5 (panne.json)
 parite_v1_ecart_score_max | plus grand écart de score entre flux et lot | src/vigie/traitements/parite.py (parite_v1.json)
 parite_v1_nb_alertes_comparees | alertes comparées entre flux et lot | src/vigie/traitements/parite.py (parite_v1.json)
 parite_v1_nb_doublons_flux | doublons trouvés dans les sorties du flux | src/vigie/traitements/parite.py (parite_v1.json)
@@ -197,20 +202,22 @@ silver_v1_nb_quarantaine | lignes en quarantaine v1 | src/vigie/traitements/silv
 silver_v1_nb_tardifs | activités arrivées en retard | src/vigie/traitements/silver.py (silver_v1.json)
 silver_v1_part_hors_horaires | part des activités hors horaires, réglage v1 | src/vigie/traitements/silver.py (silver_v1.json)
 silver_v2_part_hors_horaires | part des activités hors horaires, réglage v2 | src/vigie/traitements/silver.py (silver_v2.json)
-sources_anomalies_nb_messages | messages défectueux envoyés exprès | src/vigie/sources/anomalies.py (sources_anomalies.json)
-sources_anomalies_nb_quarantaine_attendus | lignes attendues en quarantaine | src/vigie/sources/anomalies.py (sources_anomalies.json)
+sources_anomalies_nb_messages | messages défectueux envoyés exprès | src/vigie/sources/anomalies.py (sources_anomalies.json), jeu cert : lancé à la main ou par outils/demo.py salete, jamais par tests/integration/chaine.sh
+sources_anomalies_nb_quarantaine_attendus | lignes attendues en quarantaine | src/vigie/sources/anomalies.py (sources_anomalies.json), jeu cert : lancé à la main ou par outils/demo.py salete, jamais par tests/integration/chaine.sh
 sources_generateur_nb_menace | messages de la menace simulée | src/vigie/sources/generateur.py (sources_generateur.json)
 sources_generateur_nb_messages | messages envoyés par le générateur | src/vigie/sources/generateur.py (sources_generateur.json)
-sources_rejeu_attente_rh_s | temps passé à attendre les changements RH (garantie G1, unité s incluse) | src/vigie/sources/rejeu.py (sources_rejeu.json)
-sources_rejeu_debit | débit du rejeu, en messages par seconde | src/vigie/sources/rejeu.py (sources_rejeu.json)
-sources_rejeu_duree_s | durée du rejeu (unité s incluse) | src/vigie/sources/rejeu.py (sources_rejeu.json)
-sources_rejeu_nb_ignores_effaces | messages non envoyés car l'employé est effacé | src/vigie/sources/rejeu.py (sources_rejeu.json)
-sources_rejeu_nb_lignes_rh | lignes RH écrites dans PostgreSQL pendant le rejeu | src/vigie/sources/rejeu.py (sources_rejeu.json)
-sources_rejeu_nb_messages | messages d'activité envoyés dans Kafka | src/vigie/sources/rejeu.py (sources_rejeu.json)
-sources_rejeu_nb_postes | messages de postes envoyés | src/vigie/sources/rejeu.py (sources_rejeu.json)
-sources_rejeu_octets_moyens | taille moyenne d'un message, en octets | src/vigie/sources/rejeu.py (sources_rejeu.json)
-tests_nb_reussis | tests réussis lors du dernier tests.yml de la branche commune | aucun programme connu : à relever dans le résumé de pytest du dernier tests.yml de la branche commune
-tests_nb_total | tests lancés lors du même tests.yml | aucun programme connu : à relever dans le résumé de pytest du dernier tests.yml de la branche commune
+sources_rejeu_attente_rh_s | temps passé à attendre les changements RH (garantie G1, unité s incluse) | src/vigie/sources/rejeu.py (sources_rejeu.json), jeu cert, seulement pour un rejeu complet fait d'une traite (--facteur 0, sans reprise) : tests/integration/chaine.sh rejoue en deux fois et ne le dépose jamais
+sources_rejeu_debit | débit du rejeu, en messages par seconde | src/vigie/sources/rejeu.py (sources_rejeu.json), jeu cert, seulement pour un rejeu complet fait d'une traite (--facteur 0, sans reprise) : tests/integration/chaine.sh rejoue en deux fois et ne le dépose jamais
+sources_rejeu_duree_s | durée du rejeu (unité s incluse) | src/vigie/sources/rejeu.py (sources_rejeu.json), jeu cert, seulement pour un rejeu complet fait d'une traite (--facteur 0, sans reprise) : tests/integration/chaine.sh rejoue en deux fois et ne le dépose jamais
+sources_rejeu_nb_ignores_effaces | messages non envoyés car l'employé est effacé | src/vigie/sources/rejeu.py (sources_rejeu.json), jeu cert, seulement pour un rejeu complet fait d'une traite (--facteur 0, sans reprise) : tests/integration/chaine.sh rejoue en deux fois et ne le dépose jamais
+sources_rejeu_nb_lignes_rh | lignes RH écrites dans PostgreSQL pendant le rejeu | src/vigie/sources/rejeu.py (sources_rejeu.json), jeu cert, seulement pour un rejeu complet fait d'une traite (--facteur 0, sans reprise) : tests/integration/chaine.sh rejoue en deux fois et ne le dépose jamais
+sources_rejeu_nb_messages | messages d'activité envoyés dans Kafka | src/vigie/sources/rejeu.py (sources_rejeu.json), jeu cert, seulement pour un rejeu complet fait d'une traite (--facteur 0, sans reprise) : tests/integration/chaine.sh rejoue en deux fois et ne le dépose jamais
+sources_rejeu_nb_postes | messages de postes envoyés | src/vigie/sources/rejeu.py (sources_rejeu.json), jeu cert, seulement pour un rejeu complet fait d'une traite (--facteur 0, sans reprise) : tests/integration/chaine.sh rejoue en deux fois et ne le dépose jamais
+sources_rejeu_octets_moyens | taille moyenne d'un message, en octets | src/vigie/sources/rejeu.py (sources_rejeu.json), jeu cert, seulement pour un rejeu complet fait d'une traite (--facteur 0, sans reprise) : tests/integration/chaine.sh rejoue en deux fois et ne le dépose jamais
+tests_nb_reussis | tests unittest réussis (sans Spark et Spark) lors du dernier tests.yml complet de la branche commune | outils/bilan_tests.py fusionner, tâche bilan de .github/workflows/tests.yml sur la branche commune (artefact mesures-tests, fichier tests.json à placer dans preuves/mesures)
+tests_nb_total | tests unittest lancés (sans Spark et Spark), ignorés compris, lors du même tests.yml | outils/bilan_tests.py fusionner, tâche bilan de .github/workflows/tests.yml sur la branche commune (artefact mesures-tests, fichier tests.json à placer dans preuves/mesures)
+tests_scripts_nb | scripts d'intégration tests/integration/*.sh lancés lors du même tests.yml (chaine.sh exclu) | outils/bilan_tests.py fusionner, tâche bilan de .github/workflows/tests.yml sur la branche commune (artefact mesures-tests, fichier tests.json à placer dans preuves/mesures)
+tests_scripts_reussis | scripts d'intégration réussis lors du même tests.yml | outils/bilan_tests.py fusionner, tâche bilan de .github/workflows/tests.yml sur la branche commune (artefact mesures-tests, fichier tests.json à placer dans preuves/mesures)
 variables_v1_duree_s | durée du calcul des variables par lot, en secondes (nombre seul) | src/vigie/traitements/variables.py (variables_v1.json)
 variables_v1_profil_octets_max | taille maximale d'un profil d'employé, en octets | src/vigie/traitements/variables.py (variables_v1.json)
 variables_v1_profil_octets_median | taille médiane d'un profil d'employé, en octets | src/vigie/traitements/variables.py (variables_v1.json)

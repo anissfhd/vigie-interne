@@ -1,6 +1,6 @@
 % Chapitre 13 (rapport2) : tests et résultats. Tous les chiffres passent par \mesure. Les clés viennent des fichiers de
-% mesures des travaux (sources_*, bronze, silver_v1, gold_v1, effacement, ...) et de chaine_cert.json, écrit par
-% tests/integration/chaine.sh. Les clés panne_* et tests_* n'ont pas encore de programme (voir mesures_attendues-r2.txt).
+% mesures des travaux (sources_*, bronze, silver_v1, gold_v1, effacement, panne, ...), de chaine_cert.json, écrit par
+% tests/integration/chaine.sh, et de tests.json (outils/bilan_tests.py, artefact mesures-tests de tests.yml).
 \chapter{Tests et résultats}
 \label{chap-tests}
 
@@ -29,17 +29,33 @@ flux de travail \code{tests.yml} de GitHub Actions, lancées en parallèle.
         Debezium porte une modification sans les colonnes exclues, rejoue le jeu jusqu'à une date avec la vraie barrière
         de la garantie G1, puis efface un employé.
 \end{description}
-Sur une branche de travail, seuls les tests Spark et les scripts du module concerné sont lancés, pour garder un retour
-rapide ; sur la branche commune, tout est lancé. Lors de la dernière exécution de \code{tests.yml} sur la branche
-commune, \mesure{tests_nb_reussis} tests ont réussi sur \mesure{tests_nb_total}.
+Sur une branche d'essai (\code{essai/<nom>}), les tests sans Spark sont tous lancés, mais seuls les tests Spark et les
+scripts du module concerné le sont, pour garder un retour rapide ; sur la branche commune, tout est lancé, puis une
+dernière tâche, \code{bilan}, additionne les résultats de
+unittest avec \code{outils/bilan_tests.py} et les dépose dans l'artefact \code{mesures-tests} (fichier \code{tests.json},
+que l'on place dans \code{preuves/mesures} avec les autres fichiers de mesures). Lors de la dernière exécution de
+\code{tests.yml} sur la branche commune, \mesure{tests_nb_reussis} tests sans Spark et Spark ont réussi sur
+\mesure{tests_nb_total} lancés, et \mesure{tests_scripts_reussis} scripts d'intégration sur \mesure{tests_scripts_nb}.
 
 Un quatrième niveau, la \emph{chaîne complète}, rejoue toute la démonstration sur une machine de GitHub. Le flux de
-travail \code{chaine.yml}, lancé à la main, exécute \code{tests/integration/chaine.sh} en neuf étapes : préparation des
-données, construction des images, collecte et rejeu de l'historique, DAG du lot et de l'entraînement, flux continu sur la
-période de test et menace simulée, évaluation, rejeu Kappa et bascule, effacement d'un employé, puis tableaux de bord et
-captures d'écran. Il tourne sur le jeu fictif ou sur CERT~r4.2. Seuls les fichiers de mesures et les captures quittent la
-machine : les données CERT ne vont ni dans un cache ni dans un artefact, et le journal ne cite aucune valeur du jeu. Les
-chiffres de ce rapport viennent de l'exécution sur CERT~r4.2.
+travail \code{chaine.yml}, lancé à la main ou par un envoi sur la branche \code{chaine/essai} ou \code{chaine/cert},
+exécute \code{tests/integration/chaine.sh} en neuf étapes : préparation des données, construction des images, collecte et
+rejeu de l'historique jusqu'au début du test, DAG du lot et de l'entraînement, flux continu sur la période de test avec la
+menace simulée et la panne provoquée, évaluation, rejeu Kappa et bascule, effacement d'un employé, puis tableaux de bord
+et captures d'écran. Il tourne sur le jeu fictif ou sur CERT~r4.2. Seuls les fichiers de mesures et les captures quittent
+la machine : les données CERT ne vont ni dans un cache ni dans un artefact, et le journal ne cite aucune valeur du jeu.
+Les chiffres de ce rapport viennent de l'exécution sur CERT~r4.2.
+
+Pendant l'étape du flux continu, la chaîne attend deux fois que le flux ait tout traité : après le rejeu de la période
+de test, puis après la panne provoquée (\code{python -m vigie.chaine attendre-flux}). Elle compare pour cela Kafka et les
+tables de supervision du flux (\cref{sec-r2-supervision-flux}). Bronze doit avoir lu le topic des activités jusqu'à sa
+fin du moment ; Silver doit avoir fait un micro-lot commencé après la fin du dernier lot de Bronze, ou avoir été trouvé
+par Spark sans donnée nouvelle à un déclenchement postérieur ; le score de même après Silver ; enfin, plus aucun lot ne
+doit avoir lu de données depuis 30 secondes. Un lot n'est noté qu'à sa fin : comparer les débuts aux fins évite de
+conclure pendant un long micro-lot. Si les derniers messages finissent en quarantaine, Silver n'écrit rien de nouveau et
+le score ne repart pas : après 20 minutes sans aucun lot qui lise des données, Bronze étant à jour, l'attente s'arrête
+quand même. Elle échoue si le délai est dépassé, ou si une requête est en erreur et qu'aucun lot n'a lu de données
+depuis deux minutes.
 
 Trois principes guident ces tests. Un contrôle qui n'a rien vu échoue : la porte qualité, la parité et la comparaison du
 rejeu rendent le code 2 si rien n'a pu être comparé. Une règle de décision est une fonction pure, testable sans Spark
@@ -122,31 +138,47 @@ mises en quarantaine.
 
 \section{La panne provoquée}
 \label{sec-r2-panne}
-% Aucun programme ne produit encore panne_* : le protocole est fixé, le relevé reste à écrire (mesures_attendues-r2.txt).
+% Relevé : tests/integration/chaine.sh (panne_provoquee et fin_de_panne, étape 5), puis le travail panne
+% (vigie/traitements/panne.py, étape 6) : fichier panne.json, clés panne_*.
 
-Une plateforme fiable doit survivre à l'arrêt brutal d'un de ses composants (objectif O5). L'essai se déroule pendant la
-démonstration, alors que le générateur envoie de l'activité en continu.
+Une plateforme fiable doit survivre à l'arrêt brutal d'un de ses composants (objectif O5). L'essai a lieu à l'étape du
+flux continu de l'exécution complète, juste après la menace simulée, pendant que le générateur envoie encore de
+l'activité.
 \begin{enumerate}
-  \item Le conteneur \code{spark-flux} est tué sans préavis (\code{docker kill}), en plein micro-lot.
-  \item On note le délai avant que l'alerte \code{VigieFluxMuet} apparaisse dans Prometheus.
-  \item Après quelques minutes, le conteneur est redémarré ; le flux repart de ses points de reprise.
-  \item Une fois le retard rattrapé, on compare les identifiants envoyés par le générateur pendant l'essai à ceux de
-        \code{silver.activites} et de \code{gold.scores_flux} : un identifiant absent est une perte, un identifiant
-        présent deux fois est un doublon.
+  \item La chaîne relève la position de fin de chaque partition des topics des activités et des alertes, puis tue le
+        conteneur \code{spark-flux} sans préavis (\code{docker compose kill}, signal SIGKILL).
+  \item Elle interroge Prometheus toutes les 5 secondes, pendant 15 minutes au plus, jusqu'à ce que l'alerte
+        \code{VigieFluxMuet} soit active ; le délai est compté depuis l'arrêt, et l'essai échoue si l'alerte ne vient
+        pas. La page des alertes de Prometheus est alors capturée (\cref{fig-r2-capture-prometheus}).
+  \item Le conteneur est ensuite redémarré, et le flux repart de ses points de reprise. La durée de la panne va de
+        l'arrêt au redémarrage, capture comprise.
+  \item Une minute plus tard, le générateur est arrêté ; la chaîne attend que le flux ait tout rattrapé
+        (\cref{sec-r2-strategie}), puis relève de nouveau les positions de fin. Tous les messages d'activité écrits entre
+        les deux relevés ont été envoyés pendant l'essai.
+  \item À l'étape suivante, quand \code{spark-lots} tourne, le travail \code{panne} suit ces messages par leur position
+        Kafka, avec le réglage en service, et n'affiche que des nombres. Une \emph{perte} est un message de Kafka absent
+        de Bronze, une ligne de Bronze absente de Silver (lignes valides et quarantaine) ou une ligne de Silver absente
+        des scores du flux : un message perdu n'est compté qu'à l'étape où il disparaît. Un \emph{doublon} est une
+        position présente plus d'une fois dans Bronze, dans Silver ou dans les scores du flux. Le travail rend le code 3
+        s'il trouve une perte ou un doublon : la chaîne s'arrête alors sur le jeu fictif, et continue sur CERT en le
+        signalant, pour que le résultat entre dans ce rapport.
 \end{enumerate}
 
 \begin{table}[htbp]
   \centering
   \small
-  \caption{Résultats de la panne provoquée.}
+  \caption{Résultats de la panne provoquée (fichier \texttt{panne.json}).}
   \label{tab-r2-panne}
   \begin{tabular}{@{}l>{\raggedleft\arraybackslash}p{3.6cm}@{}}
     \toprule
     Mesure & Valeur \\
     \midrule
-    Délai avant l'alerte \code{VigieFluxMuet} (s) & \mesure{panne_flux_delai_alerte_s} \\
-    Événements perdus & \mesure{panne_nb_perdus} \\
-    Événements en double & \mesure{panne_nb_doublons} \\
+    Délai avant l'alerte \code{VigieFluxMuet} & \mesure{panne_flux_delai_alerte_s} \\
+    Durée de la panne, de l'arrêt au redémarrage & \mesure{panne_duree_panne_s} \\
+    Messages d'activité envoyés pendant l'essai & \mesure{panne_nb_messages} \\
+    Messages perdus, de Kafka aux scores du flux & \mesure{panne_nb_perdus} \\
+    Lignes en double dans Bronze, Silver et les scores & \mesure{panne_nb_doublons} \\
+    Messages d'alerte envoyés deux fois (attendus) & \mesure{panne_nb_alertes_en_double} \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -154,12 +186,19 @@ démonstration, alors que le générateur envoie de l'activité en continu.
 Le délai attendu se déduit des réglages : l'alerte suppose 120 secondes sans battement, puis une minute de confirmation,
 avec une évaluation toutes les 15 secondes. Un message d'alerte métier peut partir deux fois si la panne tombe entre son
 envoi et l'écriture de sa gravité publiée (\cref{sec-r2-ordre}) ; ce doublon est attendu et reconnu par son identifiant.
+Le travail le compte donc à part, sur le topic des alertes : un même message (alerte, action, gravité) écrit deux fois
+n'est ni une perte ni un doublon du lac.
 
 \section{L'effacement d'une personne}
 \label{sec-r2-essai-effacement}
 
-L'essai efface un employé du jeu, puis vérifie qu'il ne reste plus aucune ligne qui porte son pseudonyme
-(\cref{sec-r2-effacement}). Le \cref{tab-r2-effacement} donne le résultat du travail \code{effacement}.
+L'essai a lieu à l'avant-dernière étape de l'exécution complète. Le programme \code{vigie.chaine} choisit, de façon
+reproductible, un employé parti qui ne figure dans aucune étiquette du corrigé, et passe son identifiant directement à
+\code{vigie.sources.effacer}, sans qu'il apparaisse dans le journal. Cette commande détruit sa clé et supprime ses lignes
+RH, suppressions que Debezium porte dans Kafka. La chaîne relance ensuite Bronze, puis Silver avec les réglages v1 et v2,
+pour que ces suppressions soient lues avant la purge, et enfin le travail \code{effacement} avec un VACUUM immédiat
+(\cref{sec-r2-effacement}). Ce travail vérifie qu'il ne reste plus aucune ligne qui porte le pseudonyme de la personne ;
+le \cref{tab-r2-effacement} donne son résultat.
 
 \begin{table}[htbp]
   \centering

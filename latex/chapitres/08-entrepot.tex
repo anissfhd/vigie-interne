@@ -1,7 +1,7 @@
 % Chapitre 8 (rapport2) : entrepôt décisionnel. Les contrôles G1 à G6, le seuil de masquage (5 employés) et la publication
 % sont ceux du code (vigie/traitements/gold.py et publication.py) ; les comptes et les durées passent par \mesure
-% (fichiers gold_v1.json et publication_v1.json). Le temps de réponse du cube n'a pas encore de programme : ses clés sont
-% déclarées dans mesures_attendues-r2.txt.
+% (fichiers gold_v1.json et publication_v1.json). Le temps de réponse du cube vient du travail temps_cube
+% (vigie/traitements/temps_cube.py, fichier temps_cube.json, clés cube_requete_* en millisecondes, sans unité).
 \chapter{Entrepôt décisionnel}
 \label{chap-entrepot}
 
@@ -204,15 +204,16 @@ La dernière publication v1 a copié \mesure{publication_v1_nb_alertes} alertes 
 \section{Temps de réponse}
 \label{sec-r2-temps-reponse}
 
-Un cube précalculé sert à répondre vite. Pour le vérifier, la même question, la part des employés signalés par
-département, est posée de deux façons : à la table \code{public.cube_activite} de PostgreSQL, comme le fait Superset, et
-à la table \code{gold.fait_activites}, en recalculant l'agrégat avec Spark. Chaque requête est lancée une première fois
-pour chauffer les caches, puis cinq fois ; on retient la médiane (\cref{tab-r2-temps-reponse}).
+Un cube précalculé sert à répondre vite. Pour le vérifier, le travail \code{temps_cube} pose la même question, la part des
+employés signalés par département, de deux façons : à la table \code{public.cube_activite} de PostgreSQL, comme le fait
+Superset, et aux faits de l'historique rejoué de \code{gold.fait_activites}, joints à \code{gold.dim_employe}, en
+recalculant l'agrégat avec Spark, qui relit les tables Delta à chaque passage. Chaque requête est lancée une première
+fois pour chauffer les caches, puis cinq fois ; on retient la médiane (\cref{tab-r2-temps-reponse}).
 
 \begin{table}[htbp]
   \centering
   \small
-  \caption{Temps de réponse d'une même question, médiane de cinq exécutions.}
+  \caption{Temps de réponse d'une même question, médiane de cinq exécutions (fichier \texttt{temps\_cube.json}).}
   \label{tab-r2-temps-reponse}
   \begin{tabular}{@{}ll>{\raggedleft\arraybackslash}p{3.6cm}@{}}
     \toprule

@@ -213,7 +213,7 @@
 \end{frame}
 
 % ------------------------------------------------------------------------------------------------ 11. Temps réel et démonstration
-\begin{frame}{Une alerte part en quelques secondes, avec ses raisons : démonstration}
+\begin{frame}{En temps réel, une alerte part avec ses raisons : démonstration}
   \begin{columns}[T]
     \begin{column}{0.47\textwidth}
       \begin{itemize}
@@ -243,20 +243,21 @@
       \begin{itemize}
         \item Prometheus relève l'état de chaque service et de chaque travail ; Grafana l'affiche.
         \item Quatre alertes techniques : flux muet, retard qui grandit, latence trop haute, quarantaine anormale.
-        \item Panne provoquée : \code{spark-flux} tué en plein micro-lot, puis redémarré.
+        \item Panne provoquée : \code{spark-flux} tué sans préavis pendant que le générateur envoie, puis redémarré
+              après l'alerte ; pertes et doublons comptés de Kafka aux scores.
       \end{itemize}
     \end{column}
     \begin{column}{0.46\textwidth}
       \small
-      \begin{tabular}{@{}l>{\raggedleft\arraybackslash}p{2.1cm}@{}}
+      \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X>{\raggedleft\arraybackslash}p{2.1cm}@{}}
         \toprule
         Panne provoquée & Valeur \\
         \midrule
-        Alerte \code{VigieFluxMuet} (s) & \mesure{panne_flux_delai_alerte_s} \\
-        Événements perdus & \mesure{panne_nb_perdus} \\
-        Événements en double & \mesure{panne_nb_doublons} \\
+        Délai de l'alerte \code{VigieFluxMuet} & \mesure{panne_flux_delai_alerte_s} \\
+        Messages perdus & \mesure{panne_nb_perdus} \\
+        Lignes en double & \mesure{panne_nb_doublons} \\
         \bottomrule
-      \end{tabular}
+      \end{tabularx}
     \end{column}
   \end{columns}
 \end{frame}
@@ -310,6 +311,7 @@
         \item Des données synthétiques, bien plus riches en initiés qu'une entreprise réelle.
         \item Peu de personnes malveillantes par période : des intervalles larges.
         \item Une seule machine ; Kafka sans réplication ni chiffrement.
+        \item Contraintes d'\code{enquete} non testées ; pas d'AUC-ROC.
       \end{itemize}
     \end{column}
     \begin{column}{0.48\textwidth}
@@ -367,8 +369,8 @@
 
 \begin{frame}{Secours : pourquoi l'AUC-PR, et pourquoi un budget d'alertes}
   \begin{itemize}
-    \item Avec très peu de cas positifs, l'AUC-ROC reste élevée même quand la plupart des alertes sont fausses ;
-          l'AUC-PR suit la précision, ce que l'analyste subit.
+    \item Avec très peu de cas positifs, l'AUC-ROC peut rester élevée même quand la plupart des alertes sont fausses ;
+          l'AUC-PR suit la précision, ce que l'analyste subit. L'AUC-ROC n'est pas calculée ici.
     \item Le hasard a une AUC-PR égale à la part des positifs : \mesure{evaluation_v1_regle_simple_test_taux_positifs_journee}
           des journées du test.
     \item Le seuil n'est pas choisi pour maximiser un score : il découle du budget d'alertes fixé sur la validation.
@@ -405,7 +407,7 @@
   \end{columns}
 \end{frame}
 
-\begin{frame}{Secours : une exécution tient dans la mémoire d'une petite machine}
+\begin{frame}{Secours : en mode léger, un seul groupe de services à la fois}
   \small
   \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X r@{}}
     \toprule

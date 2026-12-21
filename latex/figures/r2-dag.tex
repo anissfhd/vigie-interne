@@ -50,9 +50,10 @@
   % vigie_evaluation et vigie_bascule
   \node[titre] (tv) at (0, -4.8) {vigie\_evaluation};
   \node[quand] at ([xshift=3mm]tv.east) {à la main, sans reprise};
-  \node[verdict, anchor=west] (v1) at (0, -5.5) {evaluation};
+  \node[tache, anchor=west] (v0) at (0, -5.5) {etiquettes};
+  \node[verdict, right=4mm of v0] (v1) {evaluation};
   \node[tache, right=4mm of v1] (v2) {publication};
-  \path (v1) edge[suite] (v2);
+  \path (v0) edge[suite] (v1) (v1) edge[suite] (v2);
   \node[titre] (tb) at (8.2, -4.8) {vigie\_bascule};
   \node[quand] at ([xshift=3mm]tb.east) {à la main};
   \node[verdict, anchor=west] (b1) at (8.2, -5.5) {bascule};
