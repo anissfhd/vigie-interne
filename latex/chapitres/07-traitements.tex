@@ -102,7 +102,7 @@ nulles dans les jointures. La requête \code{silver_postes} garde la dernière v
 Toutes les règles sont dans une seule liste, \code{vigie/traitements/qualite.py}. Une règle a une source, un code, une
 criticité, une condition d'application et une condition de rejet, toutes deux écrites en SQL de Spark. Une réponse
 inconnue (valeur nulle) compte comme un défaut : un contrôle qui ne sait pas répondre n'est jamais réussi. Les règles
-« toujours » s'appliquent à chaque ligne non effacée ; la porte vérifie qu'elles ont vu exactement toutes les lignes du
+«~toujours~» s'appliquent à chaque ligne non effacée ; la porte vérifie qu'elles ont vu exactement toutes les lignes du
 lot, preuve que le contrôle a porté sur tout le lot. Le \cref{tab-r2-regles} résume la liste ; la commande
 \code{python -m vigie.traitements.qualite} en affiche la fiche complète.
 
@@ -197,7 +197,7 @@ enregistré même en cas d'échec, pour qu'une alerte puisse porter sur une publ
     3 & Aucun bilan ouvert : Silver n'a pas tourné & \code{rien_controle} & 2 \\
     4 & Aucune ligne lue, alors qu'un verdict favorable existe déjà (sinon : \code{rien_controle}) &
       \code{aucune_nouveaute} & 99 \\
-    5 & Une règle attendue manque, ou une règle « toujours » n'a pas vu toutes les lignes & \code{rien_controle} & 2 \\
+    5 & Une règle attendue manque, ou une règle «~toujours~» n'a pas vu toutes les lignes & \code{rien_controle} & 2 \\
     6 & Bilan déséquilibré & \code{bilan_faux} & 2 \\
     7 & Seuil dépassé ; avec une justification écrite : dérogation & \code{non_conforme} & 2 \\
     8 & Sinon & \code{conforme} & 0 \\
@@ -209,7 +209,7 @@ Les seuils sont les suivants : aucun défaut bloquant ; au plus 1~\% de lignes e
 pour une mineure, avec au moins 5 lignes tolérées pour qu'un petit lot ne soit pas bloqué par un défaut isolé ; au plus
 1~\% de quarantaine par source ; jamais une source sans aucune ligne valide. Une dérogation n'est acceptée qu'avec une
 justification d'au moins dix caractères, enregistrée avec le verdict ; le verdict de dérogation rend alors le code 0.
-Deux principes guident cette porte. « Rien n'a été contrôlé » est un échec, jamais un succès silencieux. Et les lots
+Deux principes guident cette porte. «~Rien n'a été contrôlé~» est un échec, jamais un succès silencieux. Et les lots
 contestés la veille sont jugés à part, pour qu'une anomalie ne se dilue pas dans le volume du jour.
 
 Le dernier passage de la porte sur le réglage v1 a rendu le verdict \mesure{porte_v1_verdict}, après avoir jugé
@@ -230,7 +230,7 @@ rappelant que des données pseudonymisées restent des données personnelles \ci
 Chaque activité reçoit ensuite l'état RH valable à sa date : statut de l'employé, fonction, département, droit
 d'administration et droit USB, par la jointure \code{valide_du <= horodatage < valide_au}. Une règle
 qui dépend du statut doit voir le statut du jour de l'événement, pas celui d'aujourd'hui : un compte utilisé après un
-départ n'est suspect qu'à partir de la date du départ. Le droit USB vaut « inconnu » tant qu'aucune décision n'existe
+départ n'est suspect qu'à partir de la date du départ. Le droit USB vaut «~inconnu~» tant qu'aucune décision n'existe
 pour l'employé ; la règle sur l'usage USB sans droit ne s'applique pas encore.
 
 \section{Le rejeu Kappa : de v1 à v2}

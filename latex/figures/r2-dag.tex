@@ -1,7 +1,8 @@
 % Figure (rapport2) : les cinq DAG Airflow de dags/ (vigie_quotidien, vigie_entrainement, vigie_rejeu, vigie_evaluation,
 % vigie_bascule). Chaque tâche lance le travail de même nom de conf/travaux.json par le lanceur. Chapitre 11.
 \begin{tikzpicture}[font=\scriptsize]
-  \tikzset{tache/.style={bloc, font=\scriptsize, inner sep=3pt, minimum height=6mm},
+  \tikzset{tache/.style={bloc, font=\scriptsize, inner sep=3pt, minimum height=6mm, text height=1.6ex,
+                         text depth=0.4ex},
            verdict/.style={tache, fill=nuit, text=white},
            toujours/.style={tache, draw=ambre, fill=ambre!15},
            titre/.style={anchor=west, font=\small\bfseries, text=nuit, inner sep=0pt},
@@ -59,7 +60,7 @@
   \path (b1) edge[suite] (b2);
   % Légende
   \node[verdict, minimum height=4mm, minimum width=6mm, inner sep=1pt] (l1) at (0.3, -6.45) {};
-  \node[quand] at ([xshift=2mm]l1.east) {verdict : le code 2 arrête le DAG, sans nouvelle tentative};
+  \node[quand] at ([xshift=2mm]l1.east) {verdict : le code 2 arrête le DAG, sans reprise};
   \node[toujours, minimum height=4mm, minimum width=6mm, inner sep=1pt] (l2) at (8.5, -6.45) {};
   \node[quand] at ([xshift=2mm]l2.east) {lancée même si une étape précédente a échoué};
   \node[quand] at (0, -7.05) {Chaque DAG commence par \texttt{verifier\_prealables} et finit par \texttt{gardien}, qui

@@ -84,7 +84,7 @@ dans un ordre fixe.
 Chaque ajout dans une table Delta porte l'identifiant de la requête et le numéro du micro-lot : Delta ignore un ajout déjà
 fait \cite{armbrust2020delta}. Si le lot est rejoué, les profils n'ont pas bougé, et tout est recalculé à l'identique.
 Le seul effet visible d'une panne est un message d'alerte envoyé deux fois, entre l'étape 3 et l'étape 4. Le
-destinataire le reconnaît au couple (identifiant d'alerte, gravité). C'est la garantie « au moins une fois » de Kafka,
+destinataire le reconnaît au couple (identifiant d'alerte, gravité). C'est la garantie «~au moins une fois~» de Kafka,
 rendue sans effet par un identifiant stable.
 
 \section{Des signaux aux alertes}
@@ -105,7 +105,7 @@ lot comme au flux. Le \cref{tab-r2-motifs} donne les quatre motifs.
     \midrule
     \code{score_modele} & Score au moins égal au seuil, et au moins 20 journées actives dans le profil : un nouveau
       compte n'a pas encore d'habitudes \\
-    \code{compte_parti} & Statut « parti » à la date de l'événement \\
+    \code{compte_parti} & Statut «~parti~» à la date de l'événement \\
     \code{usb_sans_habilitation} & Branchement d'une clé USB sans droit USB actif à cette date ; la règle ne s'applique
       pas tant qu'aucune décision sur les droits n'existe \\
     \code{poste_autrui_hors_horaires} & Connexion au poste d'un collègue, hors horaires, rare pour cet employé et sur un
@@ -124,7 +124,7 @@ Un message part dans \code{alertes.menaces} à l'ouverture de l'alerte, puis seu
 portée par une seule règle de conformité n'est pas republiée si le même motif a déjà été publié pour ce compte dans les
 7 derniers jours ; le signal reste enregistré. Ce silence ne s'applique ni au score ni au compte parti. Le message ne
 contient ni nom, ni identifiant en clair, ni nom de fichier ; il porte le pseudonyme, la gravité, les motifs et jusqu'à
-trois explications lisibles, par exemple « clé USB presque jamais utilisée auparavant ». Une alerte ouvre un examen
+trois explications lisibles, par exemple «~clé USB presque jamais utilisée auparavant~». Une alerte ouvre un examen
 humain ; elle ne prouve rien et ne sanctionne personne (\cref{sec-decision-humaine}).
 
 \section{Latence de bout en bout}

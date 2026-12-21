@@ -56,7 +56,7 @@ clé d'idempotence faite du nom du DAG, de la tâche et de l'exécution, sans le
 Airflow retrouve son travail en cours au lieu d'en lancer un second, et le lanceur répond alors 200. Airflow lit l'état
 du travail toutes les cinq secondes et recopie son journal dans celui de la tâche ; s'il arrête une tâche, il demande
 l'arrêt du travail (\code{DELETE}). L'état et le journal de chaque travail sont gardés sur un volume : après un
-redémarrage de \code{spark-lots}, un travail qui tournait est marqué « interrompu » au lieu de disparaître.
+redémarrage de \code{spark-lots}, un travail qui tournait est marqué «~interrompu~» au lieu de disparaître.
 
 \begin{limite}
 Le lanceur est un programme de plus à maintenir et à sécuriser. Son port n'est ouvert que sur le réseau Docker et sur
@@ -96,8 +96,8 @@ Quatre règles, écrites dans \code{dags/vigie_operateurs.py}, fixent le comport
 \begin{itemize}
   \item \textbf{Un verdict ne se relance pas.} Le code 2 d'une tâche qui juge (porte, parité, promotion, évaluation,
         comparaison, bascule) donne la même réponse à chaque essai : il arrête le DAG sans nouvelle tentative, et
-        l'ancienne publication reste en service. Le code 99, « rien de nouveau », fait sauter les tâches suivantes sans
-        échec ; rendu trois fois de suite par la porte du DAG quotidien, il devient un échec « source muette », car la
+        l'ancienne publication reste en service. Le code 99, «~rien de nouveau~», fait sauter les tâches suivantes sans
+        échec ; rendu trois fois de suite par la porte du DAG quotidien, il devient un échec «~source muette~», car la
         collecte s'est sans doute arrêtée.
   \item \textbf{La maintenance s'exécute toujours.} Elle regroupe les petits fichiers des micro-lots, retire les fichiers
         qu'aucune version récente n'utilise plus, dont ceux des lignes effacées, et compte les lignes qui dépassent leur
@@ -152,7 +152,7 @@ lieu de les mettre à zéro : une valeur inconnue n'est jamais publiée comme nu
   \small
   \caption{Alertes techniques de Prometheus.}
   \label{tab-r2-alertes-techniques}
-  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}X@{}}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.5cm}>{\raggedright\arraybackslash}X@{}}
     \toprule
     Alerte & Ce qu'elle voit \\
     \midrule
@@ -167,7 +167,7 @@ lieu de les mettre à zéro : une valeur inconnue n'est jamais publiée comme nu
   \end{tabularx}
 \end{table}
 
-Grafana présente ces métriques sur le tableau de bord « VigieInterne : santé de la plateforme » : flux attendus,
+Grafana présente ces métriques sur le tableau de bord «~VigieInterne : santé de la plateforme~» : flux attendus,
 retard de chaque flux, durée des lots, latence des alertes, lignes en quarantaine et rejets par règle, dernier verdict de
 la porte, âge des données publiées, retard de la capture RH, alertes métier par gravité et alertes techniques actives
 (\cref{fig-r2-capture-grafana}). La panne provoquée du \cref{chap-tests} vérifie que l'alerte \code{VigieFluxMuet}
@@ -186,11 +186,11 @@ s'affiche (\cref{fig-r2-capture-prometheus}).
 \label{sec-r2-superset}
 
 Superset~4.1.2 lit la base \code{analytics} avec le rôle \code{vigie_lecture}, qui n'a que le droit de lecture. Il
-présente un seul tableau de bord, « VigieInterne », en deux parties. Chaque graphique répond à une question posée par un
+présente un seul tableau de bord, «~VigieInterne~», en deux parties. Chaque graphique répond à une question posée par un
 utilisateur (\cref{tab-utilisateurs}) ; le \cref{tab-r2-graphiques} en donne la liste. Les graphiques sont décrits dans
 \code{infra/superset/graphiques.yml}, importés au démarrage, puis contrôlés : chaque graphique est rejoué par l'API de
 Superset et comparé à la même requête SQL lancée directement, en nombre de lignes et en somme de chaque mesure. Comme les
-données datent de 2010 et 2011, aucun filtre de date relatif n'est appliqué : « la dernière semaine » serait vide.
+données datent de 2010 et 2011, aucun filtre de date relatif n'est appliqué : «~la dernière semaine~» serait vide.
 
 \begin{table}[htbp]
   \centering
@@ -201,7 +201,7 @@ données datent de 2010 et 2011, aucun filtre de date relatif n'est appliqué : 
     \toprule
     Graphique & Question \\
     \midrule
-    \multicolumn{2}{@{}l}{\emph{Partie « Pilotage » : agrégats seulement}} \\
+    \multicolumn{2}{@{}l}{\emph{Partie «~Pilotage~» : agrégats seulement}} \\
     Alertes par semaine et par gravité & La charge de l'équipe augmente-t-elle ? \\
     Part des employés avec un signal, par département & Où concentrer la prévention ? \\
     Activité par jour et par heure & Quand l'activité sort-elle des horaires habituels ? \\
@@ -211,7 +211,7 @@ données datent de 2010 et 2011, aucun filtre de date relatif n'est appliqué : 
     Alertes avant un départ & Les semaines avant un départ demandent-elles plus d'attention ? \\
     Taux de rejet par règle & Peut-on croire les chiffres affichés ? \\
     \midrule
-    \multicolumn{2}{@{}l}{\emph{Partie « Examen des alertes » : pseudonymes, pour l'analyste et le délégué}} \\
+    \multicolumn{2}{@{}l}{\emph{Partie «~Examen des alertes~» : pseudonymes, pour l'analyste et le délégué}} \\
     Dossiers à examiner & Combien d'employés attendent une décision humaine ? \\
     File d'examen & Par quel dossier commencer, et pourquoi ? \\
     \bottomrule
@@ -226,8 +226,8 @@ avec son motif, et la publication suivante reporte le statut de chaque alerte da
 pseudonyme demande deux personnes différentes (\cref{sec-decision-humaine}).
 
 % TODO capture : preuves/captures/superset-vigieinterne.png (outils/captures.py --seulement superset ; le nom vient du
-% titre du tableau de bord, « VigieInterne »).
-\capturereelle{superset-vigieinterne.png}{Capture réelle : tableau de bord « VigieInterne » dans Superset, parties de
+% titre du tableau de bord, «~VigieInterne~»).
+\capturereelle{superset-vigieinterne.png}{Capture réelle : tableau de bord «~VigieInterne~» dans Superset, parties de
   pilotage et d'examen (pseudonymes seulement).}{fig-r2-capture-superset}
 
 \begin{aretenir}

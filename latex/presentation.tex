@@ -2,7 +2,7 @@
 % secours après \appendix).
 % Compiler dans ce dossier : latexmk -pdf presentation.tex
 % Les chiffres mesurés viennent de commun/mesures.tex (python outils/mesures_latex.py) ; une valeur absente reste en rouge.
-% Les captures réelles sont lues dans ../preuves/captures ; une capture absente laisse un cadre « TODO ».
+% Les captures réelles sont lues dans ../preuves/captures ; une capture absente laisse un cadre «~TODO~».
 \documentclass[aspectratio=169, 11pt]{beamer}
 \input{commun/theme-presentation}
 \input{commun/infos}
@@ -12,7 +12,7 @@
 \DeclareUrlCommand\code{\urlstyle{tt}}
 
 % Une mesure absente reste en rouge. Sur une diapositive, sa clé, souvent longue, déborderait : seule la marque
-% « [à mesurer] » s'affiche, et la clé est écrite dans le journal (presentation.log, lignes « Mesure absente »).
+% «~[à mesurer]~» s'affiche, et la clé est écrite dans le journal (presentation.log, lignes «~Mesure absente~»).
 \makeatletter
 \renewcommand{\mesure}[1]{\ifcsname mesure@#1\endcsname\csname mesure@#1\endcsname
   \else\typeout{Mesure absente : \detokenize{#1}}\textcolor{brique}{\textbf{[à mesurer]}}\fi}
@@ -163,10 +163,10 @@
     \end{column}
     \begin{column}{0.34\textwidth}
       \begin{itemize}
-        \item L'employé est vu tel qu'il était à la date de chaque fait (historique de type 2).
+        \item L'employé tel qu'il était à la date du fait (historique de type 2).
         \item Un cube précalculé, masqué sous cinq personnes.
-        \item Même question posée au cube : \mesure{cube_requete_cube_ms}~ms ; recalculée sur les faits :
-              \mesure{cube_requete_detail_ms}~ms.
+        \item Même question : \mesure{cube_requete_cube_ms}~ms sur le cube, \mesure{cube_requete_detail_ms}~ms sur les
+              faits.
       \end{itemize}
     \end{column}
   \end{columns}
@@ -267,7 +267,7 @@
   \capture[0.64\textheight]{superset-vigieinterne.png}
 
   \smallskip
-  {\small Une partie « Pilotage », en agrégats, et une partie « Examen des alertes », en pseudonymes, réservée à
+  {\small Une partie «~Pilotage~», en agrégats, et une partie «~Examen des alertes~», en pseudonymes, réservée à
   l'analyste. Superset ne fait que lire la base \code{analytics}.}
 \end{frame}
 

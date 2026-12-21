@@ -134,9 +134,9 @@ propriétés.
   \item \textbf{Transactions.} Une écriture réussit en entier ou pas du tout ; deux écrivains concurrents ne peuvent pas
         valider la même version \cite{armbrust2020delta}. Un travail interrompu ne laisse donc pas de table à moitié
         écrite.
-  \item \textbf{Versions lisibles.} Une version passée reste lisible \cite{armbrust2020delta}. Les travaux
-        \code{notation} et \code{apprentissage} figent la version de la table \code{gold.variables} qu'ils lisent :
-        toutes leurs lectures portent sur les mêmes données, et MLflow garde ce numéro avec l'essai.
+  \item \textbf{Versions lisibles.} Une version passée reste lisible \cite{armbrust2020delta}. L'apprentissage et la
+        notation figent la version de la table \code{gold.variables} qu'ils lisent : toutes leurs lectures portent sur
+        les mêmes données, et MLflow garde ce numéro avec l'essai.
   \item \textbf{Écritures de flux sans doublon.} Un flux peut inscrire dans la même transaction ses données et le numéro
         de son micro-lot ; un lot rejoué après une panne n'est alors pas écrit deux fois \cite{armbrust2020delta}. La
         requête \code{score} s'en sert (\cref{chap-temps-reel}).
