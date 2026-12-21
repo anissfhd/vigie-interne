@@ -1,7 +1,9 @@
-# Mesures utilisées par rapport2 (chapitres 5 à 11, 13, 14 et presentation.tex).
+# Mesures des résultats (rapport2), citées surtout aux chapitres 5 à 14, dans le résumé et dans presentation.tex.
 # Format : clé | sens | programme qui la produit (fichier preuves/mesures/<nom>.json), vérifié sur origin/realisation.
 # Une clé sans programme reste affichée en rouge dans le PDF tant que personne ne la mesure.
 anomalies_nb_conformes | envois du dernier lot d'anomalies à leur place dans Silver (quarantaine avec le bon motif, ligne gardée, ou doublon écarté) | src/vigie/traitements/anomalies.py (anomalies.json), étape 6 de tests/integration/chaine.sh
+anomalies_nb_ecartees | envois du dernier lot d'anomalies qui doivent être écartés comme doublons | src/vigie/traitements/anomalies.py (anomalies.json), étape 6 de tests/integration/chaine.sh
+anomalies_nb_quarantaine | envois du dernier lot d'anomalies qui doivent finir en quarantaine | src/vigie/traitements/anomalies.py (anomalies.json), étape 6 de tests/integration/chaine.sh
 anomalies_nb_verifies | envois du dernier lot d'anomalies retrouvés dans le journal et cherchés dans Silver | src/vigie/traitements/anomalies.py (anomalies.json), étape 6 de tests/integration/chaine.sh
 apprentissage_v1_duree_s | durée du travail d'apprentissage v1, toute la grille | src/vigie/modele/apprentissage.py (apprentissage_v1.json)
 apprentissage_v1_foret_aleatoire_val_alertes_par_jour_ouvre | alertes par jour ouvré au seuil du budget par défaut, validation, forêt aléatoire | src/vigie/modele/apprentissage.py (apprentissage_v1.json)
@@ -17,8 +19,8 @@ apprentissage_v1_gradient_boosting_val_aucpr_journee_basse | borne basse de l'in
 apprentissage_v1_gradient_boosting_val_aucpr_journee_haute | borne haute de l'intervalle à 95 % : AUC-PR par journée de compte, validation, gradient boosting | src/vigie/modele/apprentissage.py (apprentissage_v1.json)
 apprentissage_v1_gradient_boosting_val_personnes_detectees | personnes malveillantes retrouvées au budget par défaut, validation, gradient boosting | src/vigie/modele/apprentissage.py (apprentissage_v1.json)
 apprentissage_v1_grille | nom de la grille d'essais utilisée | src/vigie/modele/apprentissage.py (apprentissage_v1.json)
-apprentissage_v1_nb_evenements | événements de la période d'apprentissage | src/vigie/modele/apprentissage.py (apprentissage_v1.json)
-apprentissage_v1_nb_lignes_apprises | lignes réellement apprises, après retrait de la zone grise | src/vigie/modele/apprentissage.py (apprentissage_v1.json)
+apprentissage_v1_nb_evenements | événements de la période d'apprentissage gardés après le retrait de la zone grise, avant l'échantillonnage du mode léger | src/vigie/modele/apprentissage.py (apprentissage_v1.json)
+apprentissage_v1_nb_lignes_apprises | lignes réellement apprises, après retrait de la zone grise et, en mode léger, échantillonnage d'un négatif sur trois | src/vigie/modele/apprentissage.py (apprentissage_v1.json)
 apprentissage_v1_nb_personnes | personnes malveillantes présentes dans l'apprentissage | src/vigie/modele/apprentissage.py (apprentissage_v1.json)
 apprentissage_v1_nb_positifs | événements positifs dans l'apprentissage | src/vigie/modele/apprentissage.py (apprentissage_v1.json)
 apprentissage_v1_nb_retires_zone_grise | événements retirés de la zone grise autour des incidents | src/vigie/modele/apprentissage.py (apprentissage_v1.json)
@@ -48,16 +50,18 @@ chaine_cert_dag_vigie_quotidien_lots_v1_s | durée du DAG vigie_quotidien jusqu'
 chaine_cert_dag_vigie_rejeu_kappa_s | durée du DAG vigie_rejeu (réglage v2) à l'étape kappa, en secondes (nombre seul) | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
 chaine_cert_duree_totale_s | durée totale de la chaîne complète, en secondes (nombre seul) | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
 chaine_cert_kafka_nb_activites | messages d'activité dans le topic activites.brutes à la fin du flux continu (rejeu, générateurs et lot d'anomalies) | tests/integration/chaine.sh (chaine_cert.json), étape 5, après la panne provoquée
-chaine_cert_latence_generateur_moyenne_s | latence moyenne des alertes nées de l'activité du générateur (unité s incluse) | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
-chaine_cert_latence_generateur_nb | nombre d'alertes du générateur comptées dans l'histogramme de latence | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
-chaine_cert_latence_generateur_p50_s | médiane estimée de la latence, alertes du générateur (unité s incluse) | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
-chaine_cert_latence_generateur_p95_s | 95e centile estimé de la latence, alertes du générateur (unité s incluse) | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
-chaine_cert_latence_rejeu_nb | nombre d'alertes du rejeu de la période de test dans l'histogramme | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
-chaine_cert_latence_rejeu_p50_s | médiane estimée du délai, alertes du rejeu de la période de test (rattrapage) | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
-chaine_cert_latence_rejeu_p95_s | 95e centile estimé du délai, alertes du rejeu de la période de test (rattrapage) | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
+chaine_cert_latence_generateur_moyenne_s | latence moyenne des messages d'alerte nés de l'activité du générateur (unité s incluse) | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
+chaine_cert_latence_generateur_nb | nombre de messages d'alerte (ouvertures et aggravations) nés de l'activité du générateur, comptés dans l'histogramme de latence | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
+chaine_cert_latence_generateur_p50_s | médiane estimée de la latence, messages d'alerte du générateur (unité s incluse), non écrite si le centile tombe au-delà du dernier seau fini (7200 s) | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
+chaine_cert_latence_generateur_p95_s | 95e centile estimé de la latence, messages d'alerte du générateur (unité s incluse), non écrit si le centile tombe au-delà du dernier seau fini (7200 s) | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
+chaine_cert_latence_rejeu_moyenne_s | latence moyenne des messages d'alerte du rejeu de la période de test (rattrapage, unité s incluse) | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
+chaine_cert_latence_rejeu_nb | nombre de messages d'alerte (ouvertures et aggravations) du rejeu de la période de test, comptés dans l'histogramme | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
+chaine_cert_latence_rejeu_p50_s | médiane estimée du délai, messages d'alerte du rejeu de la période de test (rattrapage), non écrite si le centile tombe au-delà du dernier seau fini (7200 s) | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
+chaine_cert_latence_rejeu_p95_s | 95e centile estimé du délai, messages d'alerte du rejeu de la période de test (rattrapage), non écrit si le centile tombe au-delà du dernier seau fini (7200 s) | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
 chaine_cert_machine_coeurs | cœurs de la machine de l'exécution complète | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
 chaine_cert_machine_memoire_mo | mémoire offerte à Docker sur la machine de l'exécution complète, en Mo | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
 chaine_cert_memoire_complet_mo | mémoire de tous les services démarrés ensemble à l'étape restitution, en Mo (grande machine seulement) | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
+chaine_cert_panne_generateur_nb_messages | messages d'activité envoyés par le générateur de la panne provoquée, échauffement compris (total de Kafka après la panne moins le total relevé avant son lancement) | tests/integration/chaine.sh, étape 5 (chaine_cert.json)
 chaine_cert_spark_coeurs | cœurs donnés à Spark pendant l'exécution complète (tous ceux de la machine à partir de 15 Go et 4 cœurs, sinon 2) | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
 comparaison_c1_v1 | C1 : messages comptés dans Kafka (fin moins début, par partition) jusqu'aux positions finales du rejeu de Silver v2 depuis Kafka, valeur attendue | src/vigie/traitements/comparaison.py (comparaison.json)
 comparaison_c1_v2 | C1 : lignes lues par le rejeu de Silver v2 depuis Kafka, d'après ses seuls bilans (doivent égaler comparaison_c1_v1) | src/vigie/traitements/comparaison.py (comparaison.json)
@@ -67,6 +71,7 @@ comparaison_c4_v2 | C4 : empreintes différentes pour un même identifiant (atte
 comparaison_c5_v2 | C5 : hors_horaires changé hors des heures qui changent (attendu : 0) | src/vigie/traitements/comparaison.py (comparaison.json)
 comparaison_c6_v2 | C6 : lignes hors horaires en v2 mais pas en v1 (attendu : 0) | src/vigie/traitements/comparaison.py (comparaison.json)
 comparaison_c7_v2 | C7 : lignes qui ont changé entre v1 et v2 (au moins une attendue) | src/vigie/traitements/comparaison.py (comparaison.json)
+comparaison_c9_communes_v1 | C9 : journées en alerte en v1 et en v2 | src/vigie/traitements/comparaison.py (comparaison.json)
 comparaison_c9_disparues_v1 | C9 : journées en alerte en v1 seulement | src/vigie/traitements/comparaison.py (comparaison.json)
 comparaison_c9_nouvelles_v2 | C9 : journées en alerte en v2 seulement | src/vigie/traitements/comparaison.py (comparaison.json)
 comparaison_nb_bloquants_faux | contrôles bloquants faux dans la dernière comparaison | src/vigie/traitements/comparaison.py (comparaison.json)
@@ -74,8 +79,10 @@ comparaison_nb_controles | contrôles écrits par la dernière comparaison | src
 cube_requete_cube_ms | médiane de cinq passages, après un passage de chauffe, de la question « part des employés signalés par département » posée à public.cube_activite (PostgreSQL), en ms (nombre seul) | src/vigie/traitements/temps_cube.py (temps_cube.json), travail temps_cube lancé par tests/integration/chaine.sh à l'étape 6, juste après vigie_evaluation
 cube_requete_detail_ms | médiane de cinq passages, après un passage de chauffe, de la même question recalculée par Spark sur les faits rejoués de gold.fait_activites joints à gold.dim_employe, en ms (nombre seul) | src/vigie/traitements/temps_cube.py (temps_cube.json), travail temps_cube lancé par tests/integration/chaine.sh à l'étape 6, juste après vigie_evaluation
 donnees_corrige_part_ecartes | part des événements malveillants du corrigé portés par le Web et les courriels | outils/mesures_donnees.py
+donnees_fonctions_un_titulaire | fonctions de l'annuaire tenues par une seule personne | outils/mesures_donnees.py
 donnees_nb_employes | employés fictifs du jeu CERT r4.2 | outils/mesures_donnees.py
 donnees_nb_etiquettes | événements malveillants du corrigé | outils/mesures_donnees.py
+donnees_nb_fonctions | fonctions différentes dans l'annuaire | outils/mesures_donnees.py
 donnees_nb_incidents | personnes malveillantes (incidents) du corrigé | outils/mesures_donnees.py
 donnees_nb_messages | messages d'activité préparés pour le rejeu (journaux retenus) | outils/mesures_donnees.py
 donnees_part_positifs | part des événements malveillants parmi les événements retenus | outils/mesures_donnees.py
@@ -122,8 +129,9 @@ evaluation_v1_gradient_boosting_test_personnes_detectees_b5 | personnes malveill
 evaluation_v1_gradient_boosting_test_personnes_detectees_b5_s1 | personnes malveillantes retrouvées sur le test, budget 5 alertes par jour ouvré, scénario 1, gradient boosting | src/vigie/modele/evaluation.py (evaluation_v1.json)
 evaluation_v1_gradient_boosting_test_personnes_detectees_b5_s2 | personnes malveillantes retrouvées sur le test, budget 5 alertes par jour ouvré, scénario 2, gradient boosting | src/vigie/modele/evaluation.py (evaluation_v1.json)
 evaluation_v1_gradient_boosting_test_personnes_detectees_b5_s3 | personnes malveillantes retrouvées sur le test, budget 5 alertes par jour ouvré, scénario 3, gradient boosting | src/vigie/modele/evaluation.py (evaluation_v1.json)
+evaluation_v1_gradient_boosting_test_precision_journee | précision par journée de compte (part des journées signalées qui sont malveillantes) au seuil du budget par défaut, test, gradient boosting | src/vigie/modele/evaluation.py (evaluation_v1.json)
 evaluation_v1_nb_lectures_session | lectures du test par la session évaluée (attendu : 1) | src/vigie/modele/evaluation.py (evaluation_v1.json)
-evaluation_v1_nb_lectures_test | lectures du test enregistrées pour le réglage v1 | src/vigie/modele/evaluation.py (evaluation_v1.json)
+evaluation_v1_nb_lectures_test | lectures du test enregistrées, toutes sessions confondues, celle de la session v1 comprise | src/vigie/modele/evaluation.py (evaluation_v1.json)
 evaluation_v1_regle_simple_test_alertes_par_jour_ouvre | alertes par jour ouvré au seuil du budget par défaut, test, règle simple | src/vigie/modele/evaluation.py (evaluation_v1.json)
 evaluation_v1_regle_simple_test_aucpr_journee | AUC-PR par journée de compte, test, règle simple | src/vigie/modele/evaluation.py (evaluation_v1.json)
 evaluation_v1_regle_simple_test_aucpr_journee_basse | borne basse de l'intervalle à 95 % : AUC-PR par journée de compte, test, règle simple | src/vigie/modele/evaluation.py (evaluation_v1.json)
@@ -159,6 +167,10 @@ evaluation_v1_regression_logistique_test_personnes_detectees_b5 | personnes malv
 evaluation_v1_regression_logistique_test_personnes_detectees_b5_s1 | personnes malveillantes retrouvées sur le test, budget 5 alertes par jour ouvré, scénario 1, régression logistique | src/vigie/modele/evaluation.py (evaluation_v1.json)
 evaluation_v1_regression_logistique_test_personnes_detectees_b5_s2 | personnes malveillantes retrouvées sur le test, budget 5 alertes par jour ouvré, scénario 2, régression logistique | src/vigie/modele/evaluation.py (evaluation_v1.json)
 evaluation_v1_regression_logistique_test_personnes_detectees_b5_s3 | personnes malveillantes retrouvées sur le test, budget 5 alertes par jour ouvré, scénario 3, régression logistique | src/vigie/modele/evaluation.py (evaluation_v1.json)
+evaluation_v2_foret_aleatoire_test_personnes | personnes malveillantes présentes dans le test, réglage v2 | src/vigie/modele/evaluation.py (evaluation_v2.json)
+evaluation_v2_foret_aleatoire_test_personnes_detectees | personnes malveillantes retrouvées au budget par défaut, test, forêt aléatoire, réglage v2 | src/vigie/modele/evaluation.py (evaluation_v2.json)
+evaluation_v2_nb_lectures_session | lectures du test par la session v2 évaluée (attendu : 1) | src/vigie/modele/evaluation.py (evaluation_v2.json)
+evaluation_v2_nb_lectures_test | lectures du test enregistrées, toutes sessions confondues, celle de la session v2 comprise | src/vigie/modele/evaluation.py (evaluation_v2.json)
 gold_v1_cube_nb_cellules | cellules du cube | src/vigie/traitements/gold.py (gold_v1.json)
 gold_v1_cube_nb_masquees | cellules masquées (moins de cinq personnes, et complément) | src/vigie/traitements/gold.py (gold_v1.json)
 gold_v1_cube_nb_masquees_complement | cellules masquées par complément | src/vigie/traitements/gold.py (gold_v1.json)
@@ -169,12 +181,15 @@ gold_v1_nb_dim_poste | lignes de dim_poste | src/vigie/traitements/gold.py (gold
 gold_v1_nb_dim_temps | lignes de dim_temps | src/vigie/traitements/gold.py (gold_v1.json)
 gold_v1_nb_faits_activites | lignes de fait_activites | src/vigie/traitements/gold.py (gold_v1.json)
 gold_v1_nb_faits_alertes | lignes de fait_alertes | src/vigie/traitements/gold.py (gold_v1.json)
+gold_v1_nb_faits_rejeu | faits d'activité de l'historique rejoué (origine rejeu), les seuls que comptent le cube et les indicateurs | src/vigie/traitements/gold.py (gold_v1.json)
 gold_v1_nb_faits_signales | faits d'activité signalés | src/vigie/traitements/gold.py (gold_v1.json)
 gold_v1_nb_silver | lignes de silver.activites lues par Gold | src/vigie/traitements/gold.py (gold_v1.json)
 gold_v1_part_employe_inconnu | part des faits sans version d'employé connue | src/vigie/traitements/gold.py (gold_v1.json)
+notation_v2_version_modele | version du registre MLflow du modèle qui a noté le réglage v2, celui que la bascule met en service avec la v2 | src/vigie/traitements/notation.py (notation_v2.json)
 panne_duree_panne_s | durée de la panne, de l'arrêt de spark-flux à son redémarrage (unité s incluse) | src/vigie/traitements/panne.py, étape 6 de tests/integration/chaine.sh, d'après preuves/panne/essai.json écrit à l'étape 5 (panne.json)
 panne_flux_delai_alerte_s | délai entre l'arrêt de spark-flux (SIGKILL) et l'alerte VigieFluxMuet active dans Prometheus (unité s incluse) | src/vigie/traitements/panne.py, étape 6 de tests/integration/chaine.sh, d'après preuves/panne/essai.json écrit à l'étape 5 (panne.json)
 panne_nb_alertes_en_double | messages du topic des alertes écrits deux fois (même alerte, action et gravité) : doublon attendu, compté à part | src/vigie/traitements/panne.py, étape 6 de tests/integration/chaine.sh, d'après preuves/panne/essai.json écrit à l'étape 5 (panne.json)
+panne_nb_alertes_messages | messages écrits dans le topic des alertes entre les deux relevés de positions de l'essai de panne | src/vigie/traitements/panne.py, étape 6 de tests/integration/chaine.sh, d'après preuves/panne/essai.json écrit à l'étape 5 (panne.json)
 panne_nb_doublons | lignes en trop pour une même position Kafka dans Bronze, Silver et les scores du flux (attendu : 0) | src/vigie/traitements/panne.py, étape 6 de tests/integration/chaine.sh, d'après preuves/panne/essai.json écrit à l'étape 5 (panne.json)
 panne_nb_messages | messages d'activité écrits dans Kafka entre les deux relevés de positions de l'essai | src/vigie/traitements/panne.py, étape 6 de tests/integration/chaine.sh, d'après preuves/panne/essai.json écrit à l'étape 5 (panne.json)
 panne_nb_perdus | messages perdus : Kafka absent de Bronze + Bronze absent de Silver (valides et quarantaine) + Silver absent des scores du flux (attendu : 0) | src/vigie/traitements/panne.py, étape 6 de tests/integration/chaine.sh, d'après preuves/panne/essai.json écrit à l'étape 5 (panne.json)
@@ -192,6 +207,12 @@ porte_v1_verdict | verdict de la dernière porte qualité v1 | src/vigie/traitem
 promotion_v1_candidat_algorithme | algorithme du candidat de la session | src/vigie/modele/mise_en_service.py (promotion_v1.json)
 promotion_v1_decision | décision de promotion | src/vigie/modele/mise_en_service.py (promotion_v1.json)
 promotion_v1_raison | raison de la décision de promotion | src/vigie/modele/mise_en_service.py (promotion_v1.json)
+promotion_v2_candidat_algorithme | algorithme du candidat de la session v2 | src/vigie/modele/mise_en_service.py (promotion_v2.json)
+promotion_v2_candidat_val_aucpr_journee | AUC-PR par journée de compte du candidat de la session v2, validation | src/vigie/modele/mise_en_service.py (promotion_v2.json)
+promotion_v2_decision | décision de promotion de la session v2, prise face au modèle en service (appris sur les variables v1) | src/vigie/modele/mise_en_service.py (promotion_v2.json)
+promotion_v2_en_service_val_aucpr_journee | AUC-PR par journée de compte du modèle en service (appris sur les variables v1), mêmes événements de validation | src/vigie/modele/mise_en_service.py (promotion_v2.json)
+promotion_v2_raison | raison de la décision de promotion v2 | src/vigie/modele/mise_en_service.py (promotion_v2.json)
+promotion_v2_regle_val_aucpr_journee | AUC-PR par journée de compte de la règle simple, mêmes événements de validation | src/vigie/modele/mise_en_service.py (promotion_v2.json)
 publication_v1_duree_s | durée du travail de publication v1 (unité s incluse) | src/vigie/traitements/publication.py (publication_v1.json)
 publication_v1_nb_alertes | lignes publiées dans public.alertes | src/vigie/traitements/publication.py (publication_v1.json)
 publication_v1_nb_cube_activite | lignes publiées dans public.cube_activite | src/vigie/traitements/publication.py (publication_v1.json)
@@ -208,7 +229,8 @@ silver_v2_part_hors_horaires | part des activités hors horaires, réglage v2 | 
 sources_anomalies_nb_messages | messages défectueux envoyés exprès | src/vigie/sources/anomalies.py (sources_anomalies.json), jeu cert : lancé par tests/integration/chaine.sh à l'étape 5 (lot par défaut, un message par type), à la main ou par outils/demo.py salete
 sources_anomalies_nb_quarantaine_attendus | lignes attendues en quarantaine | src/vigie/sources/anomalies.py (sources_anomalies.json), jeu cert : lancé par tests/integration/chaine.sh à l'étape 5 (lot par défaut, un message par type), à la main ou par outils/demo.py salete
 sources_generateur_nb_menace | messages de la menace simulée | src/vigie/sources/generateur.py (sources_generateur.json)
-sources_generateur_nb_messages | messages envoyés par le générateur | src/vigie/sources/generateur.py (sources_generateur.json)
+sources_generateur_nb_messages | messages envoyés par le générateur lancé avec la menace (seul à déposer ses mesures) | src/vigie/sources/generateur.py (sources_generateur.json)
+sources_rejeu_attente_depart_s | temps passé à attendre Debezium au départ du rejeu (unité s incluse) | src/vigie/sources/rejeu.py (sources_rejeu.json), jeu cert, seulement pour un rejeu complet au plus vite (--facteur 0), d'une traite ou en tronçons qui se suivent exactement (preuves/rejeu/troncons.json) ; somme des tronçons, comme tests/integration/chaine.sh le fait en deux fois
 sources_rejeu_attente_rh_s | temps passé à attendre les changements RH (garantie G1, unité s incluse) | src/vigie/sources/rejeu.py (sources_rejeu.json), jeu cert, seulement pour un rejeu complet au plus vite (--facteur 0), d'une traite ou en tronçons qui se suivent exactement (preuves/rejeu/troncons.json) ; somme des tronçons, comme tests/integration/chaine.sh le fait en deux fois
 sources_rejeu_debit | débit du rejeu, en messages par seconde | src/vigie/sources/rejeu.py (sources_rejeu.json), jeu cert, seulement pour un rejeu complet au plus vite (--facteur 0), d'une traite ou en tronçons qui se suivent exactement (preuves/rejeu/troncons.json) ; somme des tronçons, comme tests/integration/chaine.sh le fait en deux fois
 sources_rejeu_duree_s | durée du rejeu (unité s incluse) | src/vigie/sources/rejeu.py (sources_rejeu.json), jeu cert, seulement pour un rejeu complet au plus vite (--facteur 0), d'une traite ou en tronçons qui se suivent exactement (preuves/rejeu/troncons.json) ; somme des tronçons, comme tests/integration/chaine.sh le fait en deux fois
@@ -218,6 +240,8 @@ sources_rejeu_nb_messages | messages d'activité envoyés dans Kafka | src/vigie
 sources_rejeu_nb_postes | messages de postes envoyés | src/vigie/sources/rejeu.py (sources_rejeu.json), jeu cert, seulement pour un rejeu complet au plus vite (--facteur 0), d'une traite ou en tronçons qui se suivent exactement (preuves/rejeu/troncons.json) ; somme des tronçons, comme tests/integration/chaine.sh le fait en deux fois
 sources_rejeu_nb_troncons | nombre de tronçons du rejeu complet dont les chiffres sont additionnés | src/vigie/sources/rejeu.py (sources_rejeu.json), jeu cert, mêmes conditions que les autres sources_rejeu_*
 sources_rejeu_octets_moyens | taille moyenne d'un message, en octets | src/vigie/sources/rejeu.py (sources_rejeu.json), jeu cert, seulement pour un rejeu complet au plus vite (--facteur 0), d'une traite ou en tronçons qui se suivent exactement (preuves/rejeu/troncons.json) ; somme des tronçons, comme tests/integration/chaine.sh le fait en deux fois
+tests_nb_echecs | tests en échec, fichiers sans bilan compris, lors du même tests.yml | outils/bilan_tests.py fusionner, tâche bilan de .github/workflows/tests.yml sur la branche commune (artefact mesures-tests, fichier tests.json à placer dans preuves/mesures)
+tests_nb_ignores | tests unittest ignorés lors du même tests.yml | outils/bilan_tests.py fusionner, tâche bilan de .github/workflows/tests.yml sur la branche commune (artefact mesures-tests, fichier tests.json à placer dans preuves/mesures)
 tests_nb_reussis | tests unittest réussis (sans Spark et Spark) lors du dernier tests.yml complet de la branche commune | outils/bilan_tests.py fusionner, tâche bilan de .github/workflows/tests.yml sur la branche commune (artefact mesures-tests, fichier tests.json à placer dans preuves/mesures)
 tests_nb_total | tests unittest lancés (sans Spark et Spark), ignorés compris, lors du même tests.yml | outils/bilan_tests.py fusionner, tâche bilan de .github/workflows/tests.yml sur la branche commune (artefact mesures-tests, fichier tests.json à placer dans preuves/mesures)
 tests_scripts_nb | scripts d'intégration tests/integration/*.sh lancés lors du même tests.yml (chaine.sh exclu) | outils/bilan_tests.py fusionner, tâche bilan de .github/workflows/tests.yml sur la branche commune (artefact mesures-tests, fichier tests.json à placer dans preuves/mesures)

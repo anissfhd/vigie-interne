@@ -20,7 +20,7 @@ flux de travail \code{tests.yml} de GitHub Actions, lancées en parallèle.
 \begin{description}
   \item[Tests sans Spark.] Ils portent sur les modules en Python pur : profil et variables, règles d'alerte, mesures,
         règle de promotion, pseudonymes, contrat des messages, décision de la porte qualité, conditions de la bascule.
-        Ils tournent en quelques secondes, sans conteneur.
+        Ils tournent vite, sans conteneur.
   \item[Tests Spark.] Ils lancent Spark en mode local, avec un vrai PostgreSQL, qui porte les bases et les rôles du
         projet, et un vrai Kafka à côté : Silver et ses défauts, la porte qualité en base, l'étoile de Gold, l'effacement,
         le cycle du modèle, la requête score et la parité entre le lot et le flux.
@@ -34,18 +34,23 @@ scripts du module concerné le sont, pour garder un retour rapide ; sur la branc
 dernière tâche, \code{bilan}, additionne les résultats de
 unittest avec \code{outils/bilan_tests.py} et les dépose dans l'artefact \code{mesures-tests} (fichier \code{tests.json},
 que l'on place dans \code{preuves/mesures} avec les autres fichiers de mesures). Lors de la dernière exécution de
-\code{tests.yml} sur la branche commune, \mesure{tests_nb_reussis} tests sans Spark et Spark ont réussi sur
-\mesure{tests_nb_total} lancés, et \mesure{tests_scripts_reussis} scripts d'intégration sur \mesure{tests_scripts_nb}.
+\code{tests.yml} sur la branche commune, \mesure{tests_nb_total} tests sans Spark et Spark ont été lancés : réussis,
+\mesure{tests_nb_reussis} ; ignorés, \mesure{tests_nb_ignores} ; en échec, \mesure{tests_nb_echecs}. Les tests ignorés
+demandent ce que la machine de leur tâche n'a pas, par exemple Windows pour les essais de \code{vigie.ps1}, ou une
+bibliothèque que la tâche des tests sans Spark n'installe pas (scikit-learn, MLflow, \code{prometheus_client}) : ils ne
+tournent donc pas dans GitHub Actions. \mesure{tests_scripts_reussis} scripts d'intégration sur
+\mesure{tests_scripts_nb} ont réussi.
 
 Un quatrième niveau, la \emph{chaîne complète}, rejoue toute la démonstration sur une machine de GitHub. Le flux de
 travail \code{chaine.yml}, lancé à la main ou par un envoi sur la branche \code{chaine/essai} ou \code{chaine/cert},
 exécute \code{tests/integration/chaine.sh} en neuf étapes : préparation des données, construction des images, collecte et
 rejeu de l'historique jusqu'au début du test, DAG du lot et de l'entraînement, flux continu sur la période de test avec la
-menace simulée, un lot de messages défectueux et la panne provoquée, évaluation, rejeu Kappa et bascule, effacement d'un
-employé, puis tableaux de bord
-et captures d'écran. Il tourne sur le jeu fictif ou sur CERT~r4.2. Seuls les fichiers de mesures et les captures quittent
-la machine : les données CERT ne vont ni dans un cache ni dans un artefact, et le journal ne cite aucune valeur du jeu.
-Les chiffres de ce rapport viennent de l'exécution sur CERT~r4.2.
+menace simulée, un lot de messages défectueux et la panne provoquée, évaluation, rejeu Kappa et bascule, puis
+évaluation du réglage v2 si la bascule est acceptée, effacement d'un employé, puis tableaux de bord et captures d'écran. Il tourne sur le jeu fictif ou sur CERT~r4.2. Seuls les fichiers de mesures et les captures quittent
+la machine : les données CERT ne vont ni dans un cache ni dans un artefact, et le journal ne cite aucun identifiant du
+jeu : la chaîne n'en affiche pas, et le flux de travail masque tout ce qui ressemble à un identifiant d'employé, de poste,
+d'événement ou à un courriel. Les chiffres de ce rapport viennent de l'exécution sur CERT~r4.2, sauf le bilan des tests,
+tiré de \code{tests.yml}.
 
 Pendant l'étape du flux continu, la chaîne attend deux fois que le flux ait tout traité : après le rejeu de la période
 de test, puis après la panne provoquée (\code{python -m vigie.chaine attendre-flux}). Elle compare pour cela Kafka et les
@@ -59,7 +64,10 @@ quand même. Elle échoue si le délai est dépassé, ou si une requête est en 
 depuis deux minutes.
 
 Trois principes guident ces tests. Un contrôle qui n'a rien vu échoue : la porte qualité, la parité et la comparaison du
-rejeu rendent le code 2 si rien n'a pu être comparé. Une règle de décision est une fonction pure, testable sans Spark
+rejeu rendent le code 2 si rien n'a pu être comparé. La parité a une seule exception : tant que le flux n'a rien noté
+avec un réglage, elle laisse passer le premier entraînement sans rien comparer. Dans l'exécution complète, elle n'est
+donc démontrée qu'à l'étape de l'évaluation, et pour le réglage v1 seulement, par le travail \code{parite} lancé après
+le flux continu (\cref{tab-r2-parite}). Une règle de décision est une fonction pure, testable sans Spark
 (\code{porte.decider}, \code{promotion.decider}, \code{regles.gravite}). Enfin, chaque programme qui produit un chiffre du
 rapport l'écrit dans un fichier de mesures, que \code{outils/mesures_latex.py} transmet au rapport : aucun chiffre n'est
 recopié à la main (décision D11).
@@ -79,7 +87,7 @@ trouve la preuve obtenue.
     \toprule
     Exigences & Preuve obtenue & Où \\
     \midrule
-    EF1, M1 & Comptes égaux de la préparation à Gold (\cref{tab-r2-comptes}) & \cref{sec-r2-comptes} \\
+    EF1, M1 & Comptes de la préparation à Gold, écarts expliqués (\cref{tab-r2-comptes}) & \cref{sec-r2-comptes} \\
     EF2, EF3, M1 & Versions RH reconstruites dans Silver ; attente de la barrière pendant le rejeu &
       \cref{tab-r2-rejeu}, \cref{sec-r2-cdc} \\
     EF4, M2 & Règles, quarantaine et verdict de la porte ; lot d'anomalies retrouvé & \cref{tab-r2-bilan-silver},
@@ -92,12 +100,13 @@ trouve la preuve obtenue.
     M3 & Étoile, cube masqué, indicateurs ; temps de réponse & \cref{tab-r2-gold-chiffres},
       \cref{tab-r2-temps-reponse} \\
     M5, ENF8 & Latence de bout en bout & \cref{tab-r2-latence} \\
-    EF9, EF10, ENF5 & Contraintes de la base \code{enquete} ; explications jointes à chaque alerte &
-      \cref{sec-r2-alertes}, \cref{sec-decision-humaine} \\
-    EF11, M6, M7, M8 & Captures réelles d'Airflow, de MLflow, de Grafana et de Superset & \cref{chap-orchestration} \\
+    EF9, EF10, ENF5 & Contraintes de la base \code{enquete}, sans test automatique ; explications jointes à chaque
+      alerte & \cref{sec-r2-alertes}, \cref{sec-decision-humaine} \\
+    EF11, M6, M7, M8 & Captures réelles d'Airflow, de MLflow et de Grafana ; celle de Superset vient du jeu fictif &
+      \cref{chap-orchestration} \\
     ENF1 & Panne provoquée : événements perdus et en double & \cref{tab-r2-panne} \\
-    ENF2, ENF3, ENF4, ENF6 & Mémoire relevée, durées, images fixées et configuration revue & \cref{tab-r2-durees},
-      \cref{sec-r2-securite} \\
+    ENF2, ENF3, ENF4, ENF6 & Mémoire relevée, durées, images fixées et configuration revue ; passage sur une machine de
+      8~Go non vérifié & \cref{tab-r2-durees}, \cref{sec-r2-securite} \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -114,9 +123,9 @@ Le premier objectif est une chaîne complète, sans perte ni doublon (objectif O
 \cref{tab-r2-comptes} suit les activités de la préparation des fichiers jusqu'aux faits de Gold. À chaque étape, le compte
 doit égaler celui de l'étape précédente, aux écarts expliqués près : lignes d'employés effacés, doublons écartés, lignes
 mises en quarantaine. Kafka reçoit, en plus du rejeu, l'activité simulée par le générateur (la menace, puis l'activité
-envoyée pendant la panne provoquée) et le lot d'anomalies : Bronze doit égaler le total du topic, relevé par la chaîne
-quand plus rien n'y arrive, et Silver doit le répartir entre lignes valides, quarantaine, doublons et employés
-effacés.
+envoyée pendant la panne provoquée, échauffement compris) et le lot d'anomalies. Le total du topic, relevé par la chaîne
+quand plus rien n'y arrive, doit égaler la somme de ces envois ; Bronze doit égaler ce total, et Silver doit le répartir
+entre lignes valides, quarantaine, doublons et employés effacés.
 
 \begin{table}[htbp]
   \centering
@@ -129,7 +138,10 @@ effacés.
     \midrule
     Fichiers préparés & \texttt{donnees} & \mesure{donnees_nb_messages} \\
     Envoyées dans Kafka par le rejeu & \texttt{sources\_rejeu} & \mesure{sources_rejeu_nb_messages} \\
-    Dans Kafka en tout (rejeu, générateur, anomalies) & \texttt{chaine\_cert} & \mesure{chaine_cert_kafka_nb_activites} \\
+    \quad par le générateur, menace & \texttt{sources\_generateur} & \mesure{sources_generateur_nb_messages} \\
+    \quad par le générateur, panne provoquée & \texttt{chaine\_cert} & \mesure{chaine_cert_panne_generateur_nb_messages} \\
+    \quad par le lot d'anomalies & \texttt{anomalies} & \mesure{anomalies_nb_verifies} \\
+    Dans Kafka en tout & \texttt{chaine\_cert} & \mesure{chaine_cert_kafka_nb_activites} \\
     Copiées dans Bronze & \texttt{bronze} & \mesure{bronze_nb_activites} \\
     Valides dans Silver & \texttt{silver\_v1} & \mesure{silver_v1_nb_lignes} \\
     \quad en quarantaine & \texttt{silver\_v1} & \mesure{silver_v1_nb_quarantaine} \\
@@ -140,6 +152,13 @@ effacés.
     \bottomrule
   \end{tabular}
 \end{table}
+
+Sur CERT, chaque égalité attendue est vérifiée : le total du topic est la somme des quatre envois ; Bronze égale ce
+total ; les lignes valides, la quarantaine,
+les doublons et les employés effacés de Silver redonnent Bronze ; Gold lit toutes les lignes valides de Silver. Parmi
+les faits de Gold, \mesure{gold_v1_nb_faits_rejeu} viennent du rejeu, autant que d'activités dans les fichiers
+préparés ; les autres viennent du générateur et du lot d'anomalies. Ces comptes sont relevés avant la purge de l'essai
+d'effacement (\cref{sec-r2-essai-effacement}) : les lignes de la personne effacée y figurent encore.
 
 \section{La panne provoquée}
 \label{sec-r2-panne}
@@ -199,7 +218,10 @@ Le délai attendu se déduit des réglages : l'alerte suppose 120 secondes sans 
 avec une évaluation toutes les 15 secondes. Un message d'alerte métier peut partir deux fois si la panne tombe entre son
 envoi et l'écriture de sa gravité publiée (\cref{sec-r2-ordre}) ; ce doublon est attendu et reconnu par son identifiant.
 Le travail le compte donc à part, sur le topic des alertes : un même message (alerte, action, gravité) écrit deux fois
-n'est ni une perte ni un doublon du lac.
+n'est ni une perte ni un doublon du lac. Ce contrôle ne porte que sur les messages d'alerte écrits pendant l'essai,
+\mesure{panne_nb_alertes_messages} cette fois : le générateur de la panne n'envoie que de l'activité ordinaire, sans
+menace, qui peut ne lever aucune alerte. Le cas d'un message d'alerte envoyé deux fois n'est donc éprouvé que si ce
+nombre n'est pas nul.
 
 \section{L'effacement d'une personne}
 \label{sec-r2-essai-effacement}
@@ -210,7 +232,9 @@ reproductible, un employé parti qui ne figure dans aucune étiquette du corrig�
 RH, suppressions que Debezium porte dans Kafka. La chaîne relance ensuite Bronze, puis Silver avec les réglages v1 et v2,
 pour que ces suppressions soient lues avant la purge, et enfin le travail \code{effacement} avec un VACUUM immédiat
 (\cref{sec-r2-effacement}), qui refuserait de partir si l'une de ces étapes manquait. Ce travail vérifie qu'il ne reste
-plus aucune ligne qui porte le pseudonyme de la personne ; le \cref{tab-r2-effacement} donne son résultat.
+plus aucune ligne qui porte le pseudonyme de la personne ; le \cref{tab-r2-effacement} donne son résultat. Le cube et les
+indicateurs, où la personne n'est qu'un compte parmi d'autres, ne sont recalculés qu'au Gold suivant, puis publiés : la
+chaîne ne relance ni Gold ni la publication après cet essai.
 
 \begin{table}[htbp]
   \centering
@@ -237,10 +261,13 @@ plus aucune ligne qui porte le pseudonyme de la personne ; le \cref{tab-r2-effac
 \section{Durées et mémoire}
 \label{sec-r2-durees}
 
-Le \cref{tab-r2-durees} donne les durées relevées pendant l'exécution complète sur GitHub Actions, en mode léger. Une
-exécution d'Actions dure au plus six heures, et \code{chaine.yml} s'arrête de lui-même après 355 minutes : la chaîne
-complète doit y tenir. Sur une machine d'au moins 15~Go et quatre cœurs, la dernière étape démarre tous les services
-ensemble et relève leur mémoire totale.
+Le \cref{tab-r2-durees} donne les durées relevées pendant l'exécution complète sur GitHub Actions, en mode léger, mais
+avec les cœurs et les limites de mémoire plus hautes que Spark reçoit sur une machine d'au moins 15~Go et quatre cœurs
+(\cref{sec-r2-modes}). Ces durées ne valent donc pas pour une machine de 8~Go : le passage du jeu CERT complet sur une
+telle machine reste à vérifier. Une exécution d'Actions dure au plus six heures, et \code{chaine.yml} s'arrête de
+lui-même après 355 minutes : la chaîne complète doit y tenir. Sur une machine d'au moins 15~Go et quatre cœurs, la
+dernière étape démarre tous les services ensemble et relève leur mémoire totale. Ce relevé est pris une seule fois, peu
+après le démarrage, sans travail lancé par la chaîne : il ne dit pas le pic de mémoire d'un travail Spark.
 
 \begin{table}[htbp]
   \centering
@@ -253,9 +280,9 @@ ensemble et relève leur mémoire totale.
     Étape & Valeur \\
     \midrule
     \multicolumn{2}{@{}l}{\emph{Travaux du réglage v1}} \\
-    Rejeu de l'historique vers Kafka & \mesure{sources_rejeu_duree_s} \\
+    Rejeu vers Kafka, attente de Debezium comprise & \mesure{sources_rejeu_duree_s} \\
     Variables par lot (s) & \mesure{variables_v1_duree_s} \\
-    Apprentissage, toute la grille & \mesure{apprentissage_v1_duree_s} \\
+    Apprentissage, grille \texttt{\mesure{apprentissage_v1_grille}} & \mesure{apprentissage_v1_duree_s} \\
     Évaluation sur le test & \mesure{evaluation_v1_duree_s} \\
     Gold & \mesure{gold_v1_duree_s} \\
     Publication vers PostgreSQL & \mesure{publication_v1_duree_s} \\
@@ -278,7 +305,9 @@ ensemble et relève leur mémoire totale.
 \end{table}
 
 \begin{aretenir}
-Chaque exigence a une preuve désignée : un compte, une comparaison, une mesure ou une capture réelle. Les tests ne lisent
-jamais les données CERT, et un contrôle qui n'a rien vu est un échec. Les chiffres de ce chapitre viennent tous des
-fichiers de mesures de l'exécution réelle ; une valeur absente reste affichée en rouge.
+Chaque exigence a une preuve désignée : un compte, une comparaison, une mesure ou une capture réelle ; les contraintes de
+la base \code{enquete} n'ont pas encore de test, et le passage sur une machine de 8~Go reste à vérifier. Les tests ne lisent jamais les données CERT, et un contrôle qui n'a rien
+vu est un échec, sauf la parité du premier entraînement. Les chiffres de ce chapitre viennent tous des fichiers de
+mesures : ceux de l'exécution réelle sur CERT, et le bilan de \code{tests.yml} pour les tests ; une valeur absente reste
+affichée en rouge.
 \end{aretenir}

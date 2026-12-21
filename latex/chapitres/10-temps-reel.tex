@@ -130,12 +130,14 @@ humain ; elle ne prouve rien et ne sanctionne personne (\cref{sec-decision-humai
 \section{Latence de bout en bout}
 \label{sec-r2-latence}
 
-La latence d'une alerte est le temps réel écoulé entre l'arrivée dans Kafka du premier événement qui la fait publier et
-l'écriture du message d'alerte par le courtier. Le topic \code{alertes.menaces} est réglé pour dater chaque message à son arrivée
-chez le courtier (\code{LogAppendTime}), et chaque alerte garde l'heure d'arrivée de son premier signal
-(\code{recue_le}) : la latence est leur différence. Les deux dates viennent de la même horloge, celle du courtier : aucun
-décalage d'horloge ne s'y mêle. Elle additionne l'attente du déclencheur de Silver, le micro-lot de Silver, l'attente du
-déclencheur du score et le micro-lot du score. L'exportateur range chaque latence dans un histogramme à seuils fixes (1,
+La latence d'un message d'alerte est le temps réel écoulé entre l'envoi à Kafka du premier signal qui le fait partir et
+l'écriture de ce message par le courtier. Le topic \code{alertes.menaces} est réglé pour dater chaque message à son
+arrivée chez le courtier (\code{LogAppendTime}), et chaque message d'alerte garde la date Kafka du premier signal qui le
+fait partir (\code{recue_le}) : la latence est leur différence. Cette seconde date est posée par le programme source au
+moment de l'envoi, car le topic des activités garde le réglage par défaut de Kafka (\code{CreateTime}) ; tous les
+conteneurs tournent sur la même machine et partagent son horloge : aucun décalage d'horloge ne s'y mêle. La latence
+additionne, pour Bronze, pour Silver puis pour le score, l'attente du déclencheur et le micro-lot, puis l'envoi du
+message d'alerte. L'exportateur range chaque latence dans un histogramme à seuils fixes (1,
 2, 5, 10, 15, 30, 60, 120 et 300~secondes, puis 10, 20 et 30~minutes, 1 et 2~heures), et l'exécution complète en tire la
 médiane et le 95\textsuperscript{e} centile : ce sont des estimations par intervalle, pas des valeurs exactes. Un centile
 qui tomberait au-delà du dernier seuil fini n'est pas noté, car Prometheus rendrait alors ce seuil, sans avertissement ;
@@ -143,7 +145,12 @@ la moyenne, elle, est exacte.
 
 La mesure distingue deux origines (\cref{tab-r2-latence}). Les alertes de l'activité simulée par le générateur, menace
 comprise, mesurent le temps réel. Celles de la période de test, rejouée d'un coup dans Kafka, mesurent surtout le temps de
-rattrapage du retard : elles ne disent rien de la latence en régime normal.
+rattrapage du retard : elles ne disent rien de la latence en régime normal. Pour le générateur, l'exécution
+complète relève l'histogramme peu après le premier message d'alerte de la menace simulée (messages d'alerte mesurés :
+\mesure{chaine_cert_latence_generateur_nb}) : la latence en régime normal repose donc sur trop peu de valeurs pour être
+généralisée, et sa médiane et son
+{95\textsuperscript{e}} centile, interpolés dans l'intervalle de l'histogramme où tombent ces valeurs, peuvent s'écarter
+des valeurs réellement mesurées ; seule la moyenne est exacte.
 
 \begin{table}[htbp]
   \centering
@@ -156,13 +163,13 @@ rattrapage du retard : elles ne disent rien de la latence en régime normal.
     Mesure & Valeur \\
     \midrule
     \multicolumn{2}{@{}l}{\emph{Activité simulée par le générateur}} \\
-    Alertes mesurées & \mesure{chaine_cert_latence_generateur_nb} \\
+    Messages d'alerte mesurés & \mesure{chaine_cert_latence_generateur_nb} \\
     Latence moyenne & \mesure{chaine_cert_latence_generateur_moyenne_s} \\
     Médiane estimée & \mesure{chaine_cert_latence_generateur_p50_s} \\
     {95\textsuperscript{e}} centile estimé & \mesure{chaine_cert_latence_generateur_p95_s} \\
     \midrule
     \multicolumn{2}{@{}l}{\emph{Période de test rejouée d'un coup}} \\
-    Alertes mesurées & \mesure{chaine_cert_latence_rejeu_nb} \\
+    Messages d'alerte mesurés & \mesure{chaine_cert_latence_rejeu_nb} \\
     Latence moyenne & \mesure{chaine_cert_latence_rejeu_moyenne_s} \\
     Médiane estimée & \mesure{chaine_cert_latence_rejeu_p50_s} \\
     {95\textsuperscript{e}} centile estimé & \mesure{chaine_cert_latence_rejeu_p95_s} \\
@@ -170,10 +177,10 @@ rattrapage du retard : elles ne disent rien de la latence en régime normal.
   \end{tabular}
 \end{table}
 
-L'interface de Spark montre, pour chaque requête continue, le débit d'entrée, le débit de traitement et la durée des
-micro-lots (\cref{fig-r2-capture-spark}).
+L'interface de Spark montre, pour chaque requête continue, son état, ses débits moyens d'entrée et de traitement et le
+numéro de son dernier micro-lot (\cref{fig-r2-capture-spark}).
 
-% TODO capture : preuves/captures/spark-flux.png (outils/captures.py --seulement simples), prise pendant la démonstration.
+% Capture : preuves/captures/spark-flux.png (outils/captures.py --seulement simples), prise par l'exécution complète.
 \capturereelle{spark-flux.png}{Capture réelle : requêtes continues dans l'interface de Spark du conteneur
   \texttt{spark-flux}.}{fig-r2-capture-spark}
 
@@ -185,7 +192,8 @@ Le même événement doit recevoir le même score en flux et en lot (objectif O4
 scores des événements notés par la même version du modèle, à $10^{-9}$ près ; les signaux, leurs motifs et leur alerte ;
 enfin les alertes des seules journées dont tous les événements sont comparables, car une alerte réunit tous les signaux
 de sa journée. Une ligne en double dans une table du flux compte comme un écart. Le travail rend le code 2 au moindre
-écart, ou si rien n'a pu être comparé : la parité n'est alors pas démontrée (\cref{tab-r2-parite}).
+écart, ou si rien n'a pu être comparé : la parité n'est alors pas démontrée (\cref{tab-r2-parite}). L'exécution
+complète ne la vérifie qu'avec le réglage v1 : elle ne relance pas le travail \code{parite} après la bascule vers la v2.
 
 \begin{table}[htbp]
   \centering

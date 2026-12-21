@@ -40,9 +40,11 @@ relire Kafka.
 
 Le travail par lot \code{bronze} fait la même copie : il lit tout ce que Kafka contient au moment où il démarre, puis
 s'arrête. Il note ensuite, dans la table \code{supervision.cibles}, la position atteinte dans chaque partition : la porte
-qualité vérifiera que Silver a bien traité tout ce qui était arrivé (\cref{sec-r2-porte}). Après le rejeu complet,
-Bronze contient \mesure{bronze_nb_activites} activités, \mesure{bronze_nb_cdc_rh} messages RH et
-\mesure{bronze_nb_postes} messages de postes.
+qualité vérifiera que Silver a bien traité tout ce qui était arrivé (\cref{sec-r2-porte}). Lors de l'exécution complète,
+avant que le travail \code{effacement} (\cref{sec-r2-effacement}) ne retire du lac les lignes de la personne effacée,
+Bronze contenait
+\mesure{bronze_nb_activites} activités (rejeu complet, générateur et lot d'anomalies, \cref{sec-r2-rejeu-sources}),
+\mesure{bronze_nb_cdc_rh} messages RH et \mesure{bronze_nb_postes} messages de postes.
 
 \section{Silver : déchiffrer, contrôler, pseudonymiser}
 \label{sec-r2-silver}
@@ -150,7 +152,12 @@ est de devoir maintenir un code de contrôle propre au projet.
 
 Le \cref{tab-r2-bilan-silver} donne le bilan de Silver après le traitement de tout l'historique. Les lignes envoyées
 exprès par le programme d'anomalies (\cref{chap-ingestion}) permettent de vérifier que chaque défaut finit avec le bon
-motif.
+motif. Lors de l'exécution complète, \mesure{anomalies_nb_conformes} des \mesure{anomalies_nb_verifies} envois du
+dernier lot ont fini à leur place, dont \mesure{anomalies_nb_quarantaine} en quarantaine et
+\mesure{anomalies_nb_ecartees} écarté comme doublon : c'est toute la quarantaine et tous les doublons du
+\cref{tab-r2-bilan-silver}. Les données de CERT et du générateur n'ont donc envoyé aucune ligne en
+quarantaine et n'ont produit aucun doublon ; sur les données, les règles bloquantes et majeures n'ont été éprouvées que
+par des défauts fabriqués exprès.
 
 \begin{table}[htbp]
   \centering
@@ -279,15 +286,17 @@ compte.
     C6 & Lignes hors horaires en v2 mais pas en v1 : 0 & oui & \mesure{comparaison_c6_v2} \\
     C7 & Au moins une ligne a changé & oui & \mesure{comparaison_c7_v2} \\
     C8 & Part des lignes hors horaires, par mois & non & par mois \\
-    C9 & Journées en alerte communes, disparues, nouvelles & non & \mesure{comparaison_c9_disparues_v1},
-      \mesure{comparaison_c9_nouvelles_v2} \\
+    C9 & Journées en alerte communes, disparues, nouvelles & non & \mesure{comparaison_c9_communes_v1},
+      \mesure{comparaison_c9_disparues_v1}, \mesure{comparaison_c9_nouvelles_v2} \\
     C10 & Mesures de validation des modèles v1 et v2, jamais celles du test & non & par modèle \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Sur la dernière comparaison, \mesure{comparaison_nb_bloquants_faux} contrôle bloquant sur
-\mesure{comparaison_nb_controles} était faux. Le travail \code{bascule} ne met la v2 en service que si deux conditions
+La dernière comparaison a écrit \mesure{comparaison_nb_controles} lignes de contrôle : une pour C1 et pour chacun des
+contrôles C3 à C7, une par journal pour C2 et, pour simple information, une par mois pour C8, trois pour C9 et une par
+mesure de modèle pour C10 ; \mesure{comparaison_nb_bloquants_faux} contrôle bloquant était faux. Le travail
+\code{bascule} ne met la v2 en service que si deux conditions
 sont réunies : une comparaison de moins de 24~heures sans contrôle bloquant faux, et un dernier verdict qualité de la v2
 conforme ou accordé par dérogation. Il met en service, avec la v2, le modèle qui la note : celui déjà en service s'il lit
 les variables v2, sinon le candidat appris sur elles s'il bat la règle simple sur la validation, sinon la règle simple.
@@ -302,7 +311,10 @@ aussi le code 2, sans rien écrire, si PostgreSQL ou MLflow ne répondent pas, e
 L'exécution complète note «~acceptee~» quand le DAG \code{vigie_bascule} réussit, puis lit le test avec le réglage v2 ;
 elle note «~refusee~» seulement quand le travail \code{bascule} a rendu le code 2, et la v1 reste alors en service ; tout
 autre échec arrête la chaîne. Lors de l'exécution complète, la bascule vers la v2 a eu pour issue
-\texttt{\mesure{chaine_cert_bascule_v2}}.
+\texttt{\mesure{chaine_cert_bascule_v2}}. Le modèle en service jusque-là, appris sur les variables v1, ne pouvait pas
+noter la v2 : la bascule a mis en service avec elle le candidat appris sur ses variables
+(\texttt{\mesure{promotion_v2_candidat_algorithme}}, version \mesure{notation_v2_version_modele} du registre), qui avait
+déjà noté le rejeu ; le \cref{chap-modele} discute la décision de sa promotion, prise face au modèle v1.
 
 \section{Effacer une personne dans le lac}
 \label{sec-r2-effacement}

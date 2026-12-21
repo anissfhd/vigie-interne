@@ -41,7 +41,7 @@ Trois choix découlent de cette question.
         \emph{budget}, et le seuil de déclenchement s'y adapte. La plateforme ne cherche pas à tout signaler : elle classe
         les journées pour que les plus suspectes passent en premier.
   \item \textbf{La décision reste humaine.} Une alerte désigne un compte à vérifier, jamais une personne à sanctionner. Un
-        compte peut être utilisé par quelqu'un d'autre que son titulaire : le jeu de données contient justement un cas de
+        compte peut être utilisé par quelqu'un d'autre que son titulaire : le jeu de données contient justement des cas de
         mot de passe volé (\cref{chap-donnees}). L'analyste décide d'écarter, d'examiner ou de confirmer l'alerte, et seule
         cette décision humaine peut conduire à connaître l'identité réelle.
 \end{itemize}
@@ -115,8 +115,8 @@ Le travail a suivi six principes, chacun noté avec sa raison et son coût dans 
         pendant l'apprentissage et dans le flux. Deux implémentations finissent par diverger, et le modèle reçoit alors
         en service des valeurs qu'il n'a jamais vues \cite{zinkevichrulesml}.
   \item \textbf{Juger le modèle sur l'avenir.} Le découpage est chronologique : apprentissage, puis validation, puis
-        test. Les choix se font sur la validation, et le test ne sert qu'une fois. Utiliser des données du futur rendrait
-        les résultats trop optimistes \cite{arp2022dos}.
+        test. Les choix se font sur la validation, et le test n'est lu qu'une fois par réglage, après la décision.
+        Utiliser des données du futur rendrait les résultats trop optimistes \cite{arp2022dos}.
   \item \textbf{Protéger les personnes dès la conception.} Les noms ne quittent jamais la base RH, et les identifiants sont
         remplacés par des pseudonymes avant toute analyse (\cref{chap-droit}).
   \item \textbf{Ne recopier aucun chiffre.} Chaque exécution dépose ses mesures dans un fichier, et le rapport les lit
@@ -124,8 +124,8 @@ Le travail a suivi six principes, chacun noté avec sa raison et son coût dans 
 \end{enumerate}
 
 Les tests et les exécutions complètes ont lieu sur GitHub Actions, le service d'intégration continue de GitHub :
-l'ordinateur de développement n'a pas assez de mémoire pour lancer la plateforme. La démonstration en direct se fait dans
-Codespaces, un environnement de développement hébergé par GitHub (décision D4). Les données CERT ne quittent jamais la
+l'ordinateur de développement n'a pas assez de mémoire pour lancer la plateforme complète. La démonstration en direct
+est prévue dans Codespaces, un environnement de développement hébergé par GitHub (décision D4). Les données CERT ne quittent jamais la
 machine d'exécution : seules les mesures agrégées et les captures d'écran sont gardées.
 
 \section{Méthode de travail et usage d'un assistant d'IA}
@@ -144,8 +144,9 @@ appliqués.
   \item \textbf{Tests automatiques.} Chaque module a ses tests, en Python seul ou avec Spark. Ils sont lancés sur GitHub
         Actions à chaque envoi du code, sur un jeu d'essai fictif, avec un vrai serveur PostgreSQL et un vrai Kafka
         (\chapTests).
-  \item \textbf{Exécutions réelles.} Les chiffres du rapport viennent d'exécutions sur les vraies données. Ils sont écrits
-        dans des fichiers de mesures, puis insérés dans le texte par une commande LaTeX. Aucun n'est tapé à la main.
+  \item \textbf{Exécutions réelles.} Les chiffres mesurés du rapport viennent d'exécutions réelles : la chaîne complète
+        sur les vraies données, et les tests automatiques sur le jeu fictif. Ils sont écrits dans des fichiers de
+        mesures, puis insérés dans le texte par une commande LaTeX. Aucun n'est tapé à la main.
   \item \textbf{Sources relues.} Chaque fait cité a été vérifié dans sa source, avec la page ou la section. Les études
         financées par un vendeur de produits de sécurité sont signalées comme telles (\cref{chap-contexte}).
   \item \textbf{Décisions écrites.} Chaque choix important est noté avec sa raison et son coût. Un choix revu plus tard
@@ -165,5 +166,5 @@ dont la capture des changements de la base RH. Le \chapTraitements{} détaille l
 qualité des données et la pseudonymisation. Le \chapEntrepot{} présente l'entrepôt en étoile, le cube et les
 indicateurs. Le \chapModele{} décrit le modèle, son évaluation et le choix du seuil. Le \chapTempsReel{} montre la
 détection en temps réel et les alertes. Le \chapOrchestration{} présente l'orchestration, la supervision et les tableaux
-de bord. Le \cref{chap-droit} examine le droit et l'éthique. Le \chapTests{} rassemble les tests et les résultats mesurés.
+de bord. Le \cref{chap-droit} examine le droit et l'éthique. Le \chapTests{} rassemble les tests et les preuves de chaque exigence.
 Le \chapConclusion{} conclut et présente les limites et les suites possibles.

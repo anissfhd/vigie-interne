@@ -40,9 +40,10 @@ n'utilise que la bibliothèque standard de Python (\cref{fig-r2-lanceur}). Il n'
 catalogue \code{conf/travaux.json}. Pour chacun, le catalogue donne le module Python, une durée maximale et
 l'expression qu'une valeur de paramètre doit respecter en entier. La commande est une liste d'arguments, jamais une
 ligne de shell. Le lanceur suit le contrat de \code{docs/CONTRAT.md} : un seul travail à la fois, et les codes de
-sortie 0 (réussi), 2 (échec ou contrôle non satisfait) et 99 (rien de nouveau, pour la porte qualité seulement). Seul
-le travail \code{panne}, lancé par l'exécution complète, rend aussi le code 3, quand il trouve une perte ou un doublon
-(\cref{sec-r2-panne}).
+sortie 0 (réussi), 2 (échec ou contrôle non satisfait) et 99 (rien de nouveau, pour la porte qualité seulement). Seuls
+deux travaux, lancés par l'exécution complète, rendent aussi le code 3 : \code{panne}, quand il trouve une perte ou un
+doublon (\cref{sec-r2-panne}), et \code{anomalies}, quand un message défectueux n'a pas fini à sa place dans Silver
+(\cref{sec-r2-rejeu-sources}).
 
 \begin{figure}[htbp]
   \centering
@@ -84,8 +85,8 @@ planifiés ; en mode léger, tout se lance à la main, puisqu'un seul groupe de 
   \item[\code{vigie_quotidien}] rattrape Bronze et Silver avec le déclencheur \code{availableNow}, passe la porte
         qualité, calcule les variables, note les événements, construit Gold, le publie, puis lance la maintenance.
   \item[\code{vigie_entrainement}] charge les étiquettes, calcule les variables, vérifie la parité entre le lot et le
-        flux, apprend les modèles, décide de la mise en service, puis note, construit Gold et publie avec le modèle
-        retenu.
+        flux si le flux a déjà noté avec ce réglage (ce n'est pas le cas au premier entraînement), apprend les modèles,
+        décide de la mise en service, puis note, construit Gold et publie avec le modèle retenu.
   \item[\code{vigie_evaluation}] relance le travail \code{etiquettes}, pour que les étiquettes de la période de test,
         maintenant rejouée, soient vérifiées et écrites (\cref{sec-r2-etiquettes}), puis lit le test et publie. Il est
         lancé à la main, une fois la décision prise, et n'est jamais relancé seul : une seconde lecture du test serait
@@ -117,7 +118,7 @@ Quatre règles, écrites dans \code{dags/vigie_operateurs.py}, fixent le comport
 Une dérogation à la porte qualité se donne au déclenchement du DAG, avec sa justification écrite
 (\cref{sec-r2-porte}).
 
-% TODO capture : preuves/captures/airflow-vigie_quotidien-graph.png (outils/captures.py --seulement airflow)
+% Capture : preuves/captures/airflow-vigie_quotidien-graph.png (outils/captures.py --seulement airflow)
 \capturereelle{airflow-vigie_quotidien-graph.png}{Capture réelle : graphe d'une exécution du DAG
   \texttt{vigie\_quotidien} dans Airflow.}{fig-r2-capture-airflow}
 
@@ -136,7 +137,7 @@ Les lectures du test sont des exécutions à part, qui
 reçoivent l'étiquette \code{test_lu_le} : on peut compter les lectures (\cref{sec-r2-test-unique}). MLflow~3.1.4 range
 ces fichiers directement dans MinIO, sans les faire transiter par son serveur.
 
-% TODO capture : preuves/captures/mlflow-modele.png (outils/captures.py --seulement simples)
+% Capture : preuves/captures/mlflow-modele.png (outils/captures.py --seulement simples)
 \capturereelle{mlflow-modele.png}{Capture réelle : versions du modèle \texttt{vigie-detecteur} dans le registre de
   MLflow.}{fig-r2-capture-mlflow}
 

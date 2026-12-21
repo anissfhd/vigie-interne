@@ -17,7 +17,8 @@ complète, de la donnée brute jusqu'au tableau de bord.
   \item \textbf{Un entrepôt décisionnel.} Un schéma en étoile qui garde l'état de chaque employé à la date de chaque
         fait, un cube masqué sous cinq personnes et des indicateurs, publiés en une transaction (\cref{chap-entrepot}).
   \item \textbf{Un modèle jugé honnêtement.} Un découpage dans le temps, des fuites recherchées une à une, une règle
-        simple comme référence, un seuil fixé par un budget d'alertes et un test lu une seule fois (\cref{chap-modele}).
+        simple comme référence, un seuil fixé par un budget d'alertes et un test lu une seule fois par réglage
+        (\cref{chap-modele}).
   \item \textbf{Une détection en continu.} Un état par employé dans Spark, des écritures qui rendent une panne sans
         effet et une parité vérifiée entre le flux et le lot (\cref{chap-temps-reel}).
   \item \textbf{Une exploitation sûre.} Airflow lance les travaux sans accès à Docker ; MLflow garde chaque essai ;
@@ -25,9 +26,10 @@ complète, de la donnée brute jusqu'au tableau de bord.
         (\cref{chap-orchestration}).
 \end{itemize}
 
-Les résultats chiffrés de ces étapes sont réunis au \cref{chap-tests} ; ils viennent tous des fichiers de mesures de
-l'exécution réelle. Conformément à la démarche fixée au départ, ils sont rapportés tels qu'ils sont, sans cible choisie
-après coup (\cref{sec-objectifs}).
+Le \cref{chap-tests} indique, pour chaque exigence, où se trouve la preuve obtenue, et lesquelles n'ont pas encore de
+test automatique (\cref{tab-r2-preuves}) ; les résultats chiffrés viennent tous des fichiers de mesures des exécutions
+réelles. Conformément à la démarche fixée au départ, ils sont
+rapportés tels qu'ils sont, sans cible choisie après coup (\cref{sec-objectifs}).
 
 \section{Limites}
 \label{sec-r2-limites}
@@ -44,24 +46,44 @@ Plusieurs limites encadrent la portée de ces résultats.
         portent \mesure{donnees_corrige_part_ecartes} des événements malveillants du corrigé (\cref{sec-sources}).
   \item \textbf{Peu de personnes.} La validation compte \mesure{apprentissage_v1_regle_simple_val_personnes} personnes
         malveillantes et le test \mesure{evaluation_v1_regle_simple_test_personnes} : les intervalles restent larges, et un
-        scénario représenté par une seule personne ne permet aucune conclusion.
+        scénario représenté par une seule personne ne permet aucune conclusion. Sur la validation, les intervalles des
+        deux modèles d'arbres chevauchent celui de la règle simple (\cref{tab-r2-validation}) : leur avance n'y était pas
+        assurée.
+  \item \textbf{Des alertes souvent fausses.} Sur le test, au budget de 5 alertes par jour ouvré, le gradient boosting
+        retrouve \mesure{evaluation_v1_gradient_boosting_test_personnes_detectees} des
+        \mesure{evaluation_v1_regle_simple_test_personnes} personnes malveillantes, et la règle simple
+        \mesure{evaluation_v1_regle_simple_test_personnes_detectees}. Mais seules
+        \mesure{evaluation_v1_gradient_boosting_test_precision_journee} des journées qu'il signale sont malveillantes. Le
+        budget borne cette précision, car le test compte peu de journées malveillantes (\cref{sec-r2-mesures}) ; il reste
+        que l'analyste examinerait surtout des journées ordinaires.
+  \item \textbf{Un réglage v2 sans meilleur modèle.} Le candidat appris sur les variables v2 a été refusé par la
+        promotion face au modèle v1, puis mis en service par la bascule, parce qu'il bat la règle simple ; sur le test,
+        il retrouve \mesure{evaluation_v2_foret_aleatoire_test_personnes_detectees} des
+        \mesure{evaluation_v2_foret_aleatoire_test_personnes} personnes malveillantes, contre
+        \mesure{evaluation_v1_gradient_boosting_test_personnes_detectees} pour le modèle v1 (\cref{chap-modele}). La
+        parité entre le flux et le lot n'a pas été vérifiée de nouveau après la bascule (\cref{sec-r2-parite}).
   \item \textbf{Une seule machine.} Le mode léger, réglé pour une machine de 8~Go, ne démarre qu'un groupe de services
         à la fois ; l'exécution complète a tourné sur une machine qui offrait \mesure{chaine_cert_machine_memoire_mo}~Mo
-        à Docker (\cref{tab-r2-durees}), et le mode complet n'a jamais été exécuté de bout en bout (décision D4). Kafka n'a
-        qu'un nœud, ni réplication, ni chiffrement (\cref{sec-r2-production}).
+        à Docker (\cref{tab-r2-durees}), avec plus de cœurs et de mémoire pour Spark : la tenue du jeu complet sur 8~Go
+        reste à vérifier (\cref{sec-r2-modes}). Le mode complet n'a jamais été exécuté de bout en bout (décision D4).
+        Kafka n'a qu'un nœud, ni réplication, ni chiffrement (\cref{sec-r2-production}).
   \item \textbf{Des essais encore manquants.} Aucun test automatique ne vérifie encore les contraintes de la base
-        \code{enquete}, et l'aire sous la courbe ROC n'est pas calculée.
+        \code{enquete}, et l'aire sous la courbe ROC n'est pas calculée. Le tableau de bord de Superset n'a été vu que
+        sur le jeu fictif : sur CERT, aucune de ses captures ne quitte la machine d'exécution (\cref{sec-r2-superset}).
 \end{itemize}
 
 \section{Perspectives}
 \label{sec-r2-perspectives}
 
-Quatre suites prolongeraient naturellement ce travail.
+Cinq suites prolongeraient naturellement ce travail.
 \begin{enumerate}
   \item \textbf{Mesurer ce que le modèle apprend vraiment.} Une étude d'ablation, sans les variables liées aux clés USB,
         et un essai qui retire un scénario entier de l'apprentissage diraient si le modèle généralise ou s'il retrouve
         seulement la définition des scénarios. Un test sur des employés jamais vus pendant l'apprentissage compléterait
         le test chronologique.
+  \item \textbf{Juger aussi le modèle à la bascule.} La bascule ne vérifie aujourd'hui que les données (comparaison du
+        rejeu et verdict qualité) : elle pourrait aussi exiger que le meilleur modèle du nouveau réglage soit au moins
+        aussi bon, sur la validation, que celui en service.
   \item \textbf{Passer à un jeu plus réaliste.} La version r6.2 du jeu CERT, jugée plus réaliste par la revue de 2026
         \cite{jurisic2026cert}, compte beaucoup moins d'initiés : elle mettrait à l'épreuve le budget d'alertes.
   \item \textbf{Rendre l'équité visible.} Un système fondé sur les horaires peut viser davantage les équipes de nuit. Le
@@ -75,5 +97,5 @@ Quatre suites prolongeraient naturellement ce travail.
 Ce projet a été réalisé avec l'aide de l'assistant Claude Code, selon la méthode et les garde-fous décrits au
 \cref{sec-methode} : des tests automatiques, des chiffres produits par des exécutions réelles, des sources relues et des
 décisions écrites. VigieInterne montre qu'une plateforme de détection peut être à la fois complète et prudente : chaque
-chiffre est mesuré, chaque choix est justifié, et chaque alerte reste une question posée à un humain, jamais une réponse
+résultat chiffré est mesuré, chaque choix est justifié, et chaque alerte reste une question posée à un humain, jamais une réponse
 sur une personne.

@@ -90,8 +90,10 @@
   \end{center}
   \medskip
   \begin{itemize}
-    \item Un corrigé officiel : \mesure{donnees_nb_etiquettes} événements malveillants, en trois scénarios.
-    \item Web et courriels écartés : ils portent \mesure{donnees_corrige_part_ecartes} des événements malveillants.
+    \item Un corrigé officiel : \mesure{donnees_nb_etiquettes} événements malveillants dans ces trois journaux, en trois
+          scénarios.
+    \item Web et courriels écartés : ils portent \mesure{donnees_corrige_part_ecartes} des événements malveillants du
+          corrigé.
     \item Données RH tirées d'annuaires mensuels ; droits USB simulés par le projet.
     \item Aucune ligne du jeu n'est reproduite ; les tests utilisent un jeu fictif.
   \end{itemize}
@@ -108,8 +110,8 @@
   \centering
   \schema[0.52\textheight]{r2-kappa}
   \begin{itemize}
-    \item Recalculer, c'est rejouer Kafka vers des tables \code{_v2}, puis comparer : \mesure{comparaison_nb_bloquants_faux}
-          contrôle bloquant faux sur \mesure{comparaison_nb_controles}.
+    \item Recalculer, c'est rejouer Kafka vers des tables \code{_v2}, puis comparer : \mesure{comparaison_nb_controles}
+          lignes de contrôle, dont \mesure{comparaison_nb_bloquants_faux} contrôle bloquant faux.
     \item Flux et lot comparés événement par événement : \mesure{parite_v1_nb_ecarts} écart sur
           \mesure{parite_v1_nb_evenements_compares} événements.
   \end{itemize}
@@ -173,13 +175,13 @@
 \end{frame}
 
 % ------------------------------------------------------------------------------------------------ 9. Méthode du modèle
-\begin{frame}{Le modèle est jugé sur l'avenir, et le test n'est lu qu'une fois}
+\begin{frame}{Le modèle est jugé sur l'avenir, sur un test lu une fois par réglage}
   \centering
   \schema[0.40\textheight]{r2-decoupage}
   \begin{itemize}
     \item Découpage dans le temps : le hasard mêlerait le passé et l'avenir d'un même employé.
     \item Mesure principale : l'aire sous la courbe précision-rappel (AUC-PR), faite pour les cas rares.
-    \item Une règle simple sert de référence : un modèle plus faible n'est jamais mis en service.
+    \item Une règle simple sert de référence : un modèle qui ne la bat pas n'est jamais mis en service.
   \end{itemize}
 \end{frame}
 
@@ -191,7 +193,7 @@
     \toprule
     Score & AUC-PR journée & Personnes retrouvées (budget 5) & Alertes par jour ouvré \\
     \midrule
-    Hasard & \mesure{evaluation_v1_regle_simple_test_taux_positifs_journee} & & \\
+    Hasard (part des positifs) & \mesure{evaluation_v1_regle_simple_test_taux_positifs_journee} & & \\
     Règle simple & \mesure{evaluation_v1_regle_simple_test_aucpr_journee}
       & \mesure{evaluation_v1_regle_simple_test_personnes_detectees}
       & \mesure{evaluation_v1_regle_simple_test_alertes_par_jour_ouvre} \\
@@ -208,8 +210,10 @@
   \end{tabularx}
 
   \medskip
-  Personnes malveillantes présentes dans le test : \mesure{evaluation_v1_regle_simple_test_personnes}. Candidat de la
-  session : \mesure{promotion_v1_candidat_algorithme} ; décision : \mesure{promotion_v1_decision}.
+  Personnes malveillantes présentes dans le test : \mesure{evaluation_v1_regle_simple_test_personnes}. Candidat v1 :
+  \texttt{\mesure{promotion_v1_candidat_algorithme}}, \texttt{\mesure{promotion_v1_decision}} ; candidat v2 :
+  \texttt{\mesure{promotion_v2_candidat_algorithme}}, \texttt{\mesure{promotion_v2_decision}} par la promotion, puis mis
+  en service par la bascule (\mesure{evaluation_v2_foret_aleatoire_test_personnes_detectees} personnes retrouvées).
 \end{frame}
 
 % ------------------------------------------------------------------------------------------------ 11. Temps réel et démonstration
@@ -219,17 +223,17 @@
       \begin{itemize}
         \item Un état par employé dans Spark : le profil avance sans relire l'historique.
         \item Au plus trois explications par alerte.
-        \item Latence, activité simulée : médiane \mesure{chaine_cert_latence_generateur_p50_s},
-              {95\textsuperscript{e}} centile \mesure{chaine_cert_latence_generateur_p95_s}.
+        \item Latence, activité simulée : \mesure{chaine_cert_latence_generateur_moyenne_s} en moyenne ; messages
+              d'alerte mesurés : \mesure{chaine_cert_latence_generateur_nb}, trop peu pour généraliser.
       \end{itemize}
     \end{column}
     \begin{column}{0.49\textwidth}
       \begin{block}{En direct}
         \begin{enumerate}
-          \item Journées ordinaires, puis une fuite par clé USB, la nuit, sur un compte sans droit USB.
-          \item Spark note, regroupe la journée et publie l'alerte.
-          \item L'alerte arrive dans Superset, avec ses explications.
-          \item L'analyste inscrit sa décision et son motif.
+          \item Journées ordinaires, puis une fuite USB de nuit, sur un compte sans droit USB.
+          \item Spark publie l'alerte dans Kafka, avec ses explications.
+          \item Grafana la compte ; le script de démonstration affiche son délai.
+          \item L'analyste décide, avec un motif écrit.
         \end{enumerate}
       \end{block}
     \end{column}
@@ -265,7 +269,7 @@
 % ------------------------------------------------------------------------------------------------ 14. Tableau de bord
 \begin{frame}{Le tableau de bord classe les alertes pour l'analyste}
   \centering
-  \capture[0.64\textheight]{superset-vigieinterne.png}
+  \capture[0.58\textheight]{superset-vigieinterne.png}
 
   \smallskip
   {\small Une partie «~Pilotage~», en agrégats, et une partie «~Examen des alertes~», en pseudonymes, réservée à
@@ -287,7 +291,7 @@
 \end{frame}
 
 % ------------------------------------------------------------------------------------------------ 16. Résultats
-\begin{frame}{Chaque exigence a une preuve mesurée}
+\begin{frame}{La plupart des exigences ont une preuve mesurée}
   \small
   \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X>{\raggedleft\arraybackslash}p{4.4cm}@{}}
     \toprule
@@ -296,7 +300,8 @@
     Événements rejoués dans Kafka & \mesure{sources_rejeu_nb_messages} \\
     Faits d'activité dans Gold & \mesure{gold_v1_nb_faits_activites} \\
     Contrôles de Gold faux & \mesure{gold_v1_nb_controles_faux} \\
-    Tests réussis & \mesure{tests_nb_reussis} / \mesure{tests_nb_total} \\
+    Tests réussis, sur le jeu fictif & \mesure{tests_nb_reussis} / \mesure{tests_nb_total}
+      (\mesure{tests_nb_echecs} en échec, \mesure{tests_nb_ignores} ignorés) \\
     Chaîne complète sur GitHub Actions, durée totale (s) & \mesure{chaine_cert_duree_totale_s} \\
     Bascule vers le réglage v2 & \texttt{\mesure{chaine_cert_bascule_v2}} \\
     \bottomrule
@@ -305,12 +310,14 @@
 
 % ------------------------------------------------------------------------------------------------ 17. Limites
 \begin{frame}{Limites et suites}
+  \small
   \begin{columns}[T]
     \begin{column}{0.48\textwidth}
       \textbf{Limites}
       \begin{itemize}
         \item Des données synthétiques, bien plus riches en initiés qu'une entreprise réelle.
         \item Peu de personnes malveillantes par période : des intervalles larges.
+        \item Alertes justes du modèle v1 : \mesure{evaluation_v1_gradient_boosting_test_precision_journee} (test).
         \item Une seule machine ; Kafka sans réplication ni chiffrement.
         \item Contraintes d'\code{enquete} non testées ; pas d'AUC-ROC.
       \end{itemize}
@@ -319,9 +326,10 @@
       \textbf{Suites}
       \begin{itemize}
         \item Ablation des variables USB ; un scénario retiré de l'apprentissage.
-        \item Test sur des employés jamais vus ; jeu CERT r6.2.
+        \item Employés jamais vus ; jeu CERT r6.2.
         \item Fausses alertes mesurées par groupe d'employés.
-        \item Kafka répliqué et chiffré, Spark sur une grappe, Airflow 3.
+        \item Bascule : exiger un modèle au moins aussi bon.
+        \item Kafka répliqué, Spark en grappe ; tenue sur 8~Go à vérifier.
       \end{itemize}
     \end{column}
   \end{columns}
@@ -332,7 +340,7 @@
   \begin{itemize}
     \item Une plateforme Big Data complète : CDC, Kafka, Spark, lac Delta, entrepôt, modèle, flux, supervision.
     \item Une seule chaîne Kappa, contrôlée de bout en bout, qui se recalcule par rejeu.
-    \item Des chiffres tous mesurés, une règle simple comme référence, un test lu une seule fois.
+    \item Des résultats tous mesurés, une règle simple comme référence, un test lu une seule fois par réglage.
     \item Une alerte reste une question posée à un humain.
   \end{itemize}
   \medskip
@@ -423,8 +431,8 @@
   \end{tabularx}
 
   \medskip
-  Machine de l'exécution complète : \mesure{chaine_cert_machine_memoire_mo}~Mo offerts à Docker ; tous les services
-  ensemble, à la dernière étape : \mesure{chaine_cert_memoire_complet_mo}~Mo.
+  Machine de l'exécution complète : \mesure{chaine_cert_machine_memoire_mo}~Mo offerts à Docker, avec des limites plus
+  hautes pour Spark ; tous les services ensemble, au repos, à la dernière étape : \mesure{chaine_cert_memoire_complet_mo}~Mo.
 \end{frame}
 
 \end{document}

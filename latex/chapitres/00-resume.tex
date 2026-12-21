@@ -10,19 +10,28 @@ faut-il examiner en premier ?
 
 Le projet utilise le jeu synthétique CERT~r4.2 de l'université Carnegie Mellon : \mesure{donnees_nb_messages} événements
 de connexion, de clé USB et de copie de fichiers, produits par \mesure{donnees_nb_employes} employés fictifs, et un corrigé
-qui désigne \mesure{donnees_nb_etiquettes} événements malveillants, soit \mesure{donnees_part_positifs} du total.
+qui en désigne \mesure{donnees_nb_etiquettes} comme malveillants, soit \mesure{donnees_part_positifs} du total.
 
 La plateforme suit une architecture Kappa. Les journaux sont rejoués dans Kafka, et la base des ressources humaines est
 suivie par capture des changements avec Debezium. Spark Structured Streaming écrit un lac Delta en trois couches (Bronze,
 Silver, Gold) sur MinIO. Les identifiants sont remplacés par des pseudonymes dès la couche Silver, et chaque employé a sa
 propre clé de chiffrement : détruire cette clé rend ses messages illisibles, même dans l'historique gardé pour le rejeu. Un
 profil borné de chaque compte alimente le même code de calcul en lot et en flux. Trois algorithmes de Spark MLlib sont
-comparés à une règle simple sur une période de validation ; la période de test, postérieure, ne sert qu'une fois. Une alerte
-réunit les signaux d'un compte pour une journée. Le nombre d'alertes respecte un budget quotidien, et chaque alerte attend une
-décision humaine. Airflow orchestre les travaux, MLflow garde la trace des modèles, Superset présente les résultats, Prometheus
-et Grafana surveillent la plateforme.
+comparés à une règle simple sur une période de validation ; la période de test, postérieure, n'est lue qu'une fois par
+réglage, après le choix du modèle. Une alerte réunit les signaux d'un compte pour une journée. Le nombre d'alertes
+respecte un budget quotidien, et chaque alerte attend une décision humaine. Airflow orchestre les travaux, MLflow garde la
+trace des modèles, Superset présente les résultats, Prometheus et Grafana surveillent la plateforme.
 
-Chaque chiffre du rapport vient d'une exécution réelle et s'insère automatiquement dans le texte. Le rapport discute aussi
+Sur la période de test, au budget de 5 alertes par jour ouvré, le modèle mis en service par le premier réglage, un
+gradient boosting, retrouve
+\mesure{evaluation_v1_gradient_boosting_test_personnes_detectees} des \mesure{evaluation_v1_regle_simple_test_personnes}
+personnes malveillantes, contre \mesure{evaluation_v1_regle_simple_test_personnes_detectees} pour la règle simple ; mais
+seules \mesure{evaluation_v1_gradient_boosting_test_precision_journee} des journées signalées sont malveillantes. Le flux
+et le lot donnent les mêmes signaux et les mêmes alertes sur \mesure{parite_v1_nb_evenements_compares} événements
+(\mesure{parite_v1_nb_ecarts} écart), et l'arrêt brutal du flux pendant un envoi a donné \mesure{panne_nb_perdus} message
+perdu et \mesure{panne_nb_doublons} ligne en double.
+
+Chaque chiffre mesuré du rapport vient d'une exécution réelle et s'insère automatiquement dans le texte. Le rapport discute aussi
 les limites du jeu de données, la circularité de deux de ses scénarios et le cadre juridique marocain (loi 09-08, CNDP),
 comparé au règlement européen (RGPD).
 
@@ -42,19 +51,28 @@ their own legitimate access. Its decision question is simple: which days of whic
 
 The project uses the synthetic CERT~r4.2 dataset from Carnegie Mellon University: \mesure{donnees_nb_messages} logon,
 USB and file copy events produced by \mesure{donnees_nb_employes} fictitious employees, with an answer key that marks
-\mesure{donnees_nb_etiquettes} events as malicious, that is \mesure{donnees_part_positifs} of all events.
+\mesure{donnees_nb_etiquettes} of them as malicious, that is \mesure{donnees_part_positifs} of all events.
 
 The platform follows a Kappa architecture. Activity logs are replayed into Kafka, and the human resources database is
 followed through change data capture with Debezium. Spark Structured Streaming writes a three-layer Delta Lake (Bronze,
 Silver, Gold) on MinIO. Identifiers are replaced by pseudonyms from the Silver layer on, and each employee has a personal
 encryption key: destroying that key makes all of the employee's messages unreadable, even in the history kept for replay.
 A bounded profile of each account feeds the same feature code in batch and in streaming. Three Spark MLlib algorithms
-are compared with a simple rule on a validation period; the later test period is used only once. An alert groups the
-signals of one account for one day. The number of alerts follows a daily budget, and every alert waits for a human
-decision. Airflow orchestrates the jobs, MLflow tracks the models, Superset presents the results, and Prometheus and
-Grafana monitor the platform.
+are compared with a simple rule on a validation period; the later test period is read only once per configuration,
+after the model is chosen. An alert groups the signals of one account for one day. The number of alerts follows a
+daily budget, and every alert waits for a human decision. Airflow orchestrates the jobs, MLflow tracks the models,
+Superset presents the results, and Prometheus and Grafana monitor the platform.
 
-Every number in this report comes from a real run and is inserted into the text automatically. The report also discusses
+On the test period, with a budget of 5 alerts per working day, the model put into service by the first configuration, a
+gradient boosting, finds
+\mesure{evaluation_v1_gradient_boosting_test_personnes_detectees} of the \mesure{evaluation_v1_regle_simple_test_personnes}
+malicious people, against \mesure{evaluation_v1_regle_simple_test_personnes_detectees} for the simple rule; but only
+\mesure{evaluation_v1_gradient_boosting_test_precision_journee} of the flagged days are malicious. Streaming and batch
+give the same signals and alerts on \mesure{parite_v1_nb_evenements_compares} events (\mesure{parite_v1_nb_ecarts}
+differences), and killing the stream processing during a send lost \mesure{panne_nb_perdus} messages and duplicated
+\mesure{panne_nb_doublons} rows.
+
+Every measured number in this report comes from a real run and is inserted into the text automatically. The report also discusses
 the limits of the dataset, the circularity of two of its scenarios, and the Moroccan legal framework (law 09-08, CNDP),
 compared with the European GDPR.
 

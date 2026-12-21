@@ -126,7 +126,10 @@ personne : la plateforme connaîtrait l'avenir.
 
 En comparant chaque fichier au précédent, la préparation trouve \mesure{donnees_nb_departs} départs,
 \mesure{donnees_nb_arrivees} arrivée et \mesure{donnees_nb_modifications} autre changement. La population ne fait donc que
-diminuer : aucune embauche, aucun changement de fonction.
+diminuer : aucune embauche, aucun changement de fonction. Pour presque tous ces départs, la dernière activité tombe bien
+dans le mois où la personne quitte l'annuaire, ce qui confirme la lecture retenue. Elle laisse pourtant quelques
+exceptions, que la préparation signale sans bloquer ; parmi elles figurent les comptes encore actifs après leur date de
+départ.
 
 \subsection{Le départ, une information trop parlante}
 
@@ -218,8 +221,8 @@ connues à ce jour-là (\chapModele).
 \subsection{Trois scénarios}
 
 Les incidents de r4.2 suivent trois scénarios, résumés au \cref{tab-scenarios} d'après la description livrée avec le
-corrigé \cite{lindauer2020dataset}. Leur répartition en 30, 30 et 10 personnes est aussi publiée par Ye et ses coauteurs
-\cite{ye2025tcn}.
+corrigé \cite{lindauer2020dataset}. Leur répartition en \mesure{donnees_s1_personnes}, \mesure{donnees_s2_personnes} et
+\mesure{donnees_s3_personnes} personnes est aussi publiée par Ye et ses coauteurs \cite{ye2025tcn}.
 
 \begin{table}[htbp]
   \centering
@@ -255,7 +258,7 @@ victimes. Les événements positifs portent ainsi sur \mesure{donnees_comptes_po
 
 Le projet en tire deux règles (décision D12). Les alertes se regroupent par compte, puisque c'est tout ce que les journaux
 montrent. Mais les personnes détectées se comptent d'après le corrigé, par personne responsable : sinon, l'évaluation
-compterait deux victimes parmi les personnes malveillantes. La conséquence pour l'usage est essentielle :
+compterait les victimes parmi les personnes malveillantes. La conséquence pour l'usage est essentielle :
 
 \begin{aretenir}
 Une alerte désigne un compte à vérifier, jamais une personne à sanctionner. Le titulaire du compte peut être la victime

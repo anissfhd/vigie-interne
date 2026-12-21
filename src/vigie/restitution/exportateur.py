@@ -251,7 +251,8 @@ class LecteurAlertes:
             return
         self.compteurs[(gravite, action, origine)] += 1
         if horodatage and horodatage[0] != 0 and horodatage[1] > 0:
-            # les deux dates viennent du même courtier Kafka (LogAppendTime) : une seule horloge, pas de dérive
+            # emise_le : date du courtier (LogAppendTime) ; recue_le : date Kafka du premier signal, posée par le producteur des
+            # activités (CreateTime). Tous les conteneurs partagent l'horloge de la machine : pas de dérive
             self.latences.setdefault(origine, Histogramme()).observer(max(horodatage[1] / 1000.0 - recue, 0.0))
 
     def familles(self) -> list[Famille]:

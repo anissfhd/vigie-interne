@@ -1,6 +1,7 @@
 % Chapitre 9 (rapport2) : modèle de détection. La méthode est celle du code (vigie/profil.py, vigie/mesures.py,
 % vigie/promotion.py, vigie/modele/*.py) ; tous les résultats passent par \mesure (fichiers apprentissage_v1.json,
-% promotion_v1.json, evaluation_v1.json, etiquettes.json). Les réglages de la grille et les budgets sont des paramètres.
+% promotion_v1.json, promotion_v2.json, evaluation_v1.json, evaluation_v2.json, etiquettes.json, chaine_cert.json).
+% Les réglages de la grille et les budgets sont des paramètres.
 \chapter{Modèle de détection}
 \label{chap-modele}
 
@@ -30,7 +31,7 @@ Un événement est positif s'il figure dans le corrigé (\cref{sec-corrige}), n�
 charge le corrigé préparé dans \code{silver.etiquettes}, avec les mêmes pseudonymes que le reste du lac ; les étiquettes
 ne passent jamais par Kafka ni par Bronze, et n'entrent jamais dans l'étoile (décision D6). Le corrigé préparé compte
 \mesure{etiquettes_nb_lignes} étiquettes, pour \mesure{etiquettes_nb_incidents} incidents ;
-\mesure{etiquettes_nb_comptes_differents} étiquettes sont portées par le compte d'une autre personne que le responsable.
+\mesure{etiquettes_nb_comptes_differents} étiquettes sont portées par le compte d'une autre personne que la personne malveillante.
 
 Le travail ne contrôle et n'écrit que les étiquettes d'une période déjà rejouée, c'est-à-dire datées au plus tard du
 dernier événement rejoué présent dans Silver ; les suivantes sont seulement comptées, en attente. Au moindre écart
@@ -89,8 +90,8 @@ Le \cref{tab-r2-variables} présente les variables par famille.
 Certaines informations sont écartées exprès : le pseudonyme et le poste, qui reviennent à l'identité ; la date, le mois
 et l'ancienneté, qui apprendraient le calendrier des incidents ; le statut et la date de départ (\cref{sec-annuaire}) ;
 la fonction détaillée et le département, trop proches de l'identité ; le droit USB, que le projet simule et qui ne sert
-qu'à une règle ; le contenu des fichiers. Les variables sont toutes des nombres réels jamais nuls : la chaîne de
-traitement refuse une valeur manquante au lieu de l'inventer.
+qu'à une règle ; le contenu des fichiers. Les variables sont toutes des nombres réels, toujours renseignés : la
+chaîne de traitement refuse une valeur manquante au lieu de l'inventer.
 
 \section{Les fuites d'information}
 \label{sec-r2-fuites}
@@ -154,7 +155,7 @@ utilisés, et la grille est parcourue à la main.
         périodes.
   \item[Attente] Jusqu'au 23 janvier 2011 ; le modèle entre en service le lendemain. À cette date, toutes les enquêtes de
         l'apprentissage et de la validation sont closes. Les profils continuent d'avancer, mais aucune mesure n'y est faite.
-  \item[Test] Du 24 janvier au 17 mai 2011 : lu une seule fois, à la fin (\cref{sec-r2-test-unique}).
+  \item[Test] Du 24 janvier au 17 mai 2011 : lu une seule fois par réglage, à la fin (\cref{sec-r2-test-unique}).
 \end{description}
 
 Deux corrections complètent le découpage. Dans l'apprentissage, les événements non étiquetés d'un compte situés entre son
@@ -203,10 +204,11 @@ seuil que les modèles. Un modèle qui ne la bat pas n'est jamais mis en service
 telle qu'elle a été évaluée, avec son score et les seuils fixés sur la validation de la dernière session décidée pour ce
 réglage, au lot comme dans le flux.
 
-Pour l'apprentissage v1, la grille \mesure{apprentissage_v1_grille} a été utilisée sur
+Pour l'apprentissage v1, la grille \texttt{\mesure{apprentissage_v1_grille}} a été utilisée, en mode léger. Après le retrait de
+\mesure{apprentissage_v1_nb_retires_zone_grise} événements de zone grise, il restait
 \mesure{apprentissage_v1_nb_evenements} événements, dont \mesure{apprentissage_v1_nb_positifs} positifs portés par
-\mesure{apprentissage_v1_nb_personnes} personnes ; \mesure{apprentissage_v1_nb_retires_zone_grise} événements de zone
-grise ont été retirés, et \mesure{apprentissage_v1_nb_lignes_apprises} lignes ont été apprises. La session a duré
+\mesure{apprentissage_v1_nb_personnes} personnes ; comme le mode léger ne garde qu'un négatif sur trois,
+\mesure{apprentissage_v1_nb_lignes_apprises} lignes ont été apprises. La session a duré
 \mesure{apprentissage_v1_duree_s}.
 
 \section{Juger un modèle}
@@ -269,10 +271,16 @@ Sur le réglage en service, une promotion ajoute une ligne dans \code{supervisio
 notation et le flux ; un refus alors que la règle simple est en service l'y inscrit de nouveau, avec les seuils de la
 session décidée. L'alias \code{champion} du registre MLflow passe au candidat promu. Pendant le rejeu Kappa, la décision
 sur la v2 n'écrit rien dans cette table : son modèle n'entre en service qu'avec la v2, par la bascule
-(\cref{sec-r2-rejeu}). Pour la session v1, la décision a été \mesure{promotion_v1_decision}
-(\mesure{promotion_v1_raison}), pour le candidat \mesure{promotion_v1_candidat_algorithme}.
+(\cref{sec-r2-rejeu}). Pour la session v1, la décision a été \texttt{\mesure{promotion_v1_decision}}
+(\mesure{promotion_v1_raison}), pour le candidat \texttt{\mesure{promotion_v1_candidat_algorithme}}. Pour la session v2, elle a
+été \texttt{\mesure{promotion_v2_decision}} (\mesure{promotion_v2_raison}) : son candidat,
+\texttt{\mesure{promotion_v2_candidat_algorithme}}, obtient sur la validation une AUC-PR par journée de
+\mesure{promotion_v2_candidat_val_aucpr_journee}, contre \mesure{promotion_v2_en_service_val_aucpr_journee} pour le
+modèle v1 en service. Ce refus ne vaut que face au modèle v1, qui ne lit pas les variables v2 : comme ce candidat bat la
+règle simple (\mesure{promotion_v2_regle_val_aucpr_journee} pour la règle), c'est lui que la bascule a mis en service
+avec la v2.
 
-\subsection{Un test lu une seule fois}
+\subsection{Un test lu une seule fois par réglage}
 \label{sec-r2-test-unique}
 
 Choisir un modèle d'après son score de test rendrait ce score flatteur : le test deviendrait une seconde validation, et
@@ -285,7 +293,10 @@ DAG \code{vigie_evaluation}, lancé à la main, exécute ce travail sans reprise
 L'exécution complète lit ainsi le test une seule fois par réglage : pour la session v1 après le traitement de toute la
 période, puis pour la session v2 seulement si la bascule vers la v2 est acceptée
 (\cref{sec-r2-rejeu}). À la lecture v1, le test avait été lu \mesure{evaluation_v1_nb_lectures_test} fois en tout, cette
-lecture comprise, dont \mesure{evaluation_v1_nb_lectures_session} pour cette session.
+lecture comprise, dont \mesure{evaluation_v1_nb_lectures_session} pour cette session. La bascule vers la v2 a eu pour
+issue \texttt{\mesure{chaine_cert_bascule_v2}} : le test a donc été lu aussi pour la session v2, et à cette lecture il
+avait été lu \mesure{evaluation_v2_nb_lectures_test} fois en tout, cette lecture comprise, dont
+\mesure{evaluation_v2_nb_lectures_session} pour cette session.
 
 \section{Résultats}
 \label{sec-r2-resultats-modele}
@@ -441,17 +452,29 @@ leur nombre varie avec le budget. Un scénario représenté par une seule person
 \end{table}
 
 \begin{limite}
-Ces résultats ont quatre limites. Les journaux sont synthétiques, et la version 4.2 du jeu compte bien plus d'initiés
+Ces résultats ont plusieurs limites. Les journaux sont synthétiques, et la version 4.2 du jeu compte bien plus d'initiés
 qu'une entreprise réelle : une revue de 2026 juge les scores obtenus sur cette version souvent gonflés
 \cite{jurisic2026cert}. Les scénarios 1 et 2 sont définis par l'usage d'une clé USB, que mesurent justement plusieurs
 variables : un bon score montre que le système retrouve ces définitions, pas qu'il détecterait toute menace ; c'est
 pourquoi la règle simple, qui applique ces définitions sans apprentissage, sert de référence. Le test compte peu de
-personnes, d'où des intervalles larges. Enfin, l'aire sous la courbe ROC n'est pas calculée : la comparaison avec les
-articles qui la publient reste impossible, ce qui est voulu (\cref{sec-retenu}).
+personnes, d'où des intervalles larges. Sur la validation, l'intervalle du gradient boosting chevauche celui de la règle
+simple : son avance, qui a décidé de sa mise en service, n'y était pas assurée ; sur le test, les intervalles des deux
+modèles d'arbres sont entièrement au-dessus de celui de la règle. L'écart entre la forêt aléatoire et le gradient boosting reste
+faible devant ces intervalles, sur la validation comme sur le test, et la régression logistique ne se distingue pas de la
+règle simple en AUC-PR. Au budget de 5, la plupart des alertes restent fausses : sur le test, la précision par journée du
+gradient boosting n'est que de \mesure{evaluation_v1_gradient_boosting_test_precision_journee}, ce que le budget explique
+en partie (\cref{sec-r2-mesures}). L'exécution mesurée était en mode léger, avec la grille
+\texttt{\mesure{apprentissage_v1_grille}} et un négatif sur trois : aucun résultat n'est donné pour la grille complète. Le réglage
+v2 n'a pas donné de meilleur modèle : son candidat a été refusé par la promotion, puis mis en service par la bascule
+parce qu'il bat la règle simple ; sur le test, il retrouve \mesure{evaluation_v2_foret_aleatoire_test_personnes_detectees}
+personnes sur \mesure{evaluation_v2_foret_aleatoire_test_personnes} au budget de 5, contre
+\mesure{evaluation_v1_gradient_boosting_test_personnes_detectees} pour le modèle v1. Enfin, l'aire sous la courbe ROC
+n'est pas calculée : la comparaison avec les articles qui la publient reste impossible, ce qui est voulu
+(\cref{sec-retenu}).
 \end{limite}
 
 \begin{aretenir}
 Le modèle note des événements, mais il est jugé sur des journées de compte et des personnes, dans un budget d'alertes
-fixé. Tout se choisit sur la validation : l'algorithme, ses réglages et le seuil. Le test n'est lu qu'une fois, après la
-décision, et chaque lecture est comptée. Un modèle qui ne bat pas la règle simple n'est jamais mis en service.
+fixé. Tout se choisit sur la validation : l'algorithme, ses réglages et le seuil. Le test n'est lu qu'une fois par
+réglage, après la décision, et chaque lecture est comptée. Un modèle qui ne bat pas la règle simple n'est jamais mis en service.
 \end{aretenir}

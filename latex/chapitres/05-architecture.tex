@@ -195,11 +195,13 @@ les services n'atteignent pas tous leur limite en même temps. Seule une exécut
 L'exécution complète (\code{tests/integration/chaine.sh}) tourne en mode léger ; sur une machine d'au moins 15~Go et
 4 cœurs, elle donne en plus à Spark tous les cœurs et des limites plus hautes (6~Gio pour \code{spark-lots}, 4~Gio pour
 \code{spark-flux}), avec les mêmes tas Java qu'en mode léger. Celle de GitHub Actions a tourné sur une machine
-qui offrait \mesure{chaine_cert_machine_memoire_mo}~Mo à Docker et \mesure{chaine_cert_machine_coeurs} cœurs, dont
-\mesure{chaine_cert_spark_coeurs} pour Spark (\cref{tab-r2-durees}).
+qui offrait \mesure{chaine_cert_machine_memoire_mo}~Mo à Docker et \mesure{chaine_cert_machine_coeurs} cœurs
+(\cref{tab-r2-durees}), dont \mesure{chaine_cert_spark_coeurs} pour Spark. Elle ne montre donc pas que le jeu CERT complet passe
+sur une machine de 8~Go : cela reste à vérifier.
 En mode complet, les limites totalisent environ 13~Go ; ce mode n'a jamais été exécuté de bout en bout (décision D4).
-Seule la dernière étape de l'exécution complète démarre tous les services ensemble, sur une machine d'au moins 15~Go, pour
-les captures : ils occupaient alors \mesure{chaine_cert_memoire_complet_mo}~Mo.
+Seule la dernière étape de l'exécution complète démarre tous les services ensemble, sur une machine d'au moins 15~Go et
+avec les limites plus hautes de Spark (6 et 4~Gio), pour les captures : ils occupaient alors \mesure{chaine_cert_memoire_complet_mo}~Mo. Ce relevé est pris sans aucun travail par
+lot en cours : ce n'est pas la mémoire d'un moment chargé.
 
 \section{Sécurité des conteneurs}
 \label{sec-r2-securite}

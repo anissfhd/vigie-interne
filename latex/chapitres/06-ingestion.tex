@@ -104,7 +104,8 @@ au plus vite (\code{--facteur 0}), afin de rester comparables : d'une traite, ou
 L'exécution complète le fait en \mesure{sources_rejeu_nb_troncons} tronçons : l'historique jusqu'au début de la période
 de test, puis la période de test une fois le flux démarré. Chaque tronçon note ses chiffres, et le dernier dépose leur
 somme ; un tronçon interrompu ou ralenti rompt la suite, et rien n'est alors déposé. Les durées sont celles des tronçons,
-sans le temps passé entre eux.
+sans le temps passé entre eux. Au début de chaque tronçon, le rejeu attend que Debezium confirme la position du journal
+de PostgreSQL (garantie G1, \cref{sec-r2-garanties}) : le débit est calculé sur le temps d'envoi qui suit cette attente.
 
 \begin{table}[htbp]
   \centering
@@ -120,8 +121,9 @@ sans le temps passé entre eux.
     Changements RH écrits dans la base \code{rh} & \mesure{sources_rejeu_nb_lignes_rh} \\
     Postes publiés dans \code{ref.postes} & \mesure{sources_rejeu_nb_postes} \\
     Durée totale & \mesure{sources_rejeu_duree_s} \\
+    dont attente de Debezium au départ des tronçons & \mesure{sources_rejeu_attente_depart_s} \\
     dont attente des changements RH & \mesure{sources_rejeu_attente_rh_s} \\
-    Débit d'envoi (messages par seconde) & \mesure{sources_rejeu_debit} \\
+    Débit d'envoi, hors attente du départ (messages par seconde) & \mesure{sources_rejeu_debit} \\
     Taille moyenne d'un message chiffré (octets) & \mesure{sources_rejeu_octets_moyens} \\
     \bottomrule
   \end{tabular}
@@ -137,10 +139,11 @@ Les données CERT s'arrêtent en mai 2011. Pour une démonstration en direct, le
 prolonge l'activité : chaque employé encore présent rejoue une de ses vraies journées, avec l'origine
 \code{generateur}. Une horloge commune fait avancer le temps métier de 60 secondes par seconde réelle par défaut. L'option
 \code{--menace} ajoute un scénario, par exemple une fuite par clé USB, sur un compte de démonstration encore actif, sans
-droit USB et jamais utilisé auparavant. La vérité de ce scénario est écrite dans un fichier local
+droit USB et jamais visé par une démonstration précédente. La vérité de ce scénario est écrite dans un fichier local
 (\code{verite_demo.csv}), jamais dans Kafka : comme les étiquettes du jeu CERT, elle reste hors du flux (décision D6).
-Pendant la dernière exécution de démonstration, le générateur a envoyé \mesure{sources_generateur_nb_messages} messages,
-dont \mesure{sources_generateur_nb_menace} pour le scénario de menace.
+Dans l'exécution complète, le générateur lancé avec la fuite par clé USB a envoyé \mesure{sources_generateur_nb_messages}
+messages, dont \mesure{sources_generateur_nb_menace} pour le scénario de menace. Un second générateur, sans menace,
+fournit ensuite l'activité de la panne provoquée (\cref{chap-tests}) : ses messages ne sont pas comptés ici.
 
 Le programme \code{vigie.sources.anomalies} envoie enfin un lot de messages défectueux et étiquetés : JSON cassé, champ
 absent, doublon, date hors période, et sur demande des défauts de chiffrement. Chaque envoi est noté avec sa partition et
@@ -199,9 +202,9 @@ valeur se limite à la clé primaire \cite{debezium27postgresql}. Silver n'en a 
 
 Silver transforme ces messages en versions datées (\cref{chap-traitements}) : pour chaque employé et chaque droit, une
 ligne par période de validité, avec \code{valide_du} et \code{valide_au}. L'ordre est celui du journal de PostgreSQL
-(la position \code{lsn}), jamais l'heure du message, qui peut être la même pour deux changements. Le dernier rejeu complet
-a produit \mesure{silver_nb_versions_employes} versions d'employés et \mesure{silver_nb_versions_habilitations}
-versions de droits.
+(la position \code{lsn}), jamais l'heure du message, qui peut être la même pour deux changements. À la fin de
+l'exécution complète, après l'effacement d'un employé, Silver comptait \mesure{silver_nb_versions_employes} versions
+d'employés et \mesure{silver_nb_versions_habilitations} versions de droits.
 
 \subsection{Le référentiel des postes}
 

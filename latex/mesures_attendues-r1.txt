@@ -42,10 +42,10 @@ donnees_s3_usurpations | 20 | connexions et déconnexions du scénario 3 faites 
 donnees_s3_comptes_victimes | 2 | comptes de supérieurs utilisés par les administrateurs du scénario 3 (décision D12)
 donnees_comptes_positifs | 72 | comptes qui portent au moins un événement étiqueté (70 personnes + 2 victimes)
 donnees_part_malveillants_departs | {"valeur": 0.4516, "pourcent": true, "decimales": 0} | donnees_nb_incidents / donnees_nb_departs
-donnees_s2_delai_min_jours | 28 | scénario 2 : plus petit écart en jours entre le début officiel de l'incident et son premier événement dans les trois journaux
-donnees_s2_delai_max_jours | 39 | scénario 2 : plus grand écart, même définition
-donnees_s2_delai_median_jours | 31 | scénario 2 : écart médian, même définition
+donnees_s2_delai_min_jours | 27 | scénario 2 : plus petit écart en jours entre le début officiel de l'incident et son premier événement dans les trois journaux
+donnees_s2_delai_max_jours | 38 | scénario 2 : plus grand écart, même définition
+donnees_s2_delai_median_jours | 30 | scénario 2 : écart médian, même définition
 donnees_part_hors_horaires_v1 | {"valeur": 0.276, "pourcent": true, "decimales": 1} | part des événements hors 8 h-18 h ou le week-end, jusqu'à la fin de la validation (exploration)
 donnees_part_hors_horaires_v2 | {"valeur": 0.0965, "pourcent": true, "decimales": 2} | même part avec 7 h-20 h (exploration)
-donnees_taille_http | {"valeur": 14.5, "decimales": 1, "unite": "Go"} | taille de http.csv décompressé (décision D2)
+donnees_taille_http | {"valeur": 14.54, "decimales": 2, "unite": "Go"} | taille de http.csv décompressé (décision D2)
 donnees_taille_email | {"valeur": 1.36, "decimales": 2, "unite": "Go"} | taille de email.csv décompressé (décision D2)

@@ -151,8 +151,10 @@ ressources. Le \cref{tab-enf} présente les huit retenues.
 \end{table}
 
 L'exigence ENF2 découle d'une contrainte réelle : l'ordinateur de développement ne peut pas faire tourner la plateforme
-complète. Les exécutions ont donc lieu sur les machines de GitHub Actions, en mode léger (décision D4). Un mode complet
-existe, mais il n'a jamais été exécuté de bout en bout. Le \chapArchitecture{} détaille les deux modes.
+complète. Les exécutions ont donc lieu sur les machines de GitHub Actions, en mode léger (décision D4). Ces machines
+sont plus grandes qu'un PC de 8~Go, et Spark y reçoit plus de cœurs et de mémoire : elles ne montrent donc pas encore que
+la plateforme tient sur une petite machine. Un mode complet existe, mais il n'a jamais été exécuté de bout en bout. Le
+\chapArchitecture{} détaille les deux modes.
 
 \section{Périmètre}
 \label{sec-perimetre}

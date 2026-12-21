@@ -71,8 +71,8 @@ résulte de \code{GROUP BY CUBE (mois, departement, type_evenement)}. La colonne
 agrégés : elle vaut \( 4\,g_{\text{mois}} + 2\,g_{\text{département}} + g_{\text{type}} \), où \(g\) vaut 1 pour un axe
 agrégé ; le niveau 5, par exemple, donne un total par département, tous mois et tous types confondus. Chaque cellule
 porte cinq mesures : employés distincts, employés signalés, événements, événements hors horaires et signaux. Pour que
-le comptage distinct reste léger, Spark agrège d'abord par employé, puis calcule le cube ; le résultat tient en quelques
-milliers de cellules.
+le comptage distinct reste léger, Spark agrège d'abord par employé, puis calcule le cube ; le résultat ne compte que
+\mesure{gold_v1_cube_nb_cellules} cellules (\cref{tab-r2-gold-chiffres}).
 
 Le cube ne compte que l'historique rejoué. Les événements du générateur de démonstration restent dans les faits, mais
 n'entrent jamais dans un agrégat : ils fausseraient les tendances.
