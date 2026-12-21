@@ -2,9 +2,10 @@
 
 Lancement : python -m vigie.traitements.panne   (par le lanceur : ./vigie.sh travail panne)
 
-Pendant que le générateur envoie de l'activité, tests/integration/chaine.sh relève les positions de fin des topics, tue
-spark-flux en plein micro-lot, note le délai de l'alerte VigieFluxMuet, relance le conteneur, arrête le générateur, attend
-que le flux ait tout rattrapé, puis relève de nouveau les positions. Il écrit le tout dans preuves/panne/essai.json.
+Pendant qu'un générateur envoie l'activité d'une matinée métier, tests/integration/chaine.sh relève les positions de fin
+des topics, laisse le flux lire 90 s de messages de cette fenêtre, tue spark-flux (SIGKILL) en plein travail, note le délai
+de l'alerte VigieFluxMuet, relance le conteneur, arrête le générateur, attend que le flux ait tout rattrapé, puis relève
+de nouveau les positions. Il écrit le tout dans preuves/panne/essai.json.
 Tous les messages d'activité compris entre les deux relevés ont été envoyés pendant l'essai. Ce travail les suit par
 leur position Kafka, sans jamais rien afficher d'autre que des nombres :
 
@@ -16,7 +17,7 @@ leur position Kafka, sans jamais rien afficher d'autre que des nombres :
 Les mesures vont dans preuves/mesures/panne.json (clés panne_*), ou essai_panne.json (clés essai_panne_*) avec le jeu
 d'essai dans le dossier preuves du projet : config.ecrire_mesures le décide. Rend 3 si une perte ou un doublon est
 trouvé dans le lac, ce que la garantie « exactement une fois » des requêtes continues interdit, et 2 si le décompte
-lui-même a échoué.
+lui-même a échoué ou s'il n'y a aucun message dans la fenêtre (une preuve vide ne prouve rien).
 """
 from __future__ import annotations
 
@@ -69,7 +70,10 @@ def lire_kafka(spark: SparkSession, topic: str, fenetre: dict[int, tuple[int, in
         return spark.createDataFrame([], "kafka_partition INT, kafka_offset BIGINT, valeur STRING")
     debut = {topic: {str(p): d for p, (d, _) in fenetre.items()}}
     fin = {topic: {str(p): f for p, (_, f) in fenetre.items()}}
-    return (spark.read.format("kafka").option("kafka.bootstrap.servers", config.kafka()).option("subscribe", topic)
+    # « assign » et non « subscribe » : avec subscribe, Spark exige des positions pour toutes les partitions du topic, alors
+    # qu'une partition sans message pendant l'essai n'a rien à lire (startOffsetDoesNotMatchAssigned).
+    return (spark.read.format("kafka").option("kafka.bootstrap.servers", config.kafka())
+            .option("assign", json.dumps({topic: sorted(fenetre)}))
             .option("startingOffsets", json.dumps(debut)).option("endingOffsets", json.dumps(fin))
             .option("failOnDataLoss", "true").load()
             .select(F.col("partition").alias("kafka_partition"), F.col("offset").alias("kafka_offset"),
@@ -134,6 +138,9 @@ def main(argv=None) -> int:
         mesures = compter(spark, essai, reglage)
     except Exception:  # noqa: BLE001 - une lecture en échec donne le code 2, avec sa trace
         traceback.print_exc()
+        return 2
+    if not mesures["nb_messages"]:
+        print("bilan sans objet : aucun message d'activité entre les deux relevés (le générateur n'envoyait rien)")
         return 2
     for cle in ("delai_alerte_s", "duree_panne_s"):
         if isinstance(essai.get(cle), (int, float)):

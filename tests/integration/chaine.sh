@@ -1,19 +1,20 @@
 #!/usr/bin/env bash
-# Chaîne complète de VigieInterne sur une seule machine, dans l'ordre du jour de la démonstration :
+# Chaîne complète de VigieInterne sur une seule machine, dans l'ordre du jour de la démonstration (numéros de --jusqu-a) :
 #   1. données : jeu fictif fabriqué, ou CERT r4.2 déjà téléchargé, préparé sur l'hôte ;
-#   2. collecte : amorçage (topics, coffre, état RH, Debezium), rejeu de l'historique jusqu'au début du test ;
-#   3. Airflow : vigie_quotidien (Bronze jusqu'à la publication), puis vigie_entrainement (modèle mis en service) ;
-#   4. temps réel : le flux Spark lit la période de test rejouée, puis une menace simulée par le générateur ;
-#   5. Airflow : vigie_quotidien sur toute la période, puis vigie_evaluation (seule lecture du test) ;
-#   6. rejeu Kappa : vigie_rejeu avec le réglage v2, vigie_bascule, puis l'évaluation du réglage v2 ;
-#   7. effacement d'un employé : destruction de sa clé, suppression portée par Debezium, travail effacement ;
-#   8. restitution : Superset, Grafana, MLflow, captures d'écran, et tous les services ensemble si la machine le permet.
+#   2. images : construction des images du projet ;
+#   3. collecte : amorçage (topics, coffre, état RH, Debezium), rejeu de l'historique jusqu'au début du test ;
+#   4. Airflow : vigie_quotidien (Bronze jusqu'à la publication), puis vigie_entrainement (modèle mis en service) ;
+#   5. temps réel : le flux Spark lit la période de test rejouée, une menace simulée, puis une panne provoquée du flux ;
+#   6. Airflow : vigie_quotidien sur toute la période, parité, vigie_evaluation (seule lecture du test), bilan de la panne ;
+#   7. rejeu Kappa : vigie_rejeu avec le réglage v2, vigie_bascule, puis l'évaluation du réglage v2 ;
+#   8. effacement d'un employé : destruction de sa clé, suppression portée par Debezium, travail effacement ;
+#   9. restitution : Superset, Grafana, MLflow, captures d'écran, et tous les services ensemble si la machine le permet.
 #
 #     tests/integration/chaine.sh essai|cert [--jusqu-a <étape>]
 #
 # Lancé depuis la racine du dépôt après « ./vigie.sh initialiser ». Pour cert, les données brutes doivent être dans
 # donnees/cert/brut (scripts/extraire_donnees.sh). Mode léger, un groupe de services à la fois (8 Go suffisent) ; sur une
-# machine d'au moins 15 Go, Spark reçoit plus de coeurs et de mémoire, et l'étape 8 démarre tous les services ensemble.
+# machine d'au moins 15 Go, Spark reçoit plus de coeurs et de mémoire, et l'étape 9 démarre tous les services ensemble.
 # Le journal ne cite aucune valeur du jeu : des étapes, des durées et des totaux. Chaque étape écrit sa durée dans
 # preuves/mesures/chaine_<jeu>.json.
 set -euo pipefail
@@ -182,7 +183,12 @@ for origine in ("generateur", "rejeu"):
     mesures[p + "nb"] = int(nombre)
     mesures[p + "moyenne_s"] = {"valeur": valeur(f"sum(vigie_latence_alerte_seconds_sum{{{selection}}})") / nombre,
                                 "decimales": 1, "unite": "s"}
+    # Dernier seau fini de l'histogramme : un quantile au-delà vaudrait sa borne, sans avertissement. Il n'est pas écrit.
+    finis = valeur(f'sum(vigie_latence_alerte_seconds_bucket{{{selection},le="7200.0"}})') or 0
     for q in (0.5, 0.95):
+        if finis < q * nombre:
+            print(f"délai des alertes ({origine}) : quantile {q} au-delà du dernier seau (7200 s), non noté")
+            continue
         v = valeur(f"histogram_quantile({q}, sum by (le) (vigie_latence_alerte_seconds_bucket{{{selection}}}))")
         if v is not None and v == v:
             mesures[p + f"p{int(q * 100)}_s"] = {"valeur": v, "decimales": 1, "unite": "s"}
@@ -224,6 +230,9 @@ panne_provoquee() { # spark-flux tué en plein micro-lot pendant que le généra
   [ "$envoyes" -gt 0 ] || echouer "le générateur n'envoie rien : pas de panne provoquée sans activité"
   info "générateur en marche : $envoyes messages d'activité en $((essai * 5)) s ; le flux les traite"
   outil vigie.chaine positions-kafka > preuves/panne/avant.json
+  # Le flux lit d'abord des messages de la fenêtre : les micro-lots que l'arrêt va couper, et leurs reprises après la
+  # relance, portent alors sur des positions comptées par « travail panne ».
+  sleep 90
   local debut delai
   debut=$(date +%s.%N)
   ./vigie.sh compose kill spark-flux > /dev/null 2>&1
@@ -289,18 +298,18 @@ etape 2 images "construction des images"
 ./vigie.sh construire > /tmp/vigie_construire.log 2>&1 || { tail -n 60 /tmp/vigie_construire.log; echouer "construction des images"; }
 docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep -E '^vigie' || true
 
-# --- 2. Collecte ------------------------------------------------------------------------------------------------------
+# --- 3. Collecte ------------------------------------------------------------------------------------------------------
 etape 3 collecte "amorçage et rejeu de l'historique jusqu'au $DEBUT_TEST (début du test)"
 groupe collecte
 outil vigie.sources.rejeu --facteur 0 --jusqu-au "$DEBUT_TEST"
 
-# --- 3. Lots v1 par Airflow -------------------------------------------------------------------------------------------
+# --- 4. Lots v1 par Airflow -------------------------------------------------------------------------------------------
 etape 4 lots_v1 "Airflow : vigie_quotidien puis vigie_entrainement (réglage v1)"
 groupe orchestration
 dag vigie_quotidien '{}' 240 || echouer "vigie_quotidien"
 dag vigie_entrainement '{}' 300 || echouer "vigie_entrainement"
 
-# --- 4. Temps réel ----------------------------------------------------------------------------------------------------
+# --- 5. Temps réel ----------------------------------------------------------------------------------------------------
 etape 5 temps_reel "flux Spark sur la période de test, puis une menace simulée en direct"
 groupe demo
 outil vigie.sources.rejeu --facteur 0
@@ -321,7 +330,7 @@ if [ -f outils/captures.py ] && python3 -c 'import playwright' 2> /dev/null; the
   python3 outils/captures.py --sortie preuves/captures --seulement grafana,simples || info "captures du temps réel incomplètes"
 fi
 
-# --- 5. Lots sur toute la période et évaluation ------------------------------------------------------------------------
+# --- 6. Lots sur toute la période et évaluation ------------------------------------------------------------------------
 etape 6 evaluation "Airflow : vigie_quotidien sur toute la période, parité flux/lots, vigie_evaluation"
 groupe orchestration
 code=0; travail panne || code=$?
@@ -341,7 +350,7 @@ if [ "$code" -ne 0 ]; then # bloquant sur le jeu fictif, signalé sur CERT (la m
   info "ATTENTION : temps de réponse du cube non mesuré (code $code)"
 fi
 
-# --- 6. Rejeu Kappa ---------------------------------------------------------------------------------------------------
+# --- 7. Rejeu Kappa ---------------------------------------------------------------------------------------------------
 etape 7 kappa "Airflow : vigie_rejeu (v2), vigie_bascule, puis évaluation du réglage v2"
 dag vigie_rejeu '{"reglage": "v2"}' 420 || echouer "vigie_rejeu"
 if dag vigie_bascule '{"vers": "v2"}' 120; then
@@ -361,7 +370,7 @@ if [ "$GRANDE" = oui ]; then # en mode complet (étape 9), ces DAG ont un horair
   info "vigie_quotidien et vigie_entrainement en pause (pour les reprendre : airflow dags unpause <dag>)"
 fi
 
-# --- 7. Effacement ----------------------------------------------------------------------------------------------------
+# --- 8. Effacement ----------------------------------------------------------------------------------------------------
 etape 8 effacement "effacement d'un employé parti (droit à l'effacement)"
 groupe collecte
 # L'identifiant choisi ne passe jamais par le journal : il va directement de PostgreSQL à l'entrée standard d'effacer.
@@ -373,7 +382,7 @@ travail bronze || echouer "Bronze après l'effacement"
 for r in v1 v2; do travail silver reglage=$r || echouer "Silver $r après l'effacement"; done
 travail effacement immediat=oui || echouer "travail effacement"
 
-# --- 8. Restitution ---------------------------------------------------------------------------------------------------
+# --- 9. Restitution ---------------------------------------------------------------------------------------------------
 etape 9 restitution "tableaux de bord et captures d'écran"
 if [ "$GRANDE" = oui ]; then
   info "tous les services ensemble (mode complet)"
@@ -395,6 +404,8 @@ else
   sleep 60
   ensemble=superset,simples
 fi
+# Superset montre des départements et des fonctions du LDAP de CERT : ses captures viennent du jeu fictif seulement.
+[ "$JEU" = essai ] || ensemble=${ensemble/superset,/}
 if [ -f outils/captures.py ] && python3 -c 'import playwright' 2> /dev/null; then
   python3 outils/captures.py --sortie preuves/captures --seulement "$ensemble" || info "captures incomplètes"
 fi

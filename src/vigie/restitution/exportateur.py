@@ -56,7 +56,9 @@ METRIQUES = {
                                      "Date Kafka du message d'alerte moins recue_le, date Kafka de l'événement déclencheur"),
     "vigie_collecte_ok": ("gauge", ("source",), "1 si la source a été lue pendant cette collecte, sinon 0"),
 }
-SEAUX = (1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0)
+# Jusqu'à 2 h : au rattrapage de la période de test, les alertes de CERT sortent plusieurs minutes après leur premier
+# signal ; un quantile au-delà du dernier seau fini vaudrait sa borne (tests/integration/chaine.sh ne l'écrit pas).
+SEAUX = (1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0, 600.0, 1200.0, 1800.0, 3600.0, 7200.0)
 
 TOPIC_ALERTES = "alertes.menaces"
 TOPICS = ("activites.brutes", "cdc.public.employes", "cdc.public.habilitations", "ref.postes", TOPIC_ALERTES)

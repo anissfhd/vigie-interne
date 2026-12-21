@@ -92,6 +92,8 @@ jobs:
             rm -rf preuves/mesures preuves/captures
             exit 1
           fi
+          # Superset montre des départements et des fonctions du LDAP de CERT : aucune de ses captures ne part.
+          if [ "$JEU" = cert ]; then rm -f preuves/captures/superset-*.png; fi
           ls -la preuves/mesures preuves/captures
 
       - uses: actions/upload-artifact@v7

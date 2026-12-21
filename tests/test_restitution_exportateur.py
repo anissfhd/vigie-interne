@@ -195,10 +195,12 @@ class TestAlertes(unittest.TestCase):
 
     def test_histogramme_cumule(self):
         h = ex.Histogramme()
-        for v in (0.5, 1.0, 7.0, 400.0):
+        for v in (0.5, 1.0, 7.0, 400.0, 9000.0):
             h.observer(v)
         seaux = dict(h.seaux_cumules())
-        self.assertEqual((seaux["1.0"], seaux["5.0"], seaux["10.0"], seaux["300.0"], seaux["+Inf"]), (2, 2, 3, 3, 4))
+        self.assertEqual((seaux["1.0"], seaux["5.0"], seaux["10.0"], seaux["300.0"], seaux["600.0"], seaux["+Inf"]),
+                         (2, 2, 3, 3, 4, 5))
+        self.assertEqual(seaux["7200.0"], 4)  # dernier seau fini : au-delà de 2 h, seulement +Inf
 
 
 class TestCollecte(unittest.TestCase):
