@@ -1,0 +1,140 @@
+# Cas de test des quatre alertes : chacune doit se déclencher au moins une fois et rester muette au moins une fois.
+# Lancer : docker run --rm -v "$PWD/infra/prometheus:/etc/prometheus:ro" --entrypoint promtool \
+#            prom/prometheus:v3.5.1 test rules /etc/prometheus/regles_test.yml
+rule_files: [regles.yml]
+evaluation_interval: 15s
+tests:
+  - name: flux actif sans battement depuis plus de deux minutes
+    interval: 15s
+    input_series:
+      - {series: 'vigie_flux_attendu{flux="score",job="outils",instance="outils:9108"}', values: '1x40'}
+      - {series: 'vigie_flux_battement_timestamp_seconds{flux="score",job="outils",instance="outils:9108"}', values: '0x40'}
+      - {series: 'up{job="outils",instance="outils:9108"}', values: '1x40'}
+      - {series: 'vigie_collecte_ok{source="postgres",job="outils",instance="outils:9108"}', values: '1x40'}
+    alert_rule_test:
+      - {eval_time: 1m, alertname: VigieFluxMuet, exp_alerts: []}
+      - eval_time: 5m
+        alertname: VigieFluxMuet
+        exp_alerts:
+          - exp_labels: {gravite: critique, flux: score, job: outils, instance: "outils:9108"}
+            exp_annotations:
+              resume: "Un flux ne bat plus, ou la supervision ne voit plus rien."
+              action: "Lire le journal du flux, puis le relancer depuis son point de reprise."
+
+  - name: flux arrêté volontairement, aucune alerte
+    interval: 15s
+    input_series:
+      - {series: 'vigie_flux_attendu{flux="score",job="outils",instance="outils:9108"}', values: '0x40'}
+      - {series: 'vigie_flux_battement_timestamp_seconds{flux="score",job="outils",instance="outils:9108"}', values: '0x40'}
+      - {series: 'up{job="outils",instance="outils:9108"}', values: '1x40'}
+      - {series: 'vigie_collecte_ok{source="postgres",job="outils",instance="outils:9108"}', values: '1x40'}
+    alert_rule_test:
+      - {eval_time: 8m, alertname: VigieFluxMuet, exp_alerts: []}
+
+  - name: exportateur injoignable, la supervision aveugle prévient
+    interval: 15s
+    input_series:
+      - {series: 'up{job="outils",instance="outils:9108"}', values: '0x40'}
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: VigieFluxMuet
+        exp_alerts:
+          - exp_labels: {gravite: critique, job: outils, instance: "outils:9108"}
+            exp_annotations:
+              resume: "Un flux ne bat plus, ou la supervision ne voit plus rien."
+              action: "Lire le journal du flux, puis le relancer depuis son point de reprise."
+
+  - name: une source que l'exportateur ne lit plus
+    interval: 15s
+    input_series:
+      - {series: 'up{job="outils",instance="outils:9108"}', values: '1x40'}
+      - {series: 'vigie_collecte_ok{source="postgres",job="outils",instance="outils:9108"}', values: '1x40'}
+      - {series: 'vigie_collecte_ok{source="kafka",job="outils",instance="outils:9108"}', values: '1x4 0x36'}
+    alert_rule_test:
+      - {eval_time: 1m, alertname: VigieFluxMuet, exp_alerts: []}
+      - eval_time: 4m
+        alertname: VigieFluxMuet
+        exp_alerts:
+          - exp_labels: {gravite: critique, source: kafka, job: outils, instance: "outils:9108"}
+            exp_annotations:
+              resume: "Un flux ne bat plus, ou la supervision ne voit plus rien."
+              action: "Lire le journal du flux, puis le relancer depuis son point de reprise."
+
+  - name: retard élevé mais en baisse, aucune alerte
+    interval: 15s
+    input_series:
+      - {series: 'vigie_flux_retard_messages{flux="bronze_activites",topic="activites.brutes",job="outils"}', values: '90000-500x80'}
+      - {series: 'vigie_flux_attendu{flux="bronze_activites",job="outils"}', values: '1x80'}
+    alert_rule_test:
+      - {eval_time: 12m, alertname: VigieRetardCroissant, exp_alerts: []}
+
+  - name: retard élevé et croissant
+    interval: 15s
+    input_series:
+      - {series: 'vigie_flux_retard_messages{flux="bronze_activites",topic="activites.brutes",job="outils"}', values: '0+500x80'}
+      - {series: 'vigie_flux_attendu{flux="bronze_activites",job="outils"}', values: '1x80'}
+    alert_rule_test:
+      - {eval_time: 2m, alertname: VigieRetardCroissant, exp_alerts: []}
+      - eval_time: 12m
+        alertname: VigieRetardCroissant
+        exp_alerts:
+          - exp_labels: {gravite: attention, flux: bronze_activites}
+            exp_annotations:
+              resume: "Le flux bronze_activites a 24000 messages de retard et ne rattrape pas."
+              action: "Réduire la cadence de rejeu ou augmenter maxOffsetsPerTrigger."
+
+  - name: retard croissant d'un flux arrêté volontairement, aucune alerte
+    interval: 15s
+    input_series:
+      - {series: 'vigie_flux_retard_messages{flux="score",topic="activites.brutes",job="outils"}', values: '0+500x80'}
+      - {series: 'vigie_flux_attendu{flux="score",job="outils"}', values: '0x80'}
+    alert_rule_test:
+      - {eval_time: 12m, alertname: VigieRetardCroissant, exp_alerts: []}
+
+  - name: latence entre 30 et 60 secondes, avec assez d'alertes pour juger
+    interval: 15s
+    input_series:
+      - {series: 'vigie_latence_alerte_seconds_bucket{le="30.0",origine="generateur"}', values: '0x100'}
+      - {series: 'vigie_latence_alerte_seconds_bucket{le="60.0",origine="generateur"}', values: '0+5x100'}
+      - {series: 'vigie_latence_alerte_seconds_bucket{le="+Inf",origine="generateur"}', values: '0+5x100'}
+      - {series: 'vigie_latence_alerte_seconds_count{origine="generateur"}', values: '0+5x100'}
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: VigieLatenceElevee
+        exp_alerts:
+          - exp_labels: {gravite: attention}
+            exp_annotations:
+              resume: "95 % des alertes sortent en plus de 30 s : p95 = 58.5 s."
+              action: "Regarder la durée des lots du flux de scoring."
+
+  - name: latence élevée mais trop peu d'alertes pour conclure
+    interval: 15s
+    input_series:
+      - {series: 'vigie_latence_alerte_seconds_bucket{le="30.0",origine="generateur"}', values: '0x100'}
+      - {series: 'vigie_latence_alerte_seconds_bucket{le="60.0",origine="generateur"}', values: '0x70 3x30'}
+      - {series: 'vigie_latence_alerte_seconds_bucket{le="+Inf",origine="generateur"}', values: '0x70 3x30'}
+      - {series: 'vigie_latence_alerte_seconds_count{origine="generateur"}', values: '0x70 3x30'}
+    alert_rule_test:
+      - {eval_time: 20m, alertname: VigieLatenceElevee, exp_alerts: []}
+
+  - name: deux pour cent de quarantaine
+    interval: 15s
+    input_series:
+      - {series: 'vigie_qualite_lignes_total{source="activites",issue="valide",reglage="v1"}', values: '0+98x100'}
+      - {series: 'vigie_qualite_lignes_total{source="activites",issue="quarantaine",reglage="v1"}', values: '0+2x100'}
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: VigieQuarantaineAnormale
+        exp_alerts:
+          - exp_labels: {gravite: attention, source: activites}
+            exp_annotations:
+              resume: "Source activites : 2% des lignes en quarantaine."
+              action: "Lire les motifs dans silver/quarantaine avant de relancer."
+
+  - name: quarantaine sous un pour cent
+    interval: 15s
+    input_series:
+      - {series: 'vigie_qualite_lignes_total{source="activites",issue="valide",reglage="v1"}', values: '0+999x100'}
+      - {series: 'vigie_qualite_lignes_total{source="activites",issue="quarantaine",reglage="v1"}', values: '0+1x100'}
+    alert_rule_test:
+      - {eval_time: 20m, alertname: VigieQuarantaineAnormale, exp_alerts: []}

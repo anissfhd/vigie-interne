@@ -1,0 +1,57 @@
+# Quatre alertes techniques. Chacune a au moins un cas qui la déclenche et un cas qui doit rester muet dans
+# regles_test.yml : promtool test rules /etc/prometheus/regles_test.yml
+groups:
+  - name: vigie_technique
+    interval: 15s
+    rules:
+      # Un flux attendu sans battement depuis deux minutes, l'exportateur injoignable, ou une source qu'il ne lit plus :
+      # une supervision aveugle compte comme une panne. Un flux arrêté volontairement (attendu = 0) ne déclenche rien.
+      - alert: VigieFluxMuet
+        expr: |
+          (vigie_flux_attendu == 1 and on (flux) (time() - vigie_flux_battement_timestamp_seconds) > 120)
+          or on () (up{job="outils"} == 0)
+          or on () (vigie_collecte_ok == 0)
+        for: 1m
+        labels:
+          gravite: critique
+        annotations:
+          resume: "Un flux ne bat plus, ou la supervision ne voit plus rien."
+          action: "Lire le journal du flux, puis le relancer depuis son point de reprise."
+
+      # Un gros retard qui baisse est un rattrapage normal : seule une hausse alerte, et seulement pour un flux attendu.
+      - alert: VigieRetardCroissant
+        expr: |
+          (sum by (flux) (vigie_flux_retard_messages) > 5000
+            and sum by (flux) (deriv(vigie_flux_retard_messages[5m])) > 0)
+          and on (flux) (max by (flux) (vigie_flux_attendu) == 1)
+        for: 5m
+        labels:
+          gravite: attention
+        annotations:
+          resume: "Le flux {{ $labels.flux }} a {{ $value | printf \"%.0f\" }} messages de retard et ne rattrape pas."
+          action: "Réduire la cadence de rejeu ou augmenter maxOffsetsPerTrigger."
+
+      # Jamais jugé sur moins de 20 alertes en 10 minutes : quelques valeurs ne font pas un 95e centile.
+      - alert: VigieLatenceElevee
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(vigie_latence_alerte_seconds_bucket[10m]))) > 30
+          and on () sum(increase(vigie_latence_alerte_seconds_count[10m])) >= 20
+        for: 5m
+        labels:
+          gravite: attention
+        annotations:
+          resume: "95 % des alertes sortent en plus de 30 s : p95 = {{ $value | printf \"%.1f\" }} s."
+          action: "Regarder la durée des lots du flux de scoring."
+
+      # Même seuil que la porte qualité (1 %), jamais jugé sur moins de 100 lignes en 15 minutes.
+      - alert: VigieQuarantaineAnormale
+        expr: |
+          sum by (source) (increase(vigie_qualite_lignes_total{issue="quarantaine"}[15m]))
+            / sum by (source) (increase(vigie_qualite_lignes_total[15m])) > 0.01
+          and sum by (source) (increase(vigie_qualite_lignes_total[15m])) >= 100
+        for: 2m
+        labels:
+          gravite: attention
+        annotations:
+          resume: "Source {{ $labels.source }} : {{ $value | humanizePercentage }} des lignes en quarantaine."
+          action: "Lire les motifs dans silver/quarantaine avant de relancer."

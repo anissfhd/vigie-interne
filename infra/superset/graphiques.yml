@@ -1,0 +1,297 @@
+# Superset de VigieInterne : jeux de données, dix graphiques pour dix questions, un tableau de bord et deux rôles.
+# paquet.py en tire le paquet d'import de Superset 4.1.2 ; initialiser.py l'importe au démarrage du conteneur.
+# Colonnes et types : ceux de infra/postgres/30-analytics.sql (un test le vérifie). Les données datent de 2010-2011 :
+# la plage de temps est toujours « No filter », sinon « dernière semaine » afficherait des graphiques vides.
+version: 1
+base:
+  nom: analytics
+  role: vigie_lecture          # lecture seule : SELECT sur public et supervision, rien d'autre
+
+jeux:
+  - table: alertes
+    description: "Une alerte par compte et par jour. Seule table publiée qui porte un pseudonyme : réservée à l'examen."
+    date_principale: jour
+    colonnes:
+      - {nom: id_alerte, type: TEXT}
+      - {nom: jour, type: DATE}
+      - {nom: premier_signal_le, type: TIMESTAMP}
+      - {nom: dernier_signal_le, type: TIMESTAMP}
+      - {nom: employe_pseudo, type: TEXT, description: "Pseudonyme du compte : jamais le nom d'une personne"}
+      - {nom: departement, type: TEXT}
+      - {nom: role_metier, type: TEXT}
+      - {nom: nb_signaux, type: INTEGER}
+      - {nom: score_max, type: DOUBLE PRECISION}
+      - {nom: gravite, type: TEXT}
+      - {nom: rang_gravite, type: SMALLINT}
+      - {nom: motif_principal, type: TEXT}
+      - {nom: motifs_libelles, type: TEXT}
+      - {nom: explication, type: TEXT}
+      - {nom: version_modele, type: TEXT}
+      - {nom: statut, type: TEXT}
+    mesures:
+      - {nom: nb_alertes, libelle: Alertes, expression: "COUNT(*)"}
+      - {nom: nb_dossiers, libelle: Comptes à examiner, expression: "COUNT(DISTINCT employe_pseudo)"}
+
+  - table: alertes_semaine
+    description: Nombre d'alertes par semaine, gravité et motif principal.
+    date_principale: semaine
+    colonnes:
+      - {nom: semaine, type: DATE}
+      - {nom: gravite, type: TEXT}
+      - {nom: motif_principal, type: TEXT}
+      - {nom: nb_alertes, type: BIGINT}
+    mesures:
+      - {nom: total_alertes, libelle: Alertes, expression: "SUM(nb_alertes)"}
+
+  - table: cube_activite
+    description: "Activité par mois, département et type d'événement, avec les sous-totaux. Moins de 5 employés : mesures masquées."
+    date_principale: mois
+    colonnes:
+      - {nom: niveau_agregat, type: SMALLINT, description: "grouping_id : 0 détail, 5 département seul, 7 total"}
+      - {nom: mois, type: DATE}
+      - {nom: departement, type: TEXT}
+      - {nom: type_evenement, type: TEXT}
+      - {nom: nb_employes, type: INTEGER}
+      - {nom: nb_employes_signales, type: INTEGER}
+      - {nom: nb_evenements, type: BIGINT}
+      - {nom: nb_hors_horaires, type: BIGINT}
+      - {nom: nb_signaux, type: BIGINT}
+      - {nom: masque, type: BOOLEAN}
+    mesures:
+      - {nom: part_signales, libelle: "Employés avec un signal (%)",
+         expression: "100.0 * SUM(nb_employes_signales) / NULLIF(SUM(nb_employes), 0)"}
+
+  - table: activite_heure
+    description: Événements par jour de la semaine, heure et type.
+    colonnes:
+      - {nom: jour_semaine, type: SMALLINT}
+      - {nom: jour_libelle, type: TEXT}
+      - {nom: heure, type: SMALLINT}
+      - {nom: type_evenement, type: TEXT}
+      - {nom: nb_evenements, type: BIGINT}
+      - {nom: nb_signaux, type: BIGINT}
+    mesures:
+      - {nom: total_evenements, libelle: Événements, expression: "SUM(nb_evenements)"}
+
+  - table: detection_scenarios
+    description: Personnes malveillantes retrouvées ou manquées, par scénario, d'après le corrigé.
+    colonnes:
+      - {nom: version_modele, type: TEXT}
+      - {nom: periode, type: TEXT}
+      - {nom: scenario, type: SMALLINT}
+      - {nom: scenario_libelle, type: TEXT}
+      - {nom: nb_personnes, type: INTEGER}
+      - {nom: nb_detectees, type: INTEGER}
+      - {nom: delai_median_heures, type: DOUBLE PRECISION}
+      - {nom: en_service, type: BOOLEAN}
+    mesures:
+      - {nom: detectees, libelle: Retrouvées, expression: "SUM(nb_detectees)"}
+      - {nom: manquees, libelle: Manquées, expression: "SUM(nb_personnes - nb_detectees)"}
+
+  - table: courbe_charge
+    description: Part des personnes retrouvées selon le nombre d'alertes examinées par jour ouvré.
+    colonnes:
+      - {nom: version_modele, type: TEXT}
+      - {nom: periode, type: TEXT}
+      - {nom: alertes_par_jour, type: INTEGER}
+      - {nom: part_personnes, type: DOUBLE PRECISION}
+      - {nom: precision_alertes, type: DOUBLE PRECISION}
+      - {nom: en_service, type: BOOLEAN}
+    mesures:
+      - {nom: rappel_personnes, libelle: Personnes retrouvées, expression: "AVG(part_personnes)"}
+      - {nom: precision_moyenne, libelle: Alertes justes, expression: "AVG(precision_alertes)"}
+
+  - table: departs_alertes
+    description: Alertes dans les semaines qui précèdent un départ, comparées aux employés sans départ.
+    colonnes:
+      - {nom: semaines_avant_depart, type: SMALLINT}
+      - {nom: nb_employes, type: INTEGER}
+      - {nom: nb_alertes, type: BIGINT}
+      - {nom: reference_pour_100, type: DOUBLE PRECISION}
+    mesures:
+      - {nom: partants_pour_100, libelle: Alertes pour 100 partants,
+         expression: "100.0 * SUM(nb_alertes) / NULLIF(SUM(nb_employes), 0)"}
+      - {nom: reference, libelle: "Référence : employés sans départ", expression: "AVG(reference_pour_100)"}
+
+  - table: qualite_jour
+    description: Contrôles de qualité de Silver par jour de traitement, source et règle.
+    date_principale: traite_le
+    colonnes:
+      - {nom: traite_le, type: DATE}
+      - {nom: source, type: TEXT}
+      - {nom: regle, type: TEXT}
+      - {nom: criticite, type: TEXT}
+      - {nom: nb_controles, type: BIGINT}
+      - {nom: nb_rejets, type: BIGINT}
+    mesures:
+      - {nom: taux_rejet, libelle: Taux de rejet, expression: "SUM(nb_rejets)::double precision / NULLIF(SUM(nb_controles), 0)"}
+
+graphiques:
+  - cle: c01_dossiers
+    titre: Dossiers à examiner
+    question: Combien d'employés attendent une décision humaine ?
+    table: alertes
+    viz: big_number_total
+    params:
+      metric: nb_dossiers
+      subheader: comptes en alerte élevée ou critique, pas encore examinés
+      adhoc_filters:
+        - {clause: WHERE, expressionType: SIMPLE, subject: gravite, operator: IN, comparator: [elevee, critique]}
+        - {clause: WHERE, expressionType: SIMPLE, subject: statut, operator: "==", comparator: nouvelle}
+
+  - cle: c02_alertes_semaine
+    titre: Alertes par semaine et par gravité
+    question: La charge de l'équipe augmente-t-elle ?
+    table: alertes_semaine
+    viz: echarts_timeseries_bar
+    params:
+      x_axis: semaine
+      time_grain_sqla: P1W
+      metrics: [total_alertes]
+      groupby: [gravite]
+      stack: Stack
+      row_limit: 10000
+
+  - cle: c03_taux_departement
+    titre: Part des employés avec un signal, par département
+    question: Où concentrer la prévention ?
+    table: cube_activite
+    viz: echarts_timeseries_bar
+    params:
+      x_axis: departement
+      xAxisForceCategorical: true
+      x_axis_sort: part_signales
+      x_axis_sort_asc: false
+      orientation: horizontal
+      metrics: [part_signales]
+      groupby: []
+      row_limit: 50
+      adhoc_filters:
+        - {clause: WHERE, expressionType: SIMPLE, subject: niveau_agregat, operator: "==", comparator: 5}
+        - {clause: WHERE, expressionType: SIMPLE, subject: masque, operator: "==", comparator: false}
+
+  - cle: c04_heures
+    titre: Activité par jour et par heure
+    question: Quand l'activité sort-elle des horaires habituels ?
+    table: activite_heure
+    viz: heatmap_v2
+    params:
+      x_axis: heure
+      groupby: jour_libelle
+      metric: total_evenements
+      normalize_across: heatmap
+      sort_x_axis: alpha_asc
+      sort_y_axis: alpha_desc
+      show_legend: true
+      row_limit: 1000
+
+  - cle: c05_motifs
+    titre: Motifs principaux des alertes
+    question: Quels comportements déclenchent les alertes ?
+    table: alertes_semaine
+    viz: echarts_timeseries_bar
+    params:
+      x_axis: motif_principal
+      xAxisForceCategorical: true
+      x_axis_sort: total_alertes
+      x_axis_sort_asc: false
+      orientation: horizontal
+      metrics: [total_alertes]
+      groupby: []
+      row_limit: 20
+
+  - cle: c06_file_examen
+    titre: File d'examen
+    question: Par quel dossier commencer, et pourquoi ?
+    table: alertes
+    viz: table
+    params:
+      query_mode: raw
+      all_columns: [jour, gravite, score_max, employe_pseudo, departement, role_metier, nb_signaux, motifs_libelles, explication, statut]
+      order_by_cols: ['["rang_gravite", false]', '["score_max", false]']
+      row_limit: 100
+      adhoc_filters:
+        - {clause: WHERE, expressionType: SIMPLE, subject: statut, operator: IN, comparator: [nouvelle, en_examen]}
+
+  - cle: c07_scenarios
+    titre: Personnes retrouvées et manquées, par scénario
+    question: Quel type de menace nous échappe ?
+    table: detection_scenarios
+    viz: echarts_timeseries_bar
+    params:
+      x_axis: scenario_libelle
+      xAxisForceCategorical: true
+      metrics: [detectees, manquees]
+      groupby: []
+      stack: Stack
+      show_value: true
+      row_limit: 10
+      adhoc_filters:
+        - {clause: WHERE, expressionType: SIMPLE, subject: periode, operator: "==", comparator: test}
+        - {clause: WHERE, expressionType: SIMPLE, subject: en_service, operator: "==", comparator: true}
+
+  - cle: c08_charge
+    titre: Personnes retrouvées selon la charge acceptée
+    question: Combien d'alertes faut-il examiner par jour ?
+    table: courbe_charge
+    viz: echarts_timeseries_line
+    params:
+      x_axis: alertes_par_jour
+      metrics: [rappel_personnes, precision_moyenne]
+      groupby: []
+      row_limit: 1000
+      adhoc_filters:
+        - {clause: WHERE, expressionType: SIMPLE, subject: periode, operator: "==", comparator: test}
+        - {clause: WHERE, expressionType: SIMPLE, subject: en_service, operator: "==", comparator: true}
+
+  - cle: c09_departs
+    titre: Alertes avant un départ
+    question: Les semaines avant un départ demandent-elles plus d'attention ?
+    table: departs_alertes
+    viz: echarts_timeseries_line
+    params:
+      x_axis: semaines_avant_depart
+      metrics: [partants_pour_100, reference]
+      groupby: []
+      row_limit: 20
+
+  - cle: c10_qualite
+    titre: Taux de rejet par règle
+    question: Peut-on croire les chiffres affichés ?
+    table: qualite_jour
+    viz: echarts_timeseries_bar
+    params:
+      x_axis: regle
+      xAxisForceCategorical: true
+      x_axis_sort: taux_rejet
+      x_axis_sort_asc: false
+      orientation: horizontal
+      metrics: [taux_rejet]
+      groupby: [source]
+      y_axis_format: ".3%"
+      row_limit: 100
+
+# Un tableau de bord, deux parties. La première ne montre que des agrégats ; la seconde montre des pseudonymes et ne
+# s'affiche qu'à un rôle qui peut lire la table alertes (les graphiques d'une table interdite restent vides).
+tableaux:
+  - cle: vigie
+    titre: VigieInterne
+    parties:
+      - titre: Pilotage
+        avertissement: "Chiffres agrégés. Une alerte est un signal à vérifier, pas une preuve. Aucun groupe de moins de 5 employés n'est affiché."
+        lignes:
+          - [c02_alertes_semaine, c03_taux_departement]
+          - [c04_heures, c05_motifs]
+          - [c07_scenarios, c08_charge]
+          - [c09_departs, c10_qualite]
+      - titre: Examen des alertes
+        avertissement: "Données pseudonymisées, réservées à l'analyste et au délégué à la protection des données. Toute levée d'anonymat demande un motif écrit et laisse une trace. Aucune sanction ne peut venir du seul score."
+        lignes:
+          - [c01_dossiers]
+          - [c06_file_examen]
+
+# Rôles créés à partir de Gamma, avec le droit de lire ces jeux de données et aucun autre. SQL Lab reste réservé à
+# l'administrateur (base déclarée avec expose_in_sqllab: false).
+roles:
+  vigie_pilotage: [alertes_semaine, cube_activite, activite_heure, detection_scenarios, courbe_charge, departs_alertes, qualite_jour]
+  vigie_analyste: [alertes, alertes_semaine, cube_activite, activite_heure, detection_scenarios, courbe_charge, departs_alertes, qualite_jour]

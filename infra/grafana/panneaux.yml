@@ -1,0 +1,102 @@
+# Tableau de bord « santé de la plateforme » : quinze panneaux, toutes les requêtes sur les métriques de
+# src/vigie/restitution/exportateur.py. Aucune donnée personnelle dans Grafana : seulement des noms de flux, de topics,
+# de tables et de règles. Après une modification : python infra/grafana/generer_tableau.py (réécrit tableaux/vigie-sante.json).
+uid: vigie-sante
+titre: "VigieInterne : santé de la plateforme"
+panneaux:
+  - titre: Flux attendus
+    type: stat
+    unite: none
+    description: Requêtes continues qui doivent tourner (actives ou en erreur). Un flux arrêté volontairement n'est pas compté.
+    requetes:
+      - {expr: "sum(vigie_flux_attendu)"}
+  - titre: Retard Kafka total
+    type: stat
+    unite: short
+    description: Messages pas encore lus par les flux continus, tous topics confondus.
+    requetes:
+      - {expr: "sum(vigie_flux_retard_messages)"}
+  - titre: Latence p95 des alertes
+    type: stat
+    unite: s
+    description: 95 % des alertes sortent en moins de ce délai (date Kafka de l'alerte moins date Kafka de l'événement).
+    requetes:
+      - {expr: "histogram_quantile(0.95, sum by (le) (rate(vigie_latence_alerte_seconds_bucket[$__rate_interval])))"}
+  - titre: Lignes en quarantaine
+    type: stat
+    unite: percentunit
+    description: Part des lignes jugées par Silver mises en quarantaine, depuis le début.
+    requetes:
+      - {expr: "sum(vigie_qualite_lignes_total{issue=\"quarantaine\"}) / sum(vigie_qualite_lignes_total)"}
+  - titre: Dernière porte qualité
+    type: stat
+    unite: none
+    texte: name
+    description: Dernier verdict de la porte qualité pour chaque réglage.
+    requetes:
+      - {expr: "vigie_porte_qualite_verdict == 1", legende: "{{reglage}} : {{verdict}}"}
+  - titre: Âge des données publiées
+    type: stat
+    unite: s
+    description: Temps écoulé depuis l'écriture de la table Gold la plus ancienne, et depuis la dernière publication dans analytics.
+    requetes:
+      - {expr: "time() - min(vigie_table_ecriture_timestamp_seconds{couche=\"gold\"})", legende: "table Gold la plus ancienne"}
+      - {expr: "time() - max(vigie_publication_timestamp_seconds)", legende: "dernière publication"}
+  - titre: Messages produits et lignes lues
+    type: timeseries
+    unite: cps
+    description: Débit des topics Kafka et des flux continus.
+    requetes:
+      - {expr: "sum by (topic) (rate(vigie_kafka_messages_total[$__rate_interval]))", legende: "topic {{topic}}"}
+      - {expr: "sum by (flux) (rate(vigie_flux_lignes_total[$__rate_interval]))", legende: "flux {{flux}}"}
+  - titre: Retard par flux
+    type: timeseries
+    unite: short
+    description: Un retard qui monte et ne redescend pas déclenche VigieRetardCroissant.
+    requetes:
+      - {expr: "sum by (flux) (vigie_flux_retard_messages)", legende: "{{flux}}"}
+  - titre: Latence des alertes, p50 et p95
+    type: timeseries
+    unite: s
+    description: Délai entre l'arrivée de l'événement dans Kafka et la sortie de l'alerte.
+    requetes:
+      - {expr: "histogram_quantile(0.50, sum by (le) (rate(vigie_latence_alerte_seconds_bucket[$__rate_interval])))", legende: p50}
+      - {expr: "histogram_quantile(0.95, sum by (le) (rate(vigie_latence_alerte_seconds_bucket[$__rate_interval])))", legende: p95}
+  - titre: Durée d'un lot par flux
+    type: timeseries
+    unite: s
+    description: Durée du dernier micro-lot de chaque requête continue.
+    requetes:
+      - {expr: "max by (flux) (vigie_flux_duree_lot_seconds)", legende: "{{flux}}"}
+  - titre: Rejets par règle
+    type: bargauge
+    unite: short
+    description: Lignes rejetées par chaque règle de qualité de Silver, depuis le début.
+    requetes:
+      - {expr: "sum by (source, regle) (vigie_qualite_rejets_total)", legende: "{{source}} / {{regle}}", instantanee: true}
+  - titre: Alertes métier émises, par gravité
+    type: timeseries
+    unite: short
+    description: Ouvertures d'alerte par heure, lues dans alertes.menaces.
+    requetes:
+      - {expr: "sum by (gravite) (increase(vigie_alertes_total{action=\"ouverture\"}[1h]))", legende: "{{gravite}}"}
+  - titre: Retard du CDC
+    type: timeseries
+    unite: bytes
+    description: Journal PostgreSQL pas encore confirmé par Debezium. Il grossit quand Connect est arrêté.
+    requetes:
+      - {expr: "max by (slot) (vigie_cdc_retard_bytes)", legende: "{{slot}}"}
+  - titre: Sources lues par l'exportateur
+    type: stat
+    unite: none
+    texte: value_and_name
+    correspondances: {"0": "en échec", "1": "lue"}
+    description: Une source en échec fait disparaître ses métriques ; elle déclenche VigieFluxMuet.
+    requetes:
+      - {expr: "max by (source) (vigie_collecte_ok)", legende: "{{source}}"}
+  - titre: Alertes techniques actives
+    type: table
+    unite: none
+    description: Alertes de Prometheus en cours (règles de infra/prometheus/regles.yml).
+    requetes:
+      - {expr: "ALERTS{alertstate=\"firing\"}", instantanee: true, format: table}

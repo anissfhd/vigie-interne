@@ -272,6 +272,7 @@ services:
       SUPERSET_URI: postgresql+psycopg2://superset:${MDP_PG_SUPERSET:?}@postgres:5432/superset
       ADMIN_WEB: ${ADMIN_WEB:?}
       MDP_SUPERSET_WEB: ${MDP_SUPERSET_WEB:?}
+      VIGIE_PG_LECTURE_MDP: ${MDP_PG_LECTURE:?}   # connexion de Superset à analytics, rôle vigie_lecture
     ports: ["127.0.0.1:8088:8088"]
     healthcheck:
       <<: *rythme

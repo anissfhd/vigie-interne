@@ -1,0 +1,12 @@
+# Source de données unique de Grafana : le Prometheus du projet (même uid que les panneaux du tableau de bord).
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: 15s
