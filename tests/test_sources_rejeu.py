@@ -1,4 +1,6 @@
 """Rejeu et amorçage sur le jeu d'essai, avec une base, un producteur et une barrière en mémoire."""
+import contextlib
+import io
 import json
 import os
 import unittest
@@ -9,7 +11,7 @@ import fabrique
 from sources_faux import FausseBarriere, FausseBase, FausseMontre, FauxEmetteur, copie_du_jeu, ouvrir
 from vigie import pseudo
 from vigie.sources import amorcer, contrat
-from vigie.sources.base_rh import INCONNU
+from vigie.sources.base_rh import INCONNU, VERROU
 from vigie.sources.dossier import Dossier
 from vigie.sources.rejeu import Rejeu
 from vigie.sources.topics import Topics
@@ -83,6 +85,22 @@ class TestAmorcage(Rejeux):
         amorcer.charger_donnees(base, self.dossier)
         self.assertNotIn("EMP0007", base.cles)
         self.assertNotIn(("EMP0007",), base.lignes["employes"])
+
+    def test_coffre_charge_sous_le_verrou_des_producteurs(self):
+        """Sans le verrou, un effacement validé entre la lecture du registre et l'écriture serait défait : l'amorçage
+        saute alors le coffre et l'état RH, sans erreur, et n'écrit rien."""
+        occupee = FausseBase()
+        occupee.verrous.add(VERROU)  # tenu par un autre programme des sources
+        with contextlib.redirect_stdout(io.StringIO()) as sortie:
+            self.assertFalse(amorcer.charger_sous_verrou(self.dossier, occupee))
+        self.assertEqual((occupee.cles, occupee.lignes), ({}, {"employes": {}, "habilitations": {}}))
+        self.assertIn("non rechargés", sortie.getvalue())
+        libre = FausseBase()
+        with contextlib.redirect_stdout(io.StringIO()) as sortie:
+            self.assertTrue(amorcer.charger_sous_verrou(self.dossier, libre))
+        self.assertIn(VERROU, libre.verrous)
+        self.assertIn(INCONNU, libre.cles)
+        self.assertIn("clé(s) créée(s)", sortie.getvalue())
 
 
 class TestRejeuComplet(Rejeux):

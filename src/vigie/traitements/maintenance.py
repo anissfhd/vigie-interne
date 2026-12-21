@@ -1,7 +1,7 @@
 """Maintenance du lac : durées de conservation, compactage (OPTIMIZE) puis VACUUM de chaque table Delta.
 
 Lancement : python -m vigie.traitements.maintenance                       (VACUUM : fichiers retirés depuis 7 jours)
-            python -m vigie.traitements.maintenance --retention-heures 0  (démonstration ; refusé si un flux tourne)
+            python -m vigie.traitements.maintenance --retention-heures 0  (démonstration ; conditions plus bas)
 
 Durées de conservation (restitution.md 8.4). Pour les données d'activité, l'âge se compte en temps métier : la date de
 référence est l'événement le plus récent de silver.activites, pas l'horloge du serveur (les données CERT datent de 2010).
@@ -12,6 +12,12 @@ référence est l'événement le plus récent de silver.activites, pas l'horloge
 VIGIE_PURGE=compter (valeur du projet) compte seulement les lignes trop anciennes, car le rejeu Kappa a besoin de tout
 l'historique ; VIGIE_PURGE=appliquer les supprime. OPTIMIZE regroupe les petits fichiers des micro-lots ; VACUUM retire
 les fichiers qu'aucune version récente n'utilise plus, dont ceux des lignes effacées.
+
+Une rétention sous 7 jours retire aussitôt les fichiers des anciennes versions : une requête qui ne les a pas encore lues
+échouerait ensuite (FileNotFoundException). Elle n'est donc acceptée que flux arrêtés, verrous de tous les points de
+reprise tenus jusqu'à la fin, et Silver à jour de Bronze (refus_vacuum_court, partagé avec l'effacement immédiat). La
+requête score, qui lit Silver, n'est pas vérifiée ici : l'effacement immédiat supprime ses points de reprise ; après une
+maintenance à 0 h, si elle n'avait pas fini de lire Silver, la réamorcer (python -m vigie.traitements.score --amorcer).
 """
 from __future__ import annotations
 
@@ -20,7 +26,9 @@ import calendar
 import os
 import sys
 import time
+from contextlib import ExitStack
 from datetime import date
+from pathlib import Path
 
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
@@ -54,6 +62,12 @@ ALERTES = {("gold", "alertes"), ("gold", "alertes_flux"), ("gold", "fait_alertes
 MOIS_ALERTES, MOIS_ECARTEE = 12, 2
 DECISIONS = ("SELECT DISTINCT ON (id_alerte) id_alerte, statut, decide_le FROM enquete.decisions "
              "ORDER BY id_alerte, decide_le DESC")
+# Positions traitées par un point de reprise de Silver, d'après ses bilans (id_requete : identifiant de son dossier).
+TRAITEES = """
+SELECT j.cle, max(j.valeur::bigint)
+FROM supervision.bilans_lots b, jsonb_each_text(b.offsets_fin) AS j(cle, valeur)
+WHERE b.id_requete = %s AND b.source = ANY(%s)
+GROUP BY j.cle"""
 
 
 # --- Outils partagés avec l'effacement ----------------------------------------------------------------------------------
@@ -64,6 +78,87 @@ def flux_actifs() -> list[str]:
         return []
     return [nom for (nom,) in c.executer(
         "analytics", "SELECT flux FROM supervision.flux_etat WHERE etat = 'actif' AND battement_le > now() - interval '5 minutes'")]
+
+
+def verrous_des_flux() -> tuple[str, ...]:
+    """Verrou du point de reprise de chaque requête continue, pour les deux réglages : ceux que prennent le flux, les
+    travaux bronze et silver, et le rattrapage de score."""
+    from vigie.traitements import flux
+
+    return tuple(dict.fromkeys(flux.nom_verrou(requete, reglage) for groupe in flux.GROUPES
+                               for requete in flux.REQUETES[groupe] for reglage in ("v1", "v2")))
+
+
+def deja_lance(point: Path) -> bool:
+    """Spark a déjà prévu au moins un lot dans ce point de reprise (même règle que score.deja_lance). Sinon, la requête
+    partira de la version courante de sa table : aucun fichier ancien ne lui manquera."""
+    offsets = point / "offsets"
+    return offsets.is_dir() and any(f.name.isdigit() for f in offsets.iterdir())
+
+
+def en_attente(cibles: dict[str, int], traitees: dict[str, int]) -> int:
+    """Messages d'une table qu'un lecteur n'a pas encore traités. `cibles` : prochaine position de chaque partition dans
+    la table (commun.positions) ; `traitees` : prochaine position que le lecteur lira, mêmes clés « topic|partition »."""
+    return sum(fin - traitees.get(cle, 0) for cle, fin in cibles.items() if traitees.get(cle, 0) < fin)
+
+
+def silver_en_retard(spark: SparkSession) -> dict[tuple[str, str], int]:
+    """{(requête Silver, réglage) : messages de Bronze qu'elle n'a pas encore traités}, pour chaque point de reprise qui
+    lit Bronze et a déjà servi. Ce qu'il a traité se lit dans ses bilans (supervision.bilans_lots), qui portent
+    l'identifiant de son dossier : les lectures depuis Kafka (rejeu Kappa) ne comptent pas. Vide sans suivi."""
+    from vigie.traitements import silver
+
+    if not config.suivi_actif():
+        return {}
+    retards = {}
+    for nom in silver.REQUETES:
+        table = silver.TABLES_BRONZE[nom]
+        if not c.existe(spark, "bronze", table):
+            continue
+        cibles = None
+        for reglage in ("v1", "v2") if nom == "silver_activites" else ("v1",):
+            point = silver.point_de_reprise(nom, reglage, "bronze")
+            if not deja_lance(Path(point)):
+                continue
+            if cibles is None:
+                cibles = c.positions(c.lire(spark, "bronze", table))
+                if nom == "silver_rh":  # silver_rh ignore les messages des autres topics : ils ne seront jamais traités
+                    cibles = {cle: fin for cle, fin in cibles.items() if cle.rsplit("|", 1)[0] in silver.TOPICS_RH}
+            lignes = c.executer("analytics", TRAITEES, (silver.lire_id_requete(spark, point), list(silver.SOURCES[nom])))
+            manque = en_attente(cibles, {cle: int(fin) for cle, fin in lignes})
+            if manque:
+                retards[nom, reglage] = manque
+    return retards
+
+
+def ordre_silver(retards: dict[tuple[str, str], int]) -> str:
+    """Motif du refus quand Silver est en retard, et quoi lancer d'abord : un travail silver par réglage des activités en
+    retard. Les requêtes RH et postes ne dépendent pas du réglage : n'importe quel travail silver les rattrape."""
+    details = ", ".join(f"{nom} ({reglage}) : {nombre} message(s)" if nom == "silver_activites" else f"{nom} : {nombre} message(s)"
+                        for (nom, reglage), nombre in sorted(retards.items()))
+    reglages = sorted({reglage for nom, reglage in retards if nom == "silver_activites"})
+    travaux = [f"« ./vigie.sh travail silver reglage={reglage} »" for reglage in reglages] or ["« ./vigie.sh travail silver »"]
+    return f"Silver n'a pas encore lu tout Bronze ({details}) ; lancer d'abord {' puis '.join(travaux)}"
+
+
+def refus_vacuum_court(spark: SparkSession, pile: ExitStack) -> str | None:
+    """Conditions d'un VACUUM à moins de RETENTION_NORMALE, qui retire aussitôt les fichiers des anciennes versions.
+
+    Aucun flux ne bat ; le verrou du point de reprise de chaque requête continue est pris et tenu dans `pile` jusqu'à la
+    fin du travail (ni le flux, ni un travail bronze ou silver, ni un rattrapage ne repart entre-temps) ; aucune requête
+    Silver n'a de retard sur Bronze. Rend None si tout est réuni, sinon le motif du refus, avec ce qu'il faut faire.
+    """
+    if actifs := flux_actifs():
+        return f"flux encore actifs ({', '.join(actifs)}) : les arrêter d'abord"
+    for nom in verrous_des_flux():
+        try:
+            pile.enter_context(c.verrou(nom))
+        except c.Occupe:
+            return (f"point de reprise {nom} tenu par un autre programme (flux, travail bronze ou silver, rattrapage de "
+                    "score) : attendre sa fin ou l'arrêter")
+    if retards := silver_en_retard(spark):
+        return ordre_silver(retards)
+    return None
 
 
 def vacuum(spark: SparkSession, chemin: str, retention_heures: int) -> int:
@@ -198,10 +293,15 @@ def purger(spark: SparkSession, couche: str, table: str, reglage: str, metier: d
 # --- Travail ------------------------------------------------------------------------------------------------------------
 
 def entretenir(spark: SparkSession, retention_heures: int) -> int:
+    with ExitStack() as verrous:  # rétention courte : verrous de tous les points de reprise, tenus jusqu'à la fin
+        if retention_heures < RETENTION_NORMALE and (motif := refus_vacuum_court(spark, verrous)):
+            print(f"Rétention de {retention_heures} h refusée : {motif}.")
+            return 2
+        return entretenir_tables(spark, retention_heures)
+
+
+def entretenir_tables(spark: SparkSession, retention_heures: int) -> int:
     debut = time.monotonic()
-    if retention_heures < RETENTION_NORMALE and (actifs := flux_actifs()):
-        print(f"Rétention de {retention_heures} h refusée : flux encore actifs ({', '.join(actifs)}).")
-        return 2
     mode = mode_purge()
     metier = reference_metier(spark)
     examinees = decisions(spark).persist()

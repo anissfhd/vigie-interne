@@ -10,7 +10,10 @@
 4. Connecteur Debezium (infra/debezium/rh.json), attendu jusqu'à l'état RUNNING.
 
 Relancer ne change rien. Un service absent du groupe démarré (son nom ne se résout pas) est sauté ; sans préparation,
-seules les étapes 1 et 4 ont lieu. Un employé inscrit au registre des effacements n'est jamais recréé.
+seules les étapes 1 et 4 ont lieu. Un employé inscrit au registre des effacements n'est jamais recréé : les étapes 2 et 3
+se font sous le verrou des producteurs (base_rh.VERROU), comme le rejeu. Sans lui, un effacement validé entre la lecture
+du registre et l'écriture serait défait (clé recréée, lignes RH réinsérées). Si un autre programme des sources tient ce
+verrou, ces deux étapes sont sautées sans erreur : le rejeu les refait lui-même à son départ, sous ce même verrou.
 """
 from __future__ import annotations
 
@@ -113,7 +116,10 @@ def initiaux(dossier: Dossier, changements: list[dict]) -> list[dict]:
 
 def charger_donnees(base: BaseRh, dossier: Dossier) -> dict[str, int]:
     """Coffre et état RH du début des données, en une transaction. Le rejeu le relance à son départ : c'est sans effet
-    quand l'amorçage a déjà eu lieu, et suffisant quand la préparation a été faite après le démarrage."""
+    quand l'amorçage a déjà eu lieu, et suffisant quand la préparation a été faite après le démarrage.
+
+    L'appelant tient le verrou des producteurs (BaseRh.verrouiller) : le registre lu ici ne change pas avant l'écriture.
+    """
     changements = dossier.changements()
     identifiants = outils.identifiants_rh(changements)
     effaces = outils.effaces(base, identifiants)
@@ -122,6 +128,28 @@ def charger_donnees(base: BaseRh, dossier: Dossier) -> dict[str, int]:
     return {"cles_creees": crees, "lignes_modifiees": len(modifies), "effaces": len(effaces),
             "employes_initiaux": sum(c["table"] == "employes" for c in depart),
             "habilitations_initiales": sum(c["table"] == "habilitations" for c in depart)}
+
+
+def charger_sous_verrou(dossier: Dossier, base: BaseRh | None = None) -> bool:
+    """Étapes 2 et 3 sous le verrou des producteurs, gardé jusqu'à la fermeture de la connexion. Faux si un autre
+    programme des sources le tient : rien n'est écrit, et ce n'est pas une erreur. `base` : pour les essais."""
+    base = base if base is not None else BaseRh()
+    try:
+        if not base.verrouiller():
+            print("coffre et état RH non rechargés : un autre programme des sources tient le verrou (rejeu, générateur, "
+                  "effacement ou autre amorçage) ; le rejeu les complète lui-même à son départ, sinon relancer "
+                  "l'amorçage après la fin de ce programme")
+            return False
+        bilan, comptes = charger_donnees(base, dossier), base.compter()
+    finally:
+        base.fermer()
+    print(f"coffre : {bilan['cles_creees']} clé(s) créée(s), {comptes['cles']} au total ; état RH initial : "
+          f"{bilan['lignes_modifiees']} ligne(s) écrite(s) ; {bilan['effaces']} employé(s) effacé(s) ignoré(s)")
+    outils.deposer_mesures("sources_amorcer", {
+        "sources_amorcer_nb_cles": comptes["cles"],
+        "sources_amorcer_nb_employes_initiaux": bilan["employes_initiaux"],
+        "sources_amorcer_nb_habilitations_initiales": bilan["habilitations_initiales"]})
+    return True
 
 
 def analyseur() -> argparse.ArgumentParser:
@@ -152,17 +180,7 @@ def main(argv=None, *, topics: kafka.Topics | None = None) -> int:
             except DossierRefuse as erreur:
                 problemes.append(str(erreur))
             else:
-                base = BaseRh()
-                try:
-                    bilan, comptes = charger_donnees(base, dossier), base.compter()
-                finally:
-                    base.fermer()
-                print(f"coffre : {bilan['cles_creees']} clé(s) créée(s), {comptes['cles']} au total ; état RH initial : "
-                      f"{bilan['lignes_modifiees']} ligne(s) écrite(s) ; {bilan['effaces']} employé(s) effacé(s) ignoré(s)")
-                outils.deposer_mesures("sources_amorcer", {
-                    "sources_amorcer_nb_cles": comptes["cles"],
-                    "sources_amorcer_nb_employes_initiaux": bilan["employes_initiaux"],
-                    "sources_amorcer_nb_habilitations_initiales": bilan["habilitations_initiales"]})
+                charger_sous_verrou(dossier)
 
         if not connecteur.present():
             print(f"Kafka Connect ({config.connect()}) absent de ce groupe : connecteur non vérifié")

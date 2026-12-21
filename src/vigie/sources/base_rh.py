@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from vigie import config, pseudo
 
 INCONNU = "INCONNU"                  # ligne technique du coffre : scelle les messages d'un employé absent du coffre
-VERROU = "vigie-sources-producteur"  # rejeu, générateur et effacement : jamais deux à la fois
+VERROU = "vigie-sources-producteur"  # amorçage, rejeu, générateur et effacement : jamais deux à la fois
 
 # Colonnes écrites (unite_activite, présente dans les changements préparés, n'existe pas dans la table).
 COLONNES = {
@@ -54,7 +54,13 @@ class Effacement:
 
 
 class EmployeInconnu(LookupError):
-    pass
+    """Identifiant absent du coffre. Le message ne cite que le début de l'empreinte du registre, jamais l'identifiant :
+    il finit dans les journaux."""
+
+
+def debut_empreinte(empreinte: str) -> str:
+    """Douze premiers caractères de l'empreinte HMAC : de quoi rapprocher deux messages, rien pour retrouver la personne."""
+    return empreinte[:12]
 
 
 class BaseRh:
@@ -177,7 +183,7 @@ class BaseRh:
             curseur.execute("SELECT employe_pseudo FROM coffre.identites WHERE id_employe = %s", (id_employe,))
             ligne = curseur.fetchone()
             if ligne is None:
-                raise EmployeInconnu(f"{id_employe} n'a pas de clé dans le coffre")
+                raise EmployeInconnu(f"employé absent du coffre (empreinte {debut_empreinte(empreinte)}…)")
             curseur.execute("INSERT INTO coffre.effacements (id_demande, employe_pseudo, empreinte_id) VALUES (%s, %s, %s)",
                             (id_demande, ligne[0], empreinte))
             curseur.execute("DELETE FROM coffre.identites WHERE id_employe = %s", (id_employe,))

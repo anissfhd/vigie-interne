@@ -14,7 +14,7 @@ from pathlib import Path
 
 import fabrique
 from vigie import pseudo
-from vigie.sources.base_rh import CLES, INCONNU, VERROU, Effacement, EmployeInconnu, Modifie
+from vigie.sources.base_rh import CLES, INCONNU, VERROU, Effacement, EmployeInconnu, Modifie, debut_empreinte
 
 
 def copie_du_jeu() -> Path:
@@ -84,8 +84,8 @@ class FausseBase:
         if empreinte in self.registre:
             demande, nom = self.registre[empreinte]
             return Effacement(nom, demande, False)
-        if id_employe not in self.cles:
-            raise EmployeInconnu(id_employe)
+        if id_employe not in self.cles:  # même message que BaseRh : jamais l'identifiant
+            raise EmployeInconnu(f"employé absent du coffre (empreinte {debut_empreinte(empreinte)}…)")
         nom = self.cles.pop(id_employe)[0]
         self.registre[empreinte] = (id_demande, nom)
         modifies = []

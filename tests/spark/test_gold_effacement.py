@@ -1,18 +1,25 @@
-"""Effacement côté Spark, puis maintenance du lac, avec le registre (base rh) et la base analytics du workflow Essais.
+"""Effacement côté Spark, puis maintenance du lac, avec le registre (base rh), la base analytics et le Kafka du workflow.
 
 Effacement : une personne du jeu fictif, coupable d'un incident, est inscrite au registre. Chaque table du lac qui porte
 un pseudonyme reçoit des lignes pour elle et pour un autre employé ; Bronze RH reçoit des messages où leurs identifiants
-sont en clair. Après le travail, plus aucune ligne ni aucun fichier ne contient la personne, l'autre employé est intact,
-et une seconde exécution ne change rien.
+sont en clair, dont une suppression arrivée par un topic CDC propre à l'essai. Le travail refuse de partir tant qu'un flux
+tourne, que Silver n'a pas lu tout Bronze (effacement immédiat) ou que Bronze n'a pas copié la fin du topic CDC. Après le
+travail, plus aucune ligne ni aucun fichier ne contient la personne, l'autre employé est intact, les points de reprise de
+la requête score sont supprimés, et une seconde exécution ne change rien.
 
 Maintenance : un petit lac où quelques lignes dépassent leur durée de conservation. VIGIE_PURGE=compter les compte,
 VIGIE_PURGE=appliquer les supprime ; OPTIMIZE regroupe les petits fichiers et VACUUM retire ceux qui ne servent plus.
 """
+import contextlib
+import io
 import json
 import os
+import shutil
 import unittest
+import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from unittest import mock
 
 os.environ["VIGIE_SUIVI"] = os.environ.get("VIGIE_SUIVI", "oui") if os.environ.get("VIGIE_PG_HOTE") else "non"
 
@@ -23,8 +30,8 @@ from pyspark.sql import types as T  # noqa: E402
 import fabrique  # noqa: E402
 from vigie import config  # noqa: E402
 from vigie.pseudo import empreinte_registre  # noqa: E402
+from vigie.traitements import bronze, effacement, gold, maintenance, silver  # noqa: E402
 from vigie.traitements import commun as c  # noqa: E402
-from vigie.traitements import effacement, gold, maintenance  # noqa: E402
 from vigie.traitements.schemas import TABLES  # noqa: E402
 
 AVEC_PG = config.suivi_actif()
@@ -84,6 +91,35 @@ def mesures(lac: Path, nom: str) -> dict:
     return json.loads((lac / "preuves" / "mesures" / f"{nom}.json").read_text(encoding="utf-8"))
 
 
+def produire(topic: str, cle: dict, valeur: dict) -> None:
+    """Un message Debezium (JSON sans schéma, clé en clair), livré avant de rendre la main."""
+    from confluent_kafka import Producer
+
+    producteur = Producer({"bootstrap.servers": config.kafka(), "enable.idempotence": True, "message.timeout.ms": 60000})
+    producteur.produce(topic, key=json.dumps(cle).encode(), value=json.dumps(valeur).encode())
+    if producteur.flush(60):
+        raise AssertionError(f"message non livré à {topic}")
+
+
+def lancer(options: list[str]) -> tuple[int, str]:
+    """(code, ce que le travail a écrit) d'un effacement."""
+    sortie = io.StringIO()
+    with contextlib.redirect_stdout(sortie):
+        code = effacement.main(options)
+    print(sortie.getvalue(), end="")
+    return code, sortie.getvalue()
+
+
+def faux_point_score(reglage: str) -> Path:
+    """Point de reprise de la requête score, comme après un premier lot : son état garderait la personne effacée."""
+    point = Path(c.point_reprise("score", reglage))
+    for nom, contenu in (("metadata", json.dumps({"id": f"essai-effacement-{reglage}"})), ("offsets/0", "v1"),
+                         ("commits/0", "v1"), ("vigie_amorce.json", "{}")):
+        (point / nom).parent.mkdir(parents=True, exist_ok=True)
+        (point / nom).write_text(contenu, encoding="utf-8")
+    return point
+
+
 @unittest.skipUnless(AVEC_PG, "PostgreSQL du workflow Essais absent : le registre des effacements y est")
 class TestEffacement(unittest.TestCase):
     @classmethod
@@ -116,6 +152,22 @@ class TestEffacement(unittest.TestCase):
         ajouter(spark, "bronze", "postes", [
             {"kafka_cle": f"PC-{n}", "valeur": json.dumps({"id_poste": f"PC-{n}", "id_employe_attribue": i}).encode()}
             for n, i in enumerate((cls.cible_id, cls.autre_id))])
+        # Topic CDC propre à l'essai, copié par la vraie requête bronze_cdc (availableNow) : un premier message, d'un
+        # employé qui n'est ni l'un ni l'autre, est déjà dans Bronze.
+        from confluent_kafka.admin import AdminClient, NewTopic
+
+        cls.topic_cdc = f"essai.effacement.{uuid.uuid4().hex[:10]}.employes"
+        administration = AdminClient({"bootstrap.servers": config.kafka()})
+        for futur in administration.create_topics([NewTopic(cls.topic_cdc, num_partitions=1, replication_factor=1)],
+                                                  operation_timeout=30).values():
+            futur.result(60)
+        cls.addClassCleanup(lambda: [f.result(60) for f in administration.delete_topics([cls.topic_cdc], operation_timeout=30).values()])
+        correctif = mock.patch.dict(bronze.FLUX, {effacement.REQUETE_CDC: ((cls.topic_cdc,), "cdc_rh")})
+        correctif.start()
+        cls.addClassCleanup(correctif.stop)
+        produire(cls.topic_cdc, {"id_employe": "ZZZ9999"}, {"op": "u", "after": {"id_employe": "ZZZ9999", "fonction": "Salesman"}})
+        assert bronze.copier(spark, effacement.REQUETE_CDC)
+        cls.points_score = [faux_point_score(r) for r in ("v1", "v2")]
         dim = gold.dim_employe(c.lire(spark, "silver", "employes"))
         c.ecrire(dim, "gold", "dim_employe")
         cles = {p: [r["employe_sk"] for r in dim.where(F.col("employe_pseudo") == p).collect()] for p in deux}
@@ -167,19 +219,57 @@ class TestEffacement(unittest.TestCase):
         comptes["silver.postes", "v1", "toutes"] = c.lire(spark, "silver", "postes").count()
         return comptes
 
+    def verifier_rien_n_a_change(self):
+        self.assertEqual(self.compter_tout(), self.avant)
+        self.assertTrue(all(point.is_dir() for point in self.points_score))
+
     def test_a_immediat_refuse_si_un_flux_tourne(self):
         flux_actif()
         try:
-            self.assertEqual(effacement.main(["--immediat"]), 2)
+            self.assertEqual(lancer(["--immediat"])[0], 2)
         finally:
             flux_arrete()
-        self.assertEqual(self.compter_tout(), self.avant)
+        self.verifier_rien_n_a_change()
 
-    def test_b_plus_rien_de_la_personne(self):
+    def test_b_immediat_refuse_si_silver_n_a_pas_tout_lu(self):
+        """silver_activites (v2) a déjà servi mais n'a pas lu bronze.activites : un VACUUM sans délai lui retirerait des
+        fichiers. Le refus dit quel travail lancer d'abord ; l'effacement à 7 jours, lui, n'en dépend pas."""
+        point = Path(silver.point_de_reprise("silver_activites", "v2", "bronze"))
+        (point / "offsets").mkdir(parents=True)
+        (point / "metadata").write_text(json.dumps({"id": f"essai-effacement-{uuid.uuid4().hex}"}), encoding="utf-8")
+        (point / "offsets" / "0").write_text("v1", encoding="utf-8")
+        try:
+            code, sortie = lancer(["--immediat"])
+        finally:
+            shutil.rmtree(point)
+        self.assertEqual(code, 2)
+        self.assertIn("silver_activites (v2) : 2 message(s)", sortie)
+        self.assertIn("« ./vigie.sh travail silver reglage=v2 »", sortie)
+        self.verifier_rien_n_a_change()
+
+    def test_c_refuse_tant_que_bronze_n_a_pas_copie_le_cdc(self):
+        """La suppression portée par Debezium est dans le topic CDC mais pas encore dans Bronze : copiée après la purge,
+        elle resterait dans bronze.cdc_rh avec l'identifiant en clair. Aucun des deux modes ne part, et le message ne
+        cite que le topic et le nombre de messages."""
+        produire(self.topic_cdc, {"id_employe": self.cible_id}, {"op": "d", "before": {"id_employe": self.cible_id}, "after": None})
+        for options in ([], ["--immediat"]):
+            with self.subTest(options=options):
+                code, sortie = lancer(options)
+                self.assertEqual(code, 2)
+                self.assertIn(f"{self.topic_cdc}|0 : 1 message(s)", sortie)
+                self.assertIn("« ./vigie.sh travail bronze »", sortie)
+                self.assertFalse(self.cible_id in sortie, "identifiant en clair dans la sortie")
+        self.verifier_rien_n_a_change()
+        self.assertTrue(bronze.copier(self.spark, effacement.REQUETE_CDC))
+        type(self).avant = self.compter_tout()  # la suppression copiée porte l'identifiant en clair : à purger aussi
+        self.assertEqual(self.avant["bronze.cdc_rh", "v1", "cible"], 2)
+
+    def test_d_plus_rien_de_la_personne(self):
         for (table, _, qui), n in self.avant.items():
             if qui == "cible":
                 self.assertGreater(n, 0, f"{table} : la personne doit y être avant l'effacement")
-        self.assertEqual(effacement.main(["--immediat"]), 0)
+        code, sortie = lancer(["--immediat"])
+        self.assertEqual(code, 0)
         apres = self.compter_tout()
         for cle, n in self.avant.items():  # silver.postes : le titulaire devient NULL, le poste reste (compté dans « toutes »)
             self.assertEqual(apres[cle], 0 if cle[2] == "cible" else n, cle)
@@ -191,6 +281,12 @@ class TestEffacement(unittest.TestCase):
         self.assertEqual((m["effacement_nb_alertes_publiees"], m["effacement_bronze_rh"]), (1, 1))
         self.assertEqual(c.executer("analytics", "SELECT employe_pseudo FROM public.alertes WHERE id_alerte = ANY(%s)",
                                     (self.publiees,)), [(self.autre,)])
+        # L'état de la requête score gardait la personne : ses deux points de reprise sont partis, elle repartira de
+        # gold.profils, déjà purgé.
+        self.assertFalse(any(point.exists() for point in self.points_score))
+        self.assertEqual(m["effacement_nb_points_score_supprimes"], 2)
+        self.assertNotIn("l'arrêter, supprimer", sortie)
+        self.assertFalse(self.cible_id in sortie, "identifiant en clair dans la sortie")
         self.verifier_fichiers()
 
     def verifier_fichiers(self):
@@ -226,15 +322,27 @@ class TestEffacement(unittest.TestCase):
                         self.assertFalse(any(x in texte for x in cherches), relatif)
         self.assertGreater(vus, 20)
 
-    def test_c_une_seconde_fois_ne_change_rien(self):
+    def test_e_une_seconde_fois_ne_change_rien(self):
+        """Seconde exécution, à 7 jours : rien de plus à supprimer. Bronze a bien tout copié, même si la purge a retiré le
+        dernier message du topic CDC (lu dans le point de reprise de bronze_cdc). Le flux tient le point de reprise de
+        score (v1) : il reste, et le travail dit comment le supprimer à la main."""
         avant = self.compter_tout()
-        self.assertEqual(effacement.main([]), 0)
+        point = faux_point_score("v1")
+        try:
+            with c.verrou("score"):  # comme le flux continu, qui le tient pendant toute la vie de la requête
+                code, sortie = lancer([])
+            self.assertEqual(code, 0)
+            self.assertTrue(point.is_dir())
+            self.assertIn(f"l'arrêter, supprimer {c.point_reprise('score', 'v1')}", sortie)
+        finally:
+            shutil.rmtree(point, ignore_errors=True)
         self.assertEqual(self.compter_tout(), avant)
         m = mesures(self.lac, "effacement")
         self.assertEqual((m["effacement_nb_lignes"], m["effacement_nb_postes_liberes"], m["effacement_nb_alertes_publiees"],
                           m["effacement_nb_restantes"], m["effacement_retention_heures"]), (0, 0, 0, 0, 168))
+        self.assertEqual(m["effacement_nb_points_score_supprimes"], 0)
 
-    def test_d_consignes_pour_le_flux(self):
+    def test_f_consignes_pour_le_flux(self):
         consignes = effacement.consignes_flux()
         self.assertEqual(len(consignes), 2)
         self.assertIn(c.point_reprise("score", "v1"), consignes[0])

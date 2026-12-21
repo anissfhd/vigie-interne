@@ -4,11 +4,15 @@ durées de conservation et colonnes publiées face au DDL de la base analytics.
 pyspark n'est pas installé dans l'essai Python pur : le temps d'importer un module de traitement, ses modules sont
 remplacés par des objets vides. Seules des fonctions qui n'appellent pas Spark sont essayées ici.
 """
+import contextlib
 import csv
 import importlib
+import json
 import random
 import re
+import shutil
 import sys
+import tempfile
 import unittest
 from collections import defaultdict
 from datetime import date
@@ -231,6 +235,115 @@ class TestConservation(unittest.TestCase):
         with mock.patch.dict("os.environ", {"VIGIE_PURGE": "tout"}):
             with self.assertRaises(RuntimeError):
                 maintenance.mode_purge()
+
+
+class TestVacuumCourt(unittest.TestCase):
+    """Conditions d'un VACUUM sous 7 jours (maintenance à 0 h, effacement immédiat), dans ce qui se calcule sans Spark."""
+
+    def test_messages_en_attente(self):
+        self.assertEqual(maintenance.en_attente({"a|0": 10, "a|1": 5, "a|2": 3}, {"a|0": 7, "a|2": 9}), 3 + 5)
+        self.assertEqual(maintenance.en_attente({"a|0": 10}, {"a|0": 10}), 0)
+
+    def test_ordre_des_travaux_silver(self):
+        motif = maintenance.ordre_silver({("silver_activites", "v2"): 3, ("silver_rh", "v1"): 2})
+        self.assertIn("silver_activites (v2) : 3 message(s)", motif)
+        self.assertIn("silver_rh : 2 message(s)", motif)
+        self.assertIn("« ./vigie.sh travail silver reglage=v2 »", motif)
+        self.assertNotIn("reglage=v1", motif)
+        self.assertIn("« ./vigie.sh travail silver »", maintenance.ordre_silver({("silver_postes", "v1"): 1}))
+
+    def test_verrous_de_chaque_point_de_reprise(self):
+        """Noms pris par le flux, les travaux bronze et silver et le rattrapage de score : tous sont tenus pendant le VACUUM."""
+        self.assertEqual(set(maintenance.verrous_des_flux()), {
+            "bronze_activites", "bronze_cdc", "bronze_postes", "silver_rh", "silver_postes", "silver_activites",
+            "silver_activites_v2", "score", "score_v2"})
+
+    def test_point_de_reprise_deja_lance(self):
+        with tempfile.TemporaryDirectory() as dossier:
+            point = Path(dossier)
+            self.assertFalse(maintenance.deja_lance(point))
+            (point / "offsets").mkdir()
+            (point / "offsets" / ".0.crc").write_text("", encoding="utf-8")
+            self.assertFalse(maintenance.deja_lance(point))
+            (point / "offsets" / "0").write_text("v1", encoding="utf-8")
+            self.assertTrue(maintenance.deja_lance(point))
+
+
+class TestEffacementSansSpark(unittest.TestCase):
+    """Briques de l'effacement sans Spark ni Kafka : points de reprise lus ou supprimés, messages que Bronze n'a pas copiés."""
+
+    def setUp(self):
+        self.dossier = Path(tempfile.mkdtemp(prefix="vigie_points_"))
+        self.addCleanup(shutil.rmtree, self.dossier, True)
+        environnement = mock.patch.dict("os.environ", {"VIGIE_POINTS": str(self.dossier), "VIGIE_SUIVI": "non"})
+        environnement.start()
+        self.addCleanup(environnement.stop)
+
+    @staticmethod
+    def ecrire(fichier: Path, texte: str = "") -> None:
+        fichier.parent.mkdir(parents=True, exist_ok=True)
+        fichier.write_text(texte, encoding="utf-8")
+
+    def points_score(self) -> None:
+        for reglage in ("v1", "v2"):
+            self.ecrire(Path(effacement.c.point_reprise("score", reglage)) / "offsets" / "0", "v1")
+
+    def test_positions_du_dernier_lot_valide(self):
+        point = self.dossier / "bronze_cdc"
+        reglages = json.dumps({"batchWatermarkMs": 0, "batchTimestampMs": 1, "conf": {"spark.sql.shuffle.partitions": "4"}})
+        for numero, fin in ((0, 3), (1, 5), (2, 9)):
+            sources = json.dumps({"essai.employes": {"0": fin}, "essai.habilitations": {"0": numero}})
+            self.ecrire(point / "offsets" / str(numero), "\n".join(["v1", reglages, sources]))
+        for numero in (0, 1):
+            self.ecrire(point / "commits" / str(numero), "v1\n{}")
+            self.ecrire(point / "commits" / f".{numero}.crc")
+        # Le lot 2 est prévu mais pas encore validé : ses positions ne comptent pas.
+        self.assertEqual(effacement.positions_validees(point), {"essai.employes|0": 5, "essai.habilitations|0": 1})
+        self.assertEqual(effacement.positions_validees(self.dossier / "absent"), {})
+
+    def test_sources_sans_positions_kafka_ignorees(self):
+        point = self.dossier / "autre"
+        delta = json.dumps({"sourceVersion": 1, "reservoirId": "x", "reservoirVersion": 3, "index": -1, "isStartingVersion": False})
+        self.ecrire(point / "offsets" / "0", "\n".join(["v1", "{}", "-", delta, json.dumps({"essai.postes": {"0": 4}})]))
+        self.ecrire(point / "commits" / "0", "v1\n{}")
+        self.assertEqual(effacement.positions_validees(point), {"essai.postes|0": 4})
+
+    def test_messages_que_bronze_n_a_pas_copies(self):
+        bornes = {"t|0": (0, 5), "t|1": (3, 3), "t|2": (10, 12), "t|3": (0, 4)}
+        atteintes = {"t|0": 5, "t|2": 4, "t|3": 1}
+        # t|2 : les positions 4 à 9 sont parties avec la rétention du topic, seules 10 et 11 manquent.
+        self.assertEqual(effacement.non_copies(bornes, atteintes), {"t|2": 2, "t|3": 3})
+        self.assertEqual(effacement.non_copies({}, atteintes), {})
+
+    def test_points_de_reprise_du_score_supprimes(self):
+        self.points_score()
+        supprimes, consignes, echecs = effacement.oublier_score(tenus=False)
+        self.assertEqual(supprimes, [str(self.dossier / "score"), str(self.dossier / "score_v2")])
+        self.assertEqual((consignes, echecs), ([], []))
+        self.assertEqual(list(self.dossier.iterdir()), [])
+        self.assertEqual(effacement.oublier_score(tenus=False), ([], [], []))  # plus rien à supprimer
+
+    def test_point_tenu_par_le_flux_garde_avec_sa_consigne(self):
+        self.points_score()
+
+        @contextlib.contextmanager
+        def verrou(nom):
+            if nom == "score":
+                raise effacement.c.Occupe(nom)
+            yield
+
+        with mock.patch.object(effacement.c, "verrou", verrou):
+            supprimes, consignes, echecs = effacement.oublier_score(tenus=False)
+        self.assertEqual(supprimes, [str(self.dossier / "score_v2")])
+        self.assertEqual(len(consignes), 1)
+        self.assertIn(effacement.c.point_reprise("score", "v1"), consignes[0])
+        self.assertTrue((self.dossier / "score" / "offsets" / "0").exists())
+        self.assertEqual(echecs, [])
+
+    def test_verrous_deja_tenus_par_l_effacement_immediat(self):
+        self.points_score()
+        with mock.patch.object(effacement.c, "verrou", side_effect=AssertionError("verrou pris une seconde fois")):
+            self.assertEqual(len(effacement.oublier_score(tenus=True)[0]), 2)
 
 
 class TestPublication(unittest.TestCase):
