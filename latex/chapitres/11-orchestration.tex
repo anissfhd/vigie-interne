@@ -133,6 +133,9 @@ variables, schéma de poids, session. Quatre fichiers l'accompagnent : le décou
 (\code{decoupage.json}), la courbe précision-rappel de la validation, l'importance des variables et la décision de mise
 en service. L'alias \code{champion} désigne le dernier modèle promu, en service dès que son réglage l'est ; l'alias
 \code{candidat}, le meilleur modèle de la dernière session, avec la décision prise à son sujet, que lit la bascule.
+Quand la bascule met en service un candidat refusé face au champion, comme dans l'exécution complète
+(\cref{sec-r2-promotion}), l'alias \code{champion} reste sur le modèle de l'ancien réglage, qui n'est plus en
+service.
 Les lectures du test sont des exécutions à part, qui
 reçoivent l'étiquette \code{test_lu_le} : on peut compter les lectures (\cref{sec-r2-test-unique}). MLflow~3.1.4 range
 ces fichiers directement dans MinIO, sans les faire transiter par son serveur.
