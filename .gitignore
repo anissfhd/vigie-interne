@@ -4,8 +4,10 @@ donnees/
 
 # Jeu d'essai fictif et fichiers préparés : recréés par les programmes
 
-# Secrets et configuration locale
+# Secrets et configuration locale. « initialiser » écrit d'abord .env.nouveau, qui porte déjà tous les secrets.
 .env
+.env.*
+!.env.exemple
 
 # Python
 __pycache__/

@@ -5,6 +5,7 @@ import io
 import os
 import socket
 import threading
+import time
 import unittest
 from unittest import mock
 
@@ -44,6 +45,32 @@ class Codes(unittest.TestCase):
         cles = {travail.cle_manuelle("silver") for _ in range(20)}
         self.assertEqual(len(cles), 20)
         self.assertTrue(all(c.startswith("manuel|silver|") for c in cles))
+
+    def suivre_avec(self, etats: list[dict], marge_s: float) -> dict:
+        """Suivi contre un faux lanceur qui rend ces états l'un après l'autre (le dernier ensuite) et un journal vide."""
+        client = travail.Client("http://127.0.0.1:9", "j" * 40, pause=0.01, dire=lambda _: None)
+        suite = iter(etats)
+        dernier = {}
+
+        def etat(_ident):
+            dernier.update(next(suite, dernier))
+            return dict(dernier)
+
+        with mock.patch.object(client, "etat", etat), mock.patch.object(client, "morceau", return_value=(b"", 0, 0)):
+            return client.suivre("0123456789ab", ecrire=lambda _: None, marge_s=marge_s)
+
+    def test_suivi_borne_par_la_duree_maximale(self):
+        """Un travail encore « en_cours » bien après sa durée maximale : lanceur bloqué, le suivi s'arrête."""
+        bloque = {"id": "0123456789ab", "travail": "bronze", "etat": "en_cours", "limite_min": 0.001}
+        debut = time.monotonic()
+        with self.assertRaisesRegex(travail.Injoignable, r"bronze \(0123456789ab\) toujours en cours"):
+            self.suivre_avec([bloque], marge_s=0.1)
+        self.assertLess(time.monotonic() - debut, 10)
+
+    def test_suivi_sans_duree_connue_attend_la_fin(self):
+        etats = [{"id": "0123456789ab", "travail": "bronze", "etat": "en_cours"}] * 5
+        etats.append({"id": "0123456789ab", "travail": "bronze", "etat": "reussi", "code_retour": 0})
+        self.assertEqual(self.suivre_avec(etats, marge_s=0)["etat"], "reussi")
 
 
 @unittest.skipUnless(essai.python_ok(), "Python introuvable pour lancer les faux travaux")

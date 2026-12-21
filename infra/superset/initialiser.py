@@ -4,7 +4,9 @@
 2. paquet de graphiques.yml vérifié, puis importé sans passer par le réseau : base analytics (rôle vigie_lecture, mot de
    passe VIGIE_PG_LECTURE_MDP), jeux de données, graphiques et tableau de bord ;
 3. rôles vigie_pilotage et vigie_analyste refaits à partir de Gamma, avec le droit de lire leurs seuls jeux de données ;
-4. contrôle final : la connexion à analytics répond et le tableau de bord porte tous ses graphiques.
+4. compte « pilotage » créé (ou remis) avec le seul rôle vigie_pilotage : les captures d'écran du jeu cert passent par
+   lui (comptes.py), et la partie « Examen des alertes » y reste vide ;
+5. contrôle final : la connexion à analytics répond et le tableau de bord porte tous ses graphiques.
 
 Relancé à chaque démarrage : les UUID sont calculés à partir des noms, l'import met donc à jour au lieu de dupliquer.
 Toute erreur arrête le conteneur avec un message : un Superset sans ses tableaux ne doit pas passer pour prêt.
@@ -16,7 +18,8 @@ import sys
 import traceback
 import uuid
 
-import paquet  # même dossier (/app/vigie)
+import comptes  # même dossier (/app/vigie)
+import paquet
 
 
 def administrateur(sm):
@@ -67,6 +70,33 @@ def roles(db, sm, definition: dict, jeux: dict) -> None:
     db.session.commit()
 
 
+def compte_pilotage(sm):
+    """Compte « pilotage » avec le seul rôle vigie_pilotage. Son rôle et son mot de passe (dérivé de MDP_SUPERSET_WEB)
+    sont remis à chaque démarrage : un rôle ajouté à la main dans l'interface ne survit pas."""
+    nom, mdp = comptes.COMPTE_PILOTAGE, comptes.mot_de_passe_pilotage(os.environ["MDP_SUPERSET_WEB"])
+    if os.environ.get("ADMIN_WEB", "").lower() == nom:  # Superset ne distingue pas les majuscules dans les noms
+        raise RuntimeError(f"ADMIN_WEB vaut « {nom} », le nom du compte des captures : choisir un autre nom dans .env")
+    role = sm.find_role(comptes.ROLE_PILOTAGE)
+    if role is None:
+        raise RuntimeError(f"rôle {comptes.ROLE_PILOTAGE} absent : compte {nom} non créé")
+    utilisateur = sm.find_user(username=nom)
+    if utilisateur is None:
+        if not sm.add_user(nom, "Pilotage", "VigieInterne", f"{nom}@vigie.invalid", role, password=mdp):
+            raise RuntimeError(f"compte {nom} non créé")
+    else:
+        utilisateur.roles, utilisateur.active = [role], True
+        if sm.update_user(utilisateur) is False:  # Flask-AppBuilder rend False quand l'enregistrement échoue
+            raise RuntimeError(f"compte {nom} : rôle non enregistré")
+        sm.reset_password(utilisateur.id, mdp)
+    # Relu dans la base : c'est ce compte-là qui fera les captures.
+    utilisateur = sm.find_user(username=nom)
+    roles = sorted(r.name for r in utilisateur.roles) if utilisateur is not None else []
+    if roles != [comptes.ROLE_PILOTAGE] or not utilisateur.active:
+        raise RuntimeError(f"compte {nom} : rôles {roles} au lieu de {comptes.ROLE_PILOTAGE} seul, ou compte inactif")
+    print(f"superset : compte {nom} prêt (rôle {comptes.ROLE_PILOTAGE} seul, aucun pseudonyme visible)", flush=True)
+    return utilisateur
+
+
 def controler(db, definition: dict) -> None:
     import sqlalchemy
 
@@ -107,6 +137,7 @@ def main() -> int:
             importer(contenu)
             db.session.commit()
             roles(db, security_manager, definition, jeux_par_table(db, definition))
+            compte_pilotage(security_manager)
             controler(db, definition)
         except Exception:  # noqa: BLE001 - message complet dans le journal du conteneur, puis arrêt
             traceback.print_exc()
