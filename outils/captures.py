@@ -30,6 +30,7 @@ if str(RACINE / "infra" / "superset") not in sys.path:
 import comptes  # noqa: E402 - infra/superset/comptes.py, partagé avec le conteneur Superset
 
 TAILLE = {"width": 1600, "height": 1000}
+HAUTEUR_MAX = 4000  # px : au-delà, une capture de Grafana serait illisible dans le rapport
 
 
 def lire_env(chemin: Path) -> dict[str, str]:
@@ -91,10 +92,31 @@ def superset(page, env, sortie: Path, jeu: str = "cert") -> list[str]:
 ECRAN_CONNEXION_GRAFANA = "input[name=user] >> visible=true"
 
 
+def hauteur_tableau(definition: dict) -> int:
+    """Hauteur de fenêtre qui montre tout un tableau de Grafana sans défiler : une ligne de sa grille fait 30 px, plus
+    8 px de marge, et le haut de la page en mode kiosque environ 70 px. Bornée pour rester une image raisonnable."""
+    bas = max((p["gridPos"]["y"] + p["gridPos"]["h"] for p in definition.get("panels", []) if "gridPos" in p), default=0)
+    return min(max(bas * 38 + 120, TAILLE["height"]), HAUTEUR_MAX)
+
+
+def panneaux_absents(page, titres: list[str], delai_s: float = 90, pas_s: float = 2) -> list[str]:
+    """Titres de panneaux encore invisibles au bout du délai : un panneau dessiné montre au moins son titre."""
+    fin = time.monotonic() + delai_s
+    while True:
+        absents = [t for t in titres if not page.locator(f"text={json.dumps(t)} >> visible=true").count()]
+        if not absents or time.monotonic() >= fin:
+            return absents
+        time.sleep(pas_s)
+
+
 def grafana(page, env, sortie: Path) -> list[str]:
-    """Tableaux de bord de Grafana. La liste vient de l'API (identifiants de l'administrateur) ; le navigateur se
-    connecte d'abord par le formulaire de Grafana (champs user et password), sinon chaque page montrerait l'écran de
-    connexion. Une page qui le montre encore n'est jamais enregistrée."""
+    """Tableaux de bord de Grafana. La liste et les titres des panneaux viennent de l'API (identifiants de
+    l'administrateur) ; le navigateur se connecte d'abord par le formulaire de Grafana (champs user et password), sinon
+    chaque page montrerait l'écran de connexion. Une page qui le montre encore n'est jamais enregistrée.
+    Grafana ne dessine un panneau que lorsqu'il entre dans la fenêtre, et le redessine quand elle change de taille : une
+    capture « pleine page » agrandit la fenêtre au dernier moment et prend des panneaux vides. La fenêtre a donc dès le
+    départ la hauteur de tout le tableau, la capture se fait sans agrandissement, et seulement quand le titre de chaque
+    panneau est visible ; sinon un second essai sans le mode kiosque, puis une erreur, jamais une image vide."""
     base, faites = "http://127.0.0.1:3000", []
     auth = (env["ADMIN_WEB"], env["MDP_GRAFANA_WEB"])
     page.goto(base + "/login", wait_until="domcontentloaded")
@@ -103,12 +125,29 @@ def grafana(page, env, sortie: Path) -> list[str]:
     page.press("input[name=password]", "Enter")
     attendre(page, 3)
     for tableau in requests.get(base + "/api/search?type=dash-db", auth=auth, timeout=30).json():
-        page.goto(f"{base}{tableau['url']}?orgId=1&kiosk&from=now-6h&to=now", wait_until="domcontentloaded")
-        attendre(page, 12)
-        if page.locator(ECRAN_CONNEXION_GRAFANA).count():
-            raise RuntimeError("Grafana montre son écran de connexion : connexion refusée, aucune capture")
+        definition = requests.get(f"{base}/api/dashboards/uid/{tableau['uid']}", auth=auth, timeout=30).json()["dashboard"]
+        titres = [p["title"] for p in definition.get("panels", []) if p.get("title")]
+        hauteur = hauteur_tableau(definition)
+        page.set_viewport_size({"width": TAILLE["width"], "height": hauteur})
+        absents = titres
+        for mode in ("&kiosk", ""):
+            page.goto(f"{base}{tableau['url']}?orgId=1{mode}&from=now-6h&to=now", wait_until="domcontentloaded")
+            attendre(page, 3)
+            if page.locator(ECRAN_CONNEXION_GRAFANA).count():
+                raise RuntimeError("Grafana montre son écran de connexion : connexion refusée, aucune capture")
+            absents = panneaux_absents(page, titres)
+            if not absents:
+                break
+        if absents:
+            raise RuntimeError(f"{len(absents)} panneau(x) de {tableau['uid']} jamais dessiné(s), dont « {absents[0]} » : "
+                               "aucune capture")
+        page_haute = int(page.evaluate("document.documentElement.scrollHeight") or 0)
+        if hauteur < page_haute <= HAUTEUR_MAX:  # page plus haute que prévu : on agrandit avant, jamais pendant la capture
+            page.set_viewport_size({"width": TAILLE["width"], "height": page_haute})
+            panneaux_absents(page, titres, delai_s=30)
+        attendre(page, 8)  # données des panneaux
         nom = "grafana-" + tableau["uid"]
-        page.screenshot(path=str(sortie / f"{nom}.png"), full_page=True)
+        page.screenshot(path=str(sortie / f"{nom}.png"), full_page=False)
         faites.append(nom)
     return faites
 

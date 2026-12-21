@@ -1,4 +1,5 @@
 """outils/captures.py sans navigateur : compte de Superset selon le jeu, et index.json gardé d'un appel à l'autre."""
+import itertools
 import json
 import tempfile
 import unittest
@@ -346,10 +347,12 @@ class PagesSansConnexion(unittest.TestCase):
 
 class FauxGrafana:
     """Page de Playwright face à un faux Grafana : le formulaire de connexion n'accepte que `mdp` ; tant que la
-    connexion n'est pas faite, chaque page montre l'écran de connexion."""
+    connexion n'est pas faite, chaque page montre l'écran de connexion. Les panneaux ne se dessinent que dans les modes
+    d'adresse de `dessine_en` (« &kiosk » ou « »)."""
 
-    def __init__(self, mdp):
+    def __init__(self, mdp, dessine_en=("&kiosk", "")):
         self.mdp, self.saisies, self.connecte, self.visites, self.images = mdp, {}, False, [], []
+        self.dessine_en, self.tailles, self.pleines_pages = dessine_en, [], []
 
     def goto(self, url, **_):
         self.visites.append(url)
@@ -360,24 +363,42 @@ class FauxGrafana:
     def press(self, champ, touche):
         self.connecte = touche == "Enter" and self.saisies.get("input[name=password]") == self.mdp
 
+    def set_viewport_size(self, taille):
+        self.tailles.append(taille)
+
+    def evaluate(self, _script):
+        return 1744
+
     def locator(self, selecteur):
-        return mock.Mock(count=lambda: 0 if self.connecte or "input[name=user]" not in selecteur else 1)
+        if "input[name=user]" in selecteur:
+            return mock.Mock(count=lambda: 0 if self.connecte else 1)
+        mode = "&kiosk" if "&kiosk" in self.visites[-1] else ""
+        return mock.Mock(count=lambda: 1 if self.connecte and mode in self.dessine_en else 0)
 
     def screenshot(self, path, full_page):
         self.images.append(Path(path).name)
+        self.pleines_pages.append(full_page)
+
+
+def reponse_grafana(url, **_):
+    """API de Grafana : la recherche des tableaux, puis la définition du tableau (deux panneaux, bas de grille à 44)."""
+    if "/api/search" in url:
+        return mock.Mock(json=lambda: [{"uid": "vigie-sante", "url": "/d/vigie-sante/sante"}])
+    panneaux = [{"title": "Flux attendus", "gridPos": {"x": 0, "y": 0, "w": 4, "h": 4}},
+                {"title": "Alertes techniques actives", "gridPos": {"x": 0, "y": 36, "w": 24, "h": 8}}]
+    return mock.Mock(json=lambda: {"dashboard": {"uid": "vigie-sante", "panels": panneaux}})
 
 
 class Grafana(unittest.TestCase):
     ENV = {"ADMIN_WEB": "admin", "MDP_GRAFANA_WEB": "mdp-grafana-des-essais-" + "g" * 20}  # fictif
 
     def setUp(self):
-        attente = mock.patch.object(captures, "attendre")
-        attente.start()
-        self.addCleanup(attente.stop)
-        api = mock.patch.object(captures.requests, "get", return_value=mock.Mock(
-            json=lambda: [{"uid": "vigie-sante", "url": "/d/vigie-sante/sante"}]))
-        self.api = api.start()
-        self.addCleanup(api.stop)
+        for nom, patron in (("attendre", mock.patch.object(captures, "attendre")),
+                            ("sommeil", mock.patch.object(captures.time, "sleep")),
+                            ("montre", mock.patch.object(captures.time, "monotonic", side_effect=itertools.count(0, 10))),
+                            ("api", mock.patch.object(captures.requests, "get", side_effect=reponse_grafana))):
+            setattr(self, nom, patron.start())
+            self.addCleanup(patron.stop)
         dossier = tempfile.TemporaryDirectory()
         self.addCleanup(dossier.cleanup)
         self.sortie = Path(dossier.name)
@@ -389,6 +410,29 @@ class Grafana(unittest.TestCase):
         self.assertEqual(page.saisies["input[name=user]"], "admin")
         self.assertTrue(page.visites[1].startswith("http://127.0.0.1:3000/d/vigie-sante/sante?orgId=1&kiosk"))
         self.assertEqual(page.images, ["grafana-vigie-sante.png"])
+
+    def test_fenetre_haute_des_le_depart_et_capture_sans_agrandissement(self):
+        page = FauxGrafana(self.ENV["MDP_GRAFANA_WEB"])
+        captures.grafana(page, self.ENV, self.sortie)
+        self.assertEqual(page.tailles[0], {"width": 1600, "height": 44 * 38 + 120})
+        self.assertEqual(page.pleines_pages, [False])
+        self.assertEqual(len(page.visites), 2, "panneaux dessinés au premier essai : une seule visite du tableau")
+
+    def test_second_essai_sans_le_mode_kiosque(self):
+        page = FauxGrafana(self.ENV["MDP_GRAFANA_WEB"], dessine_en=("",))
+        self.assertEqual(captures.grafana(page, self.ENV, self.sortie), ["grafana-vigie-sante"])
+        self.assertIn("&kiosk", page.visites[1])
+        self.assertNotIn("kiosk", page.visites[2])
+
+    def test_panneaux_jamais_dessines_aucune_image(self):
+        page = FauxGrafana(self.ENV["MDP_GRAFANA_WEB"], dessine_en=())
+        with self.assertRaisesRegex(RuntimeError, "2 panneau\\(x\\) de vigie-sante jamais dessiné"):
+            captures.grafana(page, self.ENV, self.sortie)
+        self.assertEqual(page.images, [])
+
+    def test_hauteur_bornee(self):
+        self.assertEqual(captures.hauteur_tableau({"panels": []}), 1000)
+        self.assertEqual(captures.hauteur_tableau({"panels": [{"gridPos": {"y": 500, "h": 8}}]}), captures.HAUTEUR_MAX)
 
     def test_ecran_de_connexion_jamais_enregistre(self):
         page = FauxGrafana("un autre mot de passe")
