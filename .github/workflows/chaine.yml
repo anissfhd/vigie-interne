@@ -14,11 +14,13 @@ on:
       jusqu_a:
         description: "Dernière étape à exécuter (1 à 9), ou fin"
         default: fin
+  # Un push sur chaine/essai lance le jeu fictif, un push sur chaine/cert le jeu CERT (sans passer par la branche main,
+  # où workflow_dispatch exige que ce fichier existe).
   push:
-    branches: ["chaine/essai"]
+    branches: ["chaine/essai", "chaine/cert"]
 
 concurrency:
-  group: chaine-${{ inputs.jeu || 'essai' }}
+  group: chaine-${{ inputs.jeu || (github.ref_name == 'chaine/cert' && 'cert') || 'essai' }}
   cancel-in-progress: false
 
 permissions:
@@ -29,7 +31,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 355
     env:
-      JEU: ${{ inputs.jeu || 'essai' }}
+      JEU: ${{ inputs.jeu || (github.ref_name == 'chaine/cert' && 'cert') || 'essai' }}
       JUSQU_A: ${{ inputs.jusqu_a || 'fin' }}
     steps:
       - uses: actions/checkout@v7
