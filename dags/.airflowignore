@@ -1,0 +1,3 @@
+# Fichiers que le planificateur ne lit pas comme des DAG (expressions regulieres, texte ASCII seulement).
+# vigie_operateurs.py est importe par les DAG : lu seul, il ne donne aucun DAG.
+vigie_operateurs\.py
