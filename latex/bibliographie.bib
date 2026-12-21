@@ -1,15 +1,585 @@
-@misc{lindauer2020,
-  author = {Lindauer, Brian},
-  title  = {Insider Threat Test Dataset},
-  year   = {2020},
-  publisher = {Carnegie Mellon University},
-  doi    = {10.1184/R1/12841247.v1},
-}
+% Bibliographie du rapport et de la présentation de VigieInterne.
+% Toutes les entrées ont été lues et vérifiées (faits et pages notés à part). Clés stables : les chapitres les citent.
+% La clé lindauer2020 reste utilisable : c'est un alias de lindauer2020dataset (champ ids).
 
 @online{fraudstream,
-  author = {El Assassi, Salah Eddine},
-  title  = {emsi-fraudstream : plateforme de détection de fraude bancaire},
-  url    = {https://github.com/SalahAssassi/emsi-fraudstream},
+  author  = {El Assassi, Salah Eddine},
+  title   = {emsi-fraudstream : plateforme de détection de fraude bancaire},
+  url     = {https://github.com/SalahAssassi/emsi-fraudstream},
   urldate = {2026-12-20},
-  note   = {Projet consulté pour son architecture ; aucun code repris},
+  note    = {Projet réalisé pour le même module (EMSI, 5IIR, « Processus décisionnel Big Data », 2026), présenté par son auteur comme en construction. Consulté pour son architecture ; aucun code ni texte repris}
+}
+
+@report{sei2022csg7,
+  author      = {{CERT National Insider Threat Center}},
+  title       = {Common Sense Guide to Mitigating Insider Threats, Seventh Edition},
+  type        = {Guide},
+  institution = {Software Engineering Institute, Carnegie Mellon University},
+  date        = {2022-09-07},
+  url         = {https://www.sei.cmu.edu/library/common-sense-guide-to-mitigating-insider-threats-seventh-edition/},
+  urldate     = {2026-12-20}
+}
+
+@online{cisa_insider,
+  author  = {{Cybersecurity and Infrastructure Security Agency}},
+  title   = {Defining Insider Threats},
+  url     = {https://www.cisa.gov/defining-insider-threats},
+  urldate = {2026-12-20},
+  note    = {Page sans date de publication}
+}
+
+@online{ponemon2026,
+  author  = {{Ponemon-Sullivan Privacy Report}},
+  title   = {2026 Cost of Insider Risks: Global},
+  date    = {2026-05-13},
+  url     = {https://ponemonsullivanreport.com/2026/05/2026-cost-of-insider-risks-globa},
+  urldate = {2026-12-20},
+  note    = {Résumé de la septième étude du Ponemon Institute, parrainée par DTEX}
+}
+
+@report{verizon2026dbir,
+  author      = {{Verizon}},
+  title       = {2026 Data Breach Investigations Report: Public Sector Snapshot},
+  type        = {Rapport},
+  institution = {Verizon},
+  number      = {VZREP2390526},
+  date        = {2026},
+  url         = {https://www.verizon.com/business/resources/reports/2026-dbir-public-sector-snapshot.pdf},
+  urldate     = {2026-12-20}
+}
+
+@inproceedings{glasser2013bridging,
+  author    = {Glasser, Joshua and Lindauer, Brian},
+  title     = {Bridging the Gap: A Pragmatic Approach to Generating Insider Threat Data},
+  booktitle = {2013 {IEEE} Security and Privacy Workshops},
+  publisher = {IEEE},
+  date      = {2013-05},
+  pages     = {98--104},
+  doi       = {10.1109/SPW.2013.37},
+  url       = {https://www.ieee-security.org/TC/SPW2013/papers/data/5017a098.pdf}
+}
+
+@dataset{lindauer2020dataset,
+  ids       = {lindauer2020},
+  author    = {Lindauer, Brian},
+  title     = {Insider Threat Test Dataset},
+  publisher = {Carnegie Mellon University},
+  version   = {1},
+  date      = {2020-09-30},
+  doi       = {10.1184/R1/12841247.v1},
+  note      = {Licence affichée sur KiltHub : CC BY 4.0. Le fichier de licence livré dans l'archive interdit la redistribution des données}
+}
+
+@inproceedings{yuan2018dnn,
+  author       = {Yuan, Fangfang and Cao, Yanan and Shang, Yanmin and Liu, Yanbing and Tan, Jianlong and Fang, Binxing},
+  title        = {Insider Threat Detection with Deep Neural Network},
+  booktitle    = {Computational Science -- {ICCS} 2018},
+  booksubtitle = {18th International Conference, Wuxi, China, June 11--13, 2018, Proceedings, Part I},
+  series       = {Lecture Notes in Computer Science},
+  publisher    = {Springer International Publishing},
+  date         = {2018},
+  pages        = {43--54},
+  doi          = {10.1007/978-3-319-93698-7_4},
+  url          = {https://www.iccs-meeting.org/archive/iccs2018/papers/108600047.pdf}
+}
+
+@article{li2021image,
+  author       = {Li, Dongyang and Yang, Lin and Zhang, Hongguang and Wang, Xiaolei and Ma, Linru and Xiao, Junchao},
+  title        = {Image-Based Insider Threat Detection via Geometric Transformation},
+  journaltitle = {Security and Communication Networks},
+  volume       = {2021},
+  date         = {2021-09-13},
+  pages        = {1--18},
+  eid          = {1777536},
+  doi          = {10.1155/2021/1777536},
+  eprint       = {2108.10567},
+  eprinttype   = {arxiv},
+  eprintclass  = {cs.CR}
+}
+
+@article{kotb2025dsiid,
+  author       = {Kotb, Hazem M. and Gaber, Tarek and AlJanah, Salem and Zawbaa, Hossam M. and Alkhathami, Mohammed},
+  title        = {A Novel Deep Synthesis-Based Insider Intrusion Detection ({DS-IID}) Model for Malicious Insiders and {AI}-Generated Threats},
+  journaltitle = {Scientific Reports},
+  volume       = {15},
+  number       = {1},
+  eid          = {207},
+  date         = {2025-01-02},
+  doi          = {10.1038/s41598-024-84673-w},
+  url          = {https://pmc.ncbi.nlm.nih.gov/articles/PMC11695639/}
+}
+
+@article{ye2025tcn,
+  author       = {Ye, Xiaoyun and Cui, Huangrongbin and Luo, Faqin and Wang, Jinlong and Xiong, Xiaoyun and Zhang, Wencui and Yu, Jiawei and Zhao, Wenhao},
+  title        = {Daily Insider Threat Detection with Hybrid {TCN} Transformer Architecture},
+  journaltitle = {Scientific Reports},
+  volume       = {15},
+  number       = {1},
+  eid          = {28590},
+  date         = {2025-08-05},
+  doi          = {10.1038/s41598-025-12063-x},
+  url          = {https://pmc.ncbi.nlm.nih.gov/articles/PMC12325752/}
+}
+
+@article{alrowili2026sequence,
+  author       = {Alrowili, Shouq and Alhashmi, Asma A. and Darem, Abdulbasit Abdullah},
+  title        = {Sequence-Based Insider Threat Detection: An Evaluation of {LSTM} Autoencoders on the {CERT} Dataset},
+  journaltitle = {International Journal of Advanced Computer Science and Applications},
+  volume       = {17},
+  number       = {10},
+  date         = {2026},
+  pages        = {212--222},
+  doi          = {10.14569/IJACSA.2026.0171019},
+  url          = {https://thesai.org/Downloads/Volume17No10/Paper_19-Sequence_Based_Insider_Threat_Detection.pdf}
+}
+
+@article{jurisic2026cert,
+  author       = {Jurišić, Marko and Tomičić, Igor},
+  title        = {The {CERT} Dataset Decade: A Systematic Review of Methodological Evolution and Performance Bias},
+  journaltitle = {Varstvoslovje, Journal of Criminal Justice and Security},
+  volume       = {28},
+  date         = {2026},
+  pages        = {1--24},
+  issn         = {2232-2981},
+  url          = {https://fvv.um.si/rv/arhiv/2026/2026-02-Jurisic-Tomicic.pdf},
+  urldate      = {2026-12-20}
+}
+
+@article{yuanwu2021deep,
+  author       = {Yuan, Shuhan and Wu, Xintao},
+  title        = {Deep Learning for Insider Threat Detection: Review, Challenges and Opportunities},
+  journaltitle = {Computers \& Security},
+  volume       = {104},
+  eid          = {102221},
+  date         = {2021-05},
+  doi          = {10.1016/j.cose.2021.102221},
+  eprint       = {2005.12433},
+  eprinttype   = {arxiv},
+  eprintclass  = {cs.CR}
+}
+
+@online{angdembay2026,
+  author      = {Angdembay, Suramya R.},
+  title       = {How Reliable Are Explanations of Language Models That Detect Insider Threats?},
+  date        = {2026-11-19},
+  eprint      = {2611.25796},
+  eprinttype  = {arxiv},
+  eprintclass = {cs.LG},
+  url         = {https://arxiv.org/abs/2611.25796},
+  note        = {Préprint non relu par des pairs}
+}
+
+@online{kreps2014lambda,
+  author       = {Kreps, Jay},
+  title        = {Questioning the {Lambda} Architecture},
+  date         = {2014-07-02},
+  organization = {O'Reilly Radar},
+  url          = {https://www.oreilly.com/radar/questioning-the-lambda-architecture/},
+  urldate      = {2026-12-20},
+  langid       = {english}
+}
+
+@online{databricks2026medallion,
+  author       = {{Databricks}},
+  title        = {What is the medallion lakehouse architecture?},
+  titleaddon   = {Databricks on {AWS}},
+  date         = {2026-11-19},
+  url          = {https://docs.databricks.com/aws/en/lakehouse/medallion},
+  urldate      = {2026-12-20},
+  langid       = {english}
+}
+
+@online{kafka44doc,
+  author       = {{Apache Software Foundation}},
+  title        = {Design},
+  titleaddon   = {Apache {Kafka} Documentation},
+  version      = {4.4},
+  date         = {2026-10-26},
+  url          = {https://kafka.apache.org/44/design/design/},
+  urldate      = {2026-12-20},
+  langid       = {english}
+}
+
+@online{kafka44kraft,
+  author       = {{Apache Software Foundation}},
+  title        = {{KRaft}},
+  titleaddon   = {Apache {Kafka} Documentation},
+  version      = {4.4},
+  date         = {2026-10-22},
+  url          = {https://kafka.apache.org/44/operations/kraft/},
+  urldate      = {2026-12-20},
+  langid       = {english}
+}
+
+@online{kafka40upgrade,
+  author       = {{Apache Software Foundation}},
+  title        = {Upgrading},
+  titleaddon   = {Apache {Kafka} Documentation},
+  version      = {4.0},
+  date         = {2026-03-20},
+  url          = {https://kafka.apache.org/40/getting-started/upgrade/},
+  urldate      = {2026-12-20},
+  langid       = {english}
+}
+
+@online{debezium38postgresql,
+  author       = {{Debezium Community}},
+  title        = {Debezium connector for {PostgreSQL}},
+  titleaddon   = {Debezium Documentation},
+  version      = {3.8},
+  date         = {2026-12-17},
+  url          = {https://debezium.io/documentation/reference/3.8/connectors/postgresql.html},
+  urldate      = {2026-12-20},
+  langid       = {english}
+}
+
+@inproceedings{armbrust2018structured,
+  author     = {Armbrust, Michael and Das, Tathagata and Torres, Joseph and Yavuz, Burak and Zhu, Shixiong and Xin, Reynold and Ghodsi, Ali and Stoica, Ion and Zaharia, Matei},
+  title      = {Structured Streaming: A Declarative {API} for Real-Time Applications in {Apache} {Spark}},
+  booktitle  = {Proceedings of the 2018 International Conference on Management of Data},
+  eventtitle = {{SIGMOD} '18},
+  eventdate  = {2018-06-10/2018-06-15},
+  venue      = {Houston, TX, USA},
+  publisher  = {ACM},
+  location   = {New York, NY, USA},
+  pages      = {601--613},
+  date       = {2018},
+  isbn       = {978-1-4503-4703-7},
+  doi        = {10.1145/3183713.3190664},
+  url        = {https://people.eecs.berkeley.edu/~matei/papers/2018/sigmod_structured_streaming.pdf},
+  urldate    = {2026-12-20},
+  langid     = {english}
+}
+
+@article{armbrust2020delta,
+  author       = {Armbrust, Michael and Das, Tathagata and Sun, Liwen and Yavuz, Burak and Zhu, Shixiong and Murthy, Mukul and Torres, Joseph and van Hovell, Herman and Ionescu, Adrian and Łuszczak, Alicja and Świtakowski, Michał and Szafrański, Michał and Li, Xiao and Ueshin, Takuya and Mokhtar, Mostafa and Boncz, Peter and Ghodsi, Ali and Paranjpye, Sameer and Senster, Pieter and Xin, Reynold and Zaharia, Matei},
+  title        = {{Delta Lake}: High-Performance {ACID} Table Storage over Cloud Object Stores},
+  journaltitle = {Proceedings of the VLDB Endowment},
+  volume       = {13},
+  number       = {12},
+  pages        = {3411--3424},
+  date         = {2020-08},
+  issn         = {2150-8097},
+  doi          = {10.14778/3415478.3415560},
+  url          = {https://www.vldb.org/pvldb/vol13/p3411-armbrust.pdf},
+  urldate      = {2026-12-20},
+  langid       = {english}
+}
+
+@article{zaharia2018mlflow,
+  author       = {Zaharia, Matei and Chen, Andrew and Davidson, Aaron and Ghodsi, Ali and Hong, Sue Ann and Konwinski, Andy and Murching, Siddharth and Nykodym, Tomas and Ogilvie, Paul and Parkhe, Mani and Xie, Fen and Zumar, Corey},
+  title        = {Accelerating the Machine Learning Lifecycle with {MLflow}},
+  journaltitle = {Bulletin of the IEEE Computer Society Technical Committee on Data Engineering},
+  volume       = {41},
+  number       = {4},
+  pages        = {39--45},
+  date         = {2018-12},
+  url          = {https://people.eecs.berkeley.edu/~matei/papers/2018/ieee_mlflow.pdf},
+  urldate      = {2026-12-20},
+  langid       = {english}
+}
+
+@online{airflow341doc,
+  author       = {{Apache Software Foundation}},
+  title        = {Dags},
+  titleaddon   = {Apache {Airflow} Documentation},
+  version      = {3.4.1},
+  date         = {2026-12-11},
+  url          = {https://airflow.apache.org/docs/apache-airflow/3.4.1/core-concepts/dags.html},
+  urldate      = {2026-12-20},
+  langid       = {english}
+}
+
+@online{airflow341bestpractices,
+  author       = {{Apache Software Foundation}},
+  title        = {Best Practices},
+  titleaddon   = {Apache {Airflow} Documentation},
+  version      = {3.4.1},
+  date         = {2026-12-11},
+  url          = {https://airflow.apache.org/docs/apache-airflow/3.4.1/best-practices.html},
+  urldate      = {2026-12-20},
+  langid       = {english}
+}
+
+@article{chaudhuri1997olap,
+  author       = {Chaudhuri, Surajit and Dayal, Umeshwar},
+  title        = {An Overview of Data Warehousing and {OLAP} Technology},
+  journaltitle = {ACM SIGMOD Record},
+  volume       = {26},
+  number       = {1},
+  pages        = {65--74},
+  date         = {1997-03},
+  issn         = {0163-5808},
+  doi          = {10.1145/248603.248616},
+  url          = {https://www.cs.ubc.ca/~rap/teaching/504/2006/readings/chaudhuri-olap.pdf},
+  urldate      = {2026-12-20},
+  langid       = {english}
+}
+
+@article{saito2015precision,
+  author       = {Saito, Takaya and Rehmsmeier, Marc},
+  title        = {The Precision-Recall Plot Is More Informative than the {ROC} Plot When Evaluating Binary Classifiers on Imbalanced Datasets},
+  journaltitle = {PLOS ONE},
+  volume       = {10},
+  number       = {3},
+  eid          = {e0118432},
+  date         = {2015-03-04},
+  issn         = {1932-6203},
+  doi          = {10.1371/journal.pone.0118432},
+  url          = {https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0118432},
+  urldate      = {2026-12-20},
+  langid       = {english}
+}
+
+@inproceedings{elkan2001cost,
+  author    = {Elkan, Charles},
+  title     = {The Foundations of Cost-Sensitive Learning},
+  booktitle = {Proceedings of the Seventeenth International Joint Conference on Artificial Intelligence},
+  editor    = {Nebel, Bernhard},
+  venue     = {Seattle, Washington, USA},
+  pages     = {973--978},
+  date      = {2001},
+  url       = {https://ijcai.org/proceedings/2001/0133.pdf},
+  urldate   = {2026-12-20},
+  langid    = {english}
+}
+
+@online{zinkevichrulesml,
+  author       = {Zinkevich, Martin},
+  title        = {Rules of Machine Learning: Best Practices for {ML} Engineering},
+  organization = {Google for Developers},
+  date         = {2025-08-25},
+  url          = {https://developers.google.com/machine-learning/guides/rules-of-ml},
+  urldate      = {2026-12-20},
+  langid       = {english}
+}
+
+@inproceedings{arp2022dos,
+  author    = {Arp, Daniel and Quiring, Erwin and Pendlebury, Feargus and Warnecke, Alexander and Pierazzi, Fabio and Wressnegger, Christian and Cavallaro, Lorenzo and Rieck, Konrad},
+  title     = {Dos and Don'ts of Machine Learning in Computer Security},
+  booktitle = {31st {USENIX} Security Symposium ({USENIX} Security 22)},
+  eventdate = {2022-08-10/2022-08-12},
+  venue     = {Boston, MA, USA},
+  publisher = {USENIX Association},
+  pages     = {3971--3988},
+  date      = {2022-08},
+  isbn      = {978-1-939133-31-1},
+  url       = {https://www.usenix.org/system/files/sec22-arp.pdf},
+  urldate   = {2026-12-20},
+  langid    = {english}
+}
+
+@report{cnil2018blockchain,
+  author      = {{Commission nationale de l'informatique et des libertés}},
+  title       = {Premiers éléments d'analyse de la {CNIL} : {Blockchain} (chaîne de blocs)},
+  type        = {Document d'analyse},
+  institution = {CNIL},
+  date        = {2018-09},
+  pagetotal   = {11},
+  url         = {https://www.cnil.fr/sites/default/files/2025-08/la_blockchain_chaine_blocs.pdf},
+  urldate     = {2026-12-20},
+  langid      = {french}
+}
+
+@misc{loi0908maroc,
+  author       = {{Royaume du Maroc}},
+  title        = {Loi n° 09-08 relative à la protection des personnes physiques à l'égard du traitement des données à caractère personnel, promulguée par le dahir n° 1-09-15 du 22 safar 1430 (18 février 2009)},
+  date         = {2009-03-05},
+  howpublished = {Bulletin officiel n° 5714, p. 345},
+  note         = {Version annotée du portail Adala, ministère de la Justice, qui reproduit en notes des articles du décret d'application n° 2-09-165},
+  url          = {https://adala.justice.gov.ma/api/uploads/2024/04/30/Protection%20des%20personnes%20physiques-1714464099884.pdf},
+  urldate      = {2026-12-20},
+  langid       = {french}
+}
+
+@misc{constitution2011maroc,
+  author       = {{Royaume du Maroc}},
+  title        = {Constitution, promulguée par le dahir n° 1-11-91 du 27 chaabane 1432 (29 juillet 2011)},
+  date         = {2011-07-30},
+  howpublished = {Bulletin officiel n° 5964 bis, p. 1902},
+  note         = {Version du portail Adala, ministère de la Justice},
+  url          = {https://adala.justice.gov.ma/api/uploads/2024/02/28/costitution-1709118294788.pdf},
+  urldate      = {2026-12-20},
+  langid       = {french}
+}
+
+@misc{codetravailmaroc,
+  author       = {{Royaume du Maroc}},
+  title        = {Loi n° 65-99 relative au Code du travail, promulguée par le dahir n° 1-03-194 du 14 rejeb 1424 (11 septembre 2003)},
+  date         = {2004-05-06},
+  howpublished = {Bulletin officiel n° 5210, p. 600},
+  note         = {Version consolidée en date du 26 octobre 2011, portail Adala, ministère de la Justice},
+  url          = {https://adala.justice.gov.ma/api/uploads/2024/04/30/code%20du%20travail-1714463246806.pdf},
+  urldate      = {2026-12-20},
+  langid       = {french}
+}
+
+@misc{loi0520maroc,
+  author       = {{Royaume du Maroc}},
+  title        = {Loi n° 05-20 relative à la cybersécurité, promulguée par le dahir n° 1-20-69 du 4 hija 1441 (25 juillet 2020)},
+  date         = {2020-08-06},
+  howpublished = {Bulletin officiel n° 6906, p. 1294},
+  note         = {Version du portail Adala, ministère de la Justice},
+  url          = {https://adala.justice.gov.ma/api/uploads/2024/03/20/La%20cybers%C3%A9curit%C3%A9-1710937403606.pdf},
+  urldate      = {2026-12-20},
+  langid       = {french}
+}
+
+@misc{cndp2026dashcam,
+  author      = {{Commission nationale de contrôle de la protection des données à caractère personnel}},
+  shortauthor = {{CNDP}},
+  title       = {Délibération n° 788 Bis du 23 octobre 2026 relative aux conditions et modalités d'utilisation des caméras embarquées dans les camions destinés au transport de marchandises sensibles et dangereuses},
+  date        = {2026-10-23},
+  url         = {https://www.cndp.ma/wp-content/uploads/2026/12/CNDP-Deliberation-Dashcam-Transport-sensible-20261023.pdf},
+  urldate     = {2026-12-20},
+  langid      = {french}
+}
+
+@misc{cndp2013videosurveillance,
+  author      = {{Commission nationale de contrôle de la protection des données à caractère personnel}},
+  shortauthor = {{CNDP}},
+  title       = {Délibération n° 350-2013 du 31 mai 2013 portant sur les conditions nécessaires à la mise en place d'un système de vidéosurveillance dans les lieux de travail et dans les lieux privés communs},
+  date        = {2013-05-31},
+  url         = {https://cndp.ma/wp-content/uploads/2023/01/deliberation-n-350-2013-31-05-2013.pdf},
+  urldate     = {2026-12-20},
+  langid      = {french}
+}
+
+@misc{cndp2014rh,
+  author      = {{Commission nationale de contrôle de la protection des données à caractère personnel}},
+  shortauthor = {{CNDP}},
+  title       = {Délibération n° 298-AU-2014 du 11 avril 2014 portant modèle de demande d'autorisation type relative au traitement de données à caractère personnel mis en œuvre par le secteur privé ou assimilé en vue de la gestion des ressources humaines},
+  date        = {2014-04-11},
+  url         = {https://www.cndp.ma/wp-content/uploads/2023/01/deliberation-n-298-AU-2014-11-04-2014.pdf},
+  urldate     = {2026-12-20},
+  langid      = {french}
+}
+
+@misc{cndp2020teletravail,
+  author      = {{Commission nationale de contrôle de la protection des données à caractère personnel}},
+  shortauthor = {{CNDP}},
+  title       = {Délibération n° D-107-EUS/2020 du 23 avril 2020 régissant le télétravail dans le secteur de la relation client en situation d'état d'urgence sanitaire -- Covid-19},
+  date        = {2020-04-23},
+  url         = {https://www.cndp.ma/wp-content/uploads/2023/01/CNDP_Deliberation-n-D-107-2020_26-03-2020.pdf},
+  urldate     = {2026-12-20},
+  langid      = {french}
+}
+
+@misc{rgpd2016,
+  author       = {{Parlement européen et Conseil de l'Union européenne}},
+  title        = {Règlement (UE) 2016/679 du Parlement européen et du Conseil du 27 avril 2016 relatif à la protection des personnes physiques à l'égard du traitement des données à caractère personnel et à la libre circulation de ces données, et abrogeant la directive 95/46/CE (règlement général sur la protection des données)},
+  date         = {2016-04-27},
+  howpublished = {Journal officiel de l'Union européenne, L 119, 4 mai 2016, p. 1--88},
+  note         = {Texte consulté dans la reproduction publiée par la CNIL, chapitres I, II, III, IV et IX},
+  url          = {https://www.cnil.fr/fr/reglement-europeen-protection-donnees/chapitre4},
+  urldate      = {2026-12-20},
+  langid       = {french}
+}
+
+@misc{omnibus4ue2026,
+  author       = {{European Parliament and Council of the European Union}},
+  title        = {Regulation (EU) 2026/… of 16 December 2026 amending Regulations (EU) 2016/679, (EU) 2016/1036, (EU) 2016/1037, (EU) 2017/1129, (EU) 2023/1542 and (EU) 2024/573 as regards the extension of certain mitigating measures available for small and medium-sized enterprises to small mid-cap enterprises and further simplification measures},
+  date         = {2026-12-16},
+  howpublished = {PE-CONS 49/1/26 REV 1, procédure 2025/0130(COD)},
+  note         = {Acte signé, en attente de publication au Journal officiel au 20 décembre 2026 ; numéro définitif à compléter},
+  url          = {https://data.consilium.europa.eu/doc/document/PE-49-2026-REV-1/en/pdf},
+  urldate      = {2026-12-20},
+  langid       = {english}
+}
+
+@misc{cnil2021journalisation,
+  author      = {{Commission nationale de l'informatique et des libertés}},
+  shortauthor = {{CNIL}},
+  title       = {Délibération n° 2021-122 du 14 octobre 2021 portant adoption d'une recommandation relative à la journalisation},
+  date        = {2021-10-14},
+  url         = {https://www.cnil.fr/sites/cnil/files/atoms/files/recommandation_-_journalisation.pdf},
+  urldate     = {2026-12-20},
+  langid      = {french}
+}
+
+@misc{cnil2018aipd,
+  author      = {{Commission nationale de l'informatique et des libertés}},
+  shortauthor = {{CNIL}},
+  title       = {Liste des types d'opérations de traitement pour lesquelles une analyse d'impact relative à la protection des données est requise},
+  date        = {2018-11-06},
+  note        = {Liste adoptée par la délibération n° 2018-327 du 11 octobre 2018},
+  url         = {https://www.cnil.fr/sites/default/files/atoms/files/liste-traitements-avec-aipd-requise-v2.pdf},
+  urldate     = {2026-12-20},
+  langid      = {french}
+}
+
+@online{cnil2026controle,
+  author      = {{Commission nationale de l'informatique et des libertés}},
+  shortauthor = {{CNIL}},
+  title       = {Travail, ressources humaines : le contrôle de l'activité des personnes employées},
+  date        = {2026-07-09},
+  url         = {https://cnil.fr/fr/controle-de-lactivite-des-personnes-employees},
+  urldate     = {2026-12-20},
+  langid      = {french}
+}
+
+@misc{wp249,
+  author       = {{Article 29 Data Protection Working Party}},
+  title        = {Opinion 2/2017 on data processing at work},
+  date         = {2017-06-08},
+  howpublished = {17/EN, WP 249},
+  url          = {https://ec.europa.eu/newsroom/article29/redirection/document/45631},
+  urldate      = {2026-12-20},
+  langid       = {english}
+}
+
+@online{hespress2026loi0908,
+  author  = {{Hespress EN}},
+  title   = {Morocco's personal data protection law revision reaches government secretariat},
+  date    = {2026-11-22},
+  url     = {https://en.hespress.com/149668-moroccos-personal-data-protection-law-revision-reaches-government-secretariat.html},
+  urldate = {2026-12-20},
+  langid  = {english}
+}
+
+@misc{cndp2013alerte,
+  author      = {{Commission nationale de contrôle de la protection des données à caractère personnel}},
+  shortauthor = {{CNDP}},
+  title       = {Délibération n° 351-2013 du 31 mai 2013 relative aux conditions de mise en œuvre des dispositifs d'alerte professionnelle},
+  date        = {2013-05-31},
+  url         = {https://www.cndp.ma/wp-content/uploads/2023/01/deliberation-n-351-2013-31-05-2013.pdf},
+  urldate     = {2026-12-20},
+  langid      = {french}
+}
+
+@report{edpb2025pseudonymisation,
+  author      = {{European Data Protection Board}},
+  title       = {Guidelines 01/2025 on Pseudonymisation},
+  type        = {Lignes directrices},
+  institution = {EDPB},
+  date        = {2025-01-16},
+  note        = {Version soumise à consultation publique ; version définitive non trouvée au 20 décembre 2026},
+  url         = {https://www.edpb.europa.eu/system/files/2025-01/edpb_guidelines_202501_pseudonymisation_en.pdf},
+  urldate     = {2026-12-20},
+  langid      = {english}
+}
+
+@report{rfc2104,
+  author      = {Krawczyk, Hugo and Bellare, Mihir and Canetti, Ran},
+  title       = {{HMAC}: Keyed-Hashing for Message Authentication},
+  type        = {RFC},
+  number      = {2104},
+  institution = {Internet Engineering Task Force},
+  date        = {1997-02},
+  url         = {https://www.rfc-editor.org/rfc/rfc2104.html},
+  urldate     = {2026-12-20},
+  langid      = {english}
+}
+
+@inproceedings{mcdermott2024closer,
+  author      = {McDermott, Matthew B. A. and others},
+  title       = {A Closer Look at {AUROC} and {AUPRC} under Class Imbalance},
+  booktitle   = {Advances in Neural Information Processing Systems 37 ({NeurIPS} 2024)},
+  date        = {2024},
+  eprint      = {2401.06091},
+  eprinttype  = {arxiv},
+  eprintclass = {cs.LG},
+  note        = {Version arXiv 4 du 13 janvier 2025},
+  urldate     = {2026-12-20},
+  langid      = {english}
 }

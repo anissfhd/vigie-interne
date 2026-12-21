@@ -1,0 +1,28 @@
+% Figure du chapitre 1 : du journal à la décision humaine. Schéma conceptuel, sans chiffre.
+\begin{tikzpicture}[
+    node distance=4mm and 6mm,
+    execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000},
+    etape/.style={bloc, text width=21mm, minimum height=17mm},
+    source/.style={bloc, fill=white, text width=21mm, minimum height=10mm, font=\footnotesize},
+  ]
+  \node[source] (rh) {Base RH\\départs, droits};
+  \node[source, above=2mm of rh] (journaux) {Journaux : connexions, USB, copies};
+  \node[source, below=2mm of rh] (postes) {Référentiel des postes};
+  \node[etape, right=8mm of rh] (profil) {Profil de chaque compte : ses habitudes};
+  \node[etape, right=of profil] (score) {Score de chaque événement, règles métier};
+  \node[etape, bloc alerte, right=of score] (alerte) {Alerte : une journée de compte, classée};
+  \node[etape, bloc fort, right=of alerte] (analyste) {Analyste : écarter, examiner ou confirmer};
+  \node[bloc, fill=white, text width=21mm, font=\footnotesize, below=9mm of analyste] (enquete)
+    {Enquête : identité révélée si une seconde personne valide};
+
+  \foreach \s in {journaux, rh, postes} \draw[flux] (\s.east) -- (profil.west);
+  \draw[flux] (profil) -- (score);
+  \draw[flux] (score) -- (alerte);
+  \draw[flux] (alerte) -- (analyste);
+  \node[note, above=1.5mm] at ($(alerte.north east)!0.5!(analyste.north west)$) {budget\\par jour};
+  \draw[flux] (analyste) -- node[note, right] {si besoin} (enquete);
+
+  \draw[decorate, decoration={brace, mirror, amplitude=5pt}, thick, draw=ardoise]
+    ([yshift=-3mm]profil.south west) -- ([yshift=-3mm]alerte.south east)
+    node[midway, below=6pt, note] {comptes et postes désignés par des pseudonymes};
+\end{tikzpicture}

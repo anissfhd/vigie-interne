@@ -1,0 +1,27 @@
+% Figure du chapitre 12 : effacement d'un employé par destruction de sa clé (principe).
+\begin{tikzpicture}[
+    execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000},
+    boite/.style={bloc, text width=38mm, minimum height=12mm, font=\footnotesize},
+    etape/.style={bloc alerte, text width=48mm, align=flush left, font=\footnotesize},
+  ]
+  \node[stock, text width=40mm, font=\footnotesize] (coffre) at (0, 0) {Coffre de la base RH :\\une clé propre à chaque
+    employé};
+  \node[boite] (pseudo) at (-2.5, -2.5) {Pseudonyme {\scriptsize\ttfamily E}\ldots{} calculé par HMAC avec cette clé};
+  \node[boite] (kafka) at (2.5, -2.5) {Messages de l'employé dans Kafka, chiffrés avec cette clé};
+  \node[boite] (lac) at (-2.5, -4.7) {Lac Delta : Silver et Gold, pseudonymes seulement};
+  \node[boite, bloc fort] (rejeu) at (2.5, -4.7) {Rejeu Kappa : relit Kafka et déchiffre avec la clé};
+  \draw[flux] (coffre) -- node[note, left, pos=0.45] {HMAC-SHA256} (pseudo);
+  \draw[flux] (coffre) -- node[note, right, pos=0.45] {AES-256-GCM} (kafka);
+  \draw[flux] (pseudo) -- (lac);
+  \draw[flux] (kafka) -- (rejeu);
+  \draw[flux] (rejeu) -- (lac);
+
+  \node[font=\footnotesize\bfseries, text=ambre] at (8.1, 0.55) {Effacement};
+  \node[etape] (e1) at (8.1, -0.45) {1. Empreinte de l'identifiant inscrite au registre des effacements, avec une autre
+    clé};
+  \node[etape, below=3mm of e1] (e2) {2. Clé de l'employé détruite dans le coffre};
+  \node[etape, below=3mm of e2] (e3) {3. Lignes supprimées du lac, puis anciens fichiers nettoyés};
+  \node[bloc, text width=48mm, align=flush left, font=\footnotesize, below=6mm of e3] (effet) {Effet : messages Kafka
+    illisibles, pseudonyme impossible à recalculer, nouvelle ingestion refusée};
+  \draw[flux, draw=ambre] (e3) -- (effet);
+\end{tikzpicture}

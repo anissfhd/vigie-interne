@@ -1,0 +1,43 @@
+% Figure du chapitre 4 : des fichiers CERT aux entrées de la plateforme, avec la nature de chaque donnée.
+\begin{tikzpicture}[
+    execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000},
+    src/.style={bloc, fill=white, text width=34mm, minimum height=11mm, font=\footnotesize},
+    etape/.style={bloc, text width=36mm, minimum height=11mm, font=\footnotesize},
+    sortie/.style={bloc fort, text width=38mm, minimum height=11mm, font=\footnotesize},
+    titre/.style={font=\footnotesize\bfseries, text=nuit},
+    nature/.style={font=\scriptsize\itshape, text=ambre, align=center, text width=52mm},
+  ]
+  \node[titre] at (0, 1.15) {Fichiers du jeu CERT};
+  \node[titre] at (5.5, 1.15) {Préparation};
+  \node[titre] at (11.1, 1.15) {Entrée de la plateforme};
+
+  \node[src] (s1) at (0, 0) {Journaux : connexions, clés USB, copies de fichiers};
+  \node[etape] (e1) at (5.5, 0) {Préparation hors ligne, puis rejeu dans l'ordre du temps};
+  \node[sortie] (k1) at (11.1, 0) {{\scriptsize\ttfamily activites.brutes}\\chiffré, une clé par employé};
+  \node[nature, below=0.6mm of k1] {réel};
+
+  \node[src] (s2) at (0, -2.3) {Annuaire mensuel (LDAP) : employés, fonctions};
+  \node[etape] (e2) at (5.5, -2.3) {Base RH : départs datés, droits d'accès};
+  \node[sortie] (k2) at (11.1, -2.3) {Debezium\\{\scriptsize\ttfamily cdc.public.employes}\\{\scriptsize\ttfamily
+    cdc.public.habilitations}};
+  \node[nature, below=0.6mm of k2] {départs réels ; droit d'administration déduit ;\\droits USB simulés};
+
+  \node[src] (s3) at (0, -4.6) {Connexions de janvier 2010};
+  \node[etape] (e3) at (5.5, -4.6) {Règle des postes : attribué ou partagé};
+  \node[sortie] (k3) at (11.1, -4.6) {{\scriptsize\ttfamily ref.postes}\\topic compacté};
+  \node[nature, below=0.6mm of k3] {déduit};
+
+  \node[src] (s4) at (0, -6.8) {Corrigé officiel : incidents, événements malveillants};
+  \node[etape] (e4) at (5.5, -6.8) {Chargement à part, comme le résultat d'une enquête};
+  \node[bloc, text width=38mm, minimum height=11mm, font=\footnotesize] (k4) at (11.1, -6.8)
+    {{\scriptsize\ttfamily silver.etiquettes}\\jamais dans le flux};
+  \node[nature, below=0.6mm of k4] {réel ; date de connaissance simulée};
+
+  \foreach \i in {1, 2, 3, 4} {
+    \draw[flux] (s\i) -- (e\i);
+    \draw[flux] (e\i) -- (k\i);
+  }
+
+  \node[bloc, dashed, draw=ardoise!70, fill=white, text=ardoise, text width=80mm, font=\footnotesize] at (2.75, -8.7)
+    {Écartés : navigation Web, courriels, scores psychologiques};
+\end{tikzpicture}

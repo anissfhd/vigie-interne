@@ -1,0 +1,267 @@
+% Chapitre 2 : contexte et état de l'art. Chaque chiffre est un fait cité, avec sa page quand la source en a.
+\chapter{Contexte et état de l'art}
+\label{chap-contexte}
+
+Ce chapitre précise ce qu'est une menace interne et ce que l'on sait de son ampleur, avec les réserves qu'imposent les
+sources. Il présente ensuite les solutions existantes et les travaux publiés sur le même jeu de données, puis explique
+pourquoi leurs scores ne se comparent pas directement. Il se termine par le projet de référence du module.
+
+\section{Qu'est-ce qu'une menace interne ?}
+\label{sec-definition}
+
+Deux définitions font référence. Pour le guide du CERT, une menace interne est la possibilité qu'une personne qui a, ou a
+eu, un accès autorisé aux biens importants d'une organisation s'en serve, volontairement ou non, d'une façon qui peut lui
+nuire \cite[3]{sei2022csg7}. Le guide distingue la menace du \emph{risque} interne : le risque réunit la probabilité que la
+menace se réalise et son impact \cite[3]{sei2022csg7}. L'agence américaine chargée de la cybersécurité, la CISA, appelle
+initié toute personne qui a, ou a eu, un accès autorisé aux ressources d'une organisation, ou une connaissance de
+celles-ci. Pour elle, le tort causé peut être malveillant, négligent ou involontaire \cite{cisa_insider}.
+
+Ces définitions conduisent à trois familles de menaces.
+
+\begin{itemize}
+  \item La menace \textbf{involontaire} : une négligence, quand des règles connues sont ignorées, ou un accident, quand
+        une erreur crée un risque que personne n'a voulu \cite{cisa_insider}.
+  \item La menace \textbf{intentionnelle}, celle de l'\emph{initié malveillant}, qui cherche un gain personnel ou réagit
+        à un grief \cite{cisa_insider}. Yuan et Wu y distinguent le \emph{traître}, qui abuse de ses propres droits, et
+        l'\emph{usurpateur}, qui agit sous l'identité d'un autre \cite[1]{yuanwu2021deep}.
+  \item Les \textbf{autres menaces} : la collusion d'un initié avec un acteur externe, et les tiers, en général des
+        sous-traitants ou des fournisseurs \cite{cisa_insider}.
+\end{itemize}
+
+Le guide du CERT tire de sa base d'incidents sept scénarios principaux : vol de propriété intellectuelle, sabotage
+informatique, fraude, abus d'accès autorisé, incidents involontaires, espionnage visant la sécurité nationale et violence
+au travail \cite[3]{sei2022csg7}. Dans cette base, les données sortent le plus souvent par courriel (141 incidents), sur
+des supports amovibles comme les clés USB (90), sur papier (80), par le Web (61) ou oralement (42)
+\cite[5]{sei2022csg7}. Les facteurs de tension les plus souvent associés aux incidents sont une fin de contrat imposée
+(375 cas) et une démission (245), sans que la figure dise s'ils précèdent l'incident \cite[5]{sei2022csg7}.
+
+VigieInterne vise l'initié malveillant, traître ou usurpateur, qui copie des données ou abuse de ses droits. Les incidents
+involontaires et la violence au travail sortent du périmètre : les journaux retenus ne permettent pas de les observer
+(\cref{chap-besoins}).
+
+\section{Ampleur du problème : des chiffres à lire avec prudence}
+\label{sec-chiffres}
+
+Les chiffres publiés sur les menaces internes viennent souvent d'enquêtes déclaratives, et plusieurs sont financés par
+des vendeurs de produits de sécurité, qui ont intérêt à montrer un problème grave. Le \cref{tab-chiffres} résume quatre
+sources et ce qui limite chacune.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Quatre sources de chiffres sur les menaces internes et leurs limites.}
+  \label{tab-chiffres}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Source & Qui finance ou produit & Limite principale \\
+    \midrule
+    Base d'incidents du CERT \cite[4]{sei2022csg7} & Université Carnegie Mellon (SEI) & Plus de \num{3000} cas rendus
+      publics dont l'auteur a été condamné ou reconnu responsable : des cas jugés ne donnent pas la fréquence réelle. \\
+    Enquête américaine de 2017 \cite[4]{sei2022csg7} & Parrainée par Forcepoint, vendeur de produits de sécurité &
+      Réponses déclaratives ; le passage ne donne pas la taille de l'échantillon. \\
+    Ponemon Institute, 2026 \cite{ponemon2026} & Financée par DTEX, vendeur de produits de gestion du risque interne &
+      Organisations qui ont toutes déjà subi un incident important ; définition large de l'incident interne. \\
+    Verizon, DBIR 2026, secteur public \cite{verizon2026dbir} & Verizon, à partir de données transmises par des
+      contributeurs & Part des internes très variable selon le secteur ; biais plus fort quand peu de contributeurs
+      couvrent un secteur. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+L'étude du Ponemon Institute de 2026 est \textbf{financée par DTEX}, une entreprise qui vend des produits de gestion du
+risque interne \cite{ponemon2026}. Elle interroge \num{8750} praticiens de l'informatique et de la sécurité dans 354
+organisations d'Amérique du Nord, de la zone Europe, Moyen-Orient et Afrique, et d'Asie-Pacifique \cite{ponemon2026}.
+Toutes ces organisations ont déjà subi au moins un incident interne important : l'étude ne mesure donc pas la fréquence
+des incidents dans l'ensemble des entreprises. Elle estime le coût annuel moyen à 19,5~millions de dollars par
+organisation, dont 10,3~millions pour la négligence, 4,7~millions pour la malveillance et 4,5~millions pour le vol
+d'identifiants \cite{ponemon2026}. Elle compte comme incident interne le vol d'identifiants commis par un attaquant externe,
+une définition plus large que celle du CERT \cite{ponemon2026}. Le confinement d'un incident prend en moyenne 67 jours,
+et le coût moyen passe de 14,2~millions de dollars quand il prend moins de 30 jours à 21,9~millions au-delà de 90 jours
+\cite{ponemon2026}. Ces montants donnent un ordre de grandeur, pas une mesure.
+
+L'enquête américaine de 2017, menée par le SEI, le Secret Service des États-Unis et le magazine CSO, était
+\textbf{parrainée par Forcepoint}, un autre vendeur de produits de sécurité \cite[4]{sei2022csg7}. Ses répondants
+attribuent aux internes 20~\% des événements de cybercriminalité, avec certitude ou par soupçon, et 30~\% d'entre eux
+jugent leurs dégâts plus graves que ceux des attaques externes \cite[4]{sei2022csg7}.
+
+Le rapport annuel de Verizon sur les violations de données (DBIR) repose sur des incidents transmis par des contributeurs :
+plus de \num{31000} incidents, dont plus de \num{22000} violations de données confirmées, dans 145 pays
+\cite[5]{verizon2026dbir}. Sa synthèse consacrée au secteur public montre que la part des internes varie beaucoup selon le
+secteur. Dans l'administration publique, des acteurs internes sont en cause dans 44~\% des violations confirmées. Le
+rapport juge ce taux inhabituellement élevé, l'explique surtout par des envois au mauvais destinataire et prévient que peu
+de contributeurs couvrent ce secteur \cite[13]{verizon2026dbir}. Dans l'enseignement, cette part est de 22~\%
+\cite[17]{verizon2026dbir}. Aucune part globale, tous secteurs confondus, n'est reprise ici : la source lue ne dit pas sur
+quelle base elle serait calculée.
+
+\begin{aretenir}
+Les menaces internes coûtent cher et durent longtemps avant d'être contenues, mais aucune source ouverte ne mesure leur
+fréquence réelle dans les entreprises. Les études les plus citées sont déclaratives, et deux d'entre elles sont financées
+par des vendeurs.
+\end{aretenir}
+
+\section{Solutions existantes}
+\label{sec-solutions}
+
+Les outils du marché se rangent en trois familles, souvent combinées dans un même produit.
+
+\begin{description}
+  \item[Les règles de corrélation.] Un \emph{SIEM} (gestion des informations et des événements de sécurité) centralise
+        les journaux de nombreux systèmes et déclenche une alerte quand une règle écrite à l'avance est vérifiée, par
+        exemple une connexion de nuit sur un serveur sensible. Une règle s'explique facilement, mais elle ne voit que ce
+        qui a été prévu, et un seuil fixe produit vite trop d'alertes.
+  \item[L'analyse du comportement.] Un outil d'\emph{UEBA} (analyse du comportement des utilisateurs et des entités)
+        apprend les habitudes de chaque compte et signale les écarts. Il trouve des cas imprévus, mais un écart n'est pas
+        une faute : un changement de poste ou un projet urgent modifie aussi les habitudes.
+  \item[La prévention des fuites.] Un outil de \emph{DLP} (prévention des pertes de données) inspecte les données qui
+        sortent, par courriel, par le Web ou vers une clé USB, et peut les bloquer. La CNIL range ces outils, quand ils
+        analysent les courriels sortants, parmi les traitements qui exigent une analyse d'impact
+        \cite[2]{cnil2018aipd}. Le groupe de travail européen dit « article 29 » note qu'une fausse alerte peut alors
+        exposer des courriels légitimes ou personnels, et recommande que les règles de détection soient connues des
+        utilisateurs \cite[15]{wp249}.
+\end{description}
+
+Le même avis conseille de préférer la prévention à la détection, par exemple en bloquant certains sites plutôt qu'en
+surveillant toutes les communications \cite[15]{wp249}. VigieInterne relève de la deuxième famille, complétée par quelques
+règles de la première. Il classe des journées de compte selon leur écart avec les habitudes, ne lit ni courriels ni pages
+Web, et ne garde pas le contenu des fichiers copiés. Il ne bloque rien : il aide un analyste à choisir quoi examiner.
+
+\section{Travaux publiés sur le jeu CERT r4.2}
+\label{sec-travaux}
+
+Le jeu CERT~r4.2, présenté au \cref{chap-donnees}, est très utilisé. Une revue systématique de 2026 retient 131 études
+publiées entre 2013 et septembre 2025 \cite[4-5]{jurisic2026cert}. Près de la moitié utilisent la version r4.2, et moins
+d'un quart la version r6.2, pourtant jugée plus réaliste \cite[11]{jurisic2026cert}. Le \cref{tab-travaux} présente cinq
+travaux récents ou souvent cités. Les termes employés sont ceux de chaque article : la \emph{détection} de Li et ses
+coauteurs est un rappel, et l'AUC est l'aire sous la courbe ROC, qui relie le taux de vrais positifs au taux de faux
+positifs.
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \caption{Cinq travaux sur CERT r4.2 : unité classée, découpage et résultat publié.}
+  \label{tab-travaux}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.4cm}@{}}
+    \toprule
+    Travail & Unité classée & Découpage & Résultat publié \\
+    \midrule
+    Yuan et al., 2018 \cite{yuan2018dnn} & Journée d'un utilisateur, sans les week-ends & Environ 70~\% pour
+      l'apprentissage et le réglage, 30~\% pour le test ; type de découpage non précisé & AUC 0,9449 ; ni précision ni
+      rappel \\
+    Li et al., 2021 \cite{li2021image} & Semaine, jour ou session & Chronologique, avec un ratio de 30~\% ; un modèle par
+      utilisateur & Par jour : précision 60,18~\% et détection 74,59~\% par instance ; 74,26~\% et 82,64~\% par
+      utilisateur \\
+    Kotb et al., 2025 \cite{kotb2025dsiid} & Profil complet d'un utilisateur, unité non définie explicitement & Données
+      mélangées, puis apprentissage, validation et test ; aucun ratio donné & Précision 0,79, rappel 0,86, AUC 0,99
+      (moyenne de 100 exécutions) \\
+    Ye et al., 2025 \cite{ye2025tcn} & Chaque jour d'une fenêtre glissante de 20 à 45 jours & Par utilisateur, au hasard ;
+      test de 14 utilisateurs malveillants et 14 normaux & Fenêtre de 30 jours : précision 0,49, rappel 0,95, AUC
+      0,984 \\
+    Alrowili et al., 2026 \cite{alrowili2026sequence} & Fenêtre de cinq jours & Chronologique : 70~\% de l'historique de
+      chaque utilisateur, puis 30~\% & Forêt aléatoire : précision, rappel et F1 de 1,00 ; seuil de l'auto-encodeur
+      réglé sur l'évaluation \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Ces scores paraissent élevés, mais ils ne se comparent ni entre eux ni avec ceux de VigieInterne, pour cinq raisons.
+
+\begin{enumerate}
+  \item \textbf{L'unité change.} Un article classe des utilisateurs entiers, un autre des jours, des sessions ou des
+        fenêtres de plusieurs jours. Pour la même méthode, la précision de Li et ses coauteurs passe de 60,18~\% quand
+        on compte des jours à 74,26~\% quand on compte des utilisateurs \cite[13]{li2021image}. Un chiffre sans son
+        unité ne veut rien dire.
+  \item \textbf{Le découpage change.} Mélanger les données au hasard place dans l'apprentissage des jours postérieurs à
+        ceux du test. C'est une \emph{fuite temporelle} : le modèle apprend avec des informations qu'il n'aurait pas en
+        situation réelle, et ses résultats sont trop optimistes \cite[3973]{arp2022dos}. Sur 30 articles des grandes
+        conférences de sécurité, Arp et ses coauteurs trouvent une fuite de données, au moins en partie, dans 73~\% des
+        cas \cite[3976-3977]{arp2022dos}.
+  \item \textbf{La part de cas positifs change.} Le test de Ye et ses coauteurs contient autant d'utilisateurs
+        malveillants que de normaux \cite{ye2025tcn}, alors que r4.2 compte un initié pour 14 utilisateurs
+        \cite[11]{jurisic2026cert}. Or la précision dépend directement de cette part. Pour un classement au hasard, l'aire
+        sous la courbe précision-rappel vaut la part de positifs ; elle n'atteint 0,5 que si les classes sont équilibrées
+        \cite{saito2015precision}.
+  \item \textbf{Le seuil est parfois réglé sur le test.} Alrowili et ses coauteurs règlent le seuil de leur auto-encodeur
+        sur les données d'évaluation étiquetées, et leurs résultats viennent d'une seule exécution
+        \cite[216, 220]{alrowili2026sequence}. Ils refusent d'ailleurs de classer leur score face aux autres : version du
+        jeu, agrégation, échantillonnage, équilibrage et découpage changent d'un article à l'autre
+        \cite[219]{alrowili2026sequence}.
+  \item \textbf{Le jeu est plus facile que la réalité.} La version r4.2 compte un initié pour 14 utilisateurs, contre un
+        pour 800 dans la version r6.2. La revue de 2026 juge donc les scores obtenus sur r4.2 souvent gonflés, et rappelle
+        qu'un bon score sur ce jeu garantit peu l'efficacité en conditions réelles \cite[11-12]{jurisic2026cert}.
+\end{enumerate}
+
+Deux critiques du jeu lui-même s'ajoutent. Pour Yuan et Wu, la plupart des activités et de leurs horaires sont tirés au
+hasard : le jeu ne contient pas de vraie routine quotidienne \cite[6-7]{yuanwu2021deep}. D'après les courbes publiées,
+environ 80~\% des menaces y sont faciles à détecter et 20~\% difficiles \cite[7]{yuanwu2021deep}. Ensuite, le nombre de
+jours malveillants n'est pas établi : Li et ses coauteurs, comme Ye et ses coauteurs, en comptent 966
+\cites[8]{li2021image}{ye2025tcn}, alors qu'un préprint de 2026, écrit par un seul auteur avec l'aide d'une IA générative et sans
+relecture par des pairs signalée, en compte \num{1362} après correction des calendriers d'incidents
+\cite[4]{angdembay2026}. Aucune source lue n'explique cet écart.
+
+\begin{limite}[Ce que la littérature mesure rarement]
+La revue de 2026 note que le délai de détection et le rappel à nombre d'alertes fixé sont rarement publiés, alors qu'ils
+comptent pour un usage réel \cite[12]{jurisic2026cert}. Yuan et Wu signalent une mesure plus proche du terrain, proposée
+par une autre étude : le rappel cumulé, qui additionne les rappels obtenus quand l'analyste examine chaque jour un nombre
+croissant d'alertes \cite[8]{yuanwu2021deep}.
+\end{limite}
+
+\section{Ce que VigieInterne retient de ces travaux}
+\label{sec-retenu}
+
+Ces constats fixent cinq règles pour l'évaluation du projet, détaillées au \chapModele.
+
+\begin{itemize}
+  \item \textbf{Une unité réaliste} : la journée de compte, qui correspond au travail de l'analyste.
+  \item \textbf{Un découpage dans le temps} : apprentissage, validation, puis test, dans cet ordre ; le test ne sert
+        qu'une fois.
+  \item \textbf{Une mesure adaptée aux cas rares} : l'aire sous la courbe précision-rappel (AUC-PR), avec un intervalle
+        de confiance. Ce choix a ses limites : McDermott et ses coauteurs montrent que l'AUC-PR n'est pas toujours
+        préférable à l'AUC-ROC quand les classes sont déséquilibrées \cite{mcdermott2024closer}.
+  \item \textbf{Une mesure de charge} : ce que l'analyste trouve dans un budget fixé d'alertes par jour, et avec quel
+        délai.
+  \item \textbf{Une comparaison honnête} : le modèle est comparé à une règle simple sur les mêmes données, et jamais aux
+        scores des articles cités.
+\end{itemize}
+
+Enfin, VigieInterne n'utilise que trois des cinq journaux du jeu (\cref{chap-donnees}). Ses résultats ne se comparent donc
+pas à ceux d'articles qui utilisent aussi la navigation Web et les courriels.
+
+\section{Le projet de référence : FraudStream}
+\label{sec-fraudstream}
+
+Le module dispose d'un projet de référence, FraudStream, réalisé pour le même module à l'EMSI en 2026
+\cite{fraudstream}. Il détecte la fraude à la carte bancaire. Son dépôt a été consulté pour son architecture ; aucun code
+ni texte n'en a été repris. Son auteur le présente lui-même comme un projet en construction \cite{fraudstream}. Le
+\cref{tab-fraudstream} compare les deux projets.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{FraudStream et VigieInterne : points communs et différences.}
+  \label{tab-fraudstream}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Aspect & FraudStream \cite{fraudstream} & VigieInterne \\
+    \midrule
+    Question & Une transaction est-elle frauduleuse ? & Quelles journées de quels comptes examiner en premier ? \\
+    Données & Jeu public de transactions de Kaggle, rejoué, et flux synthétique & Jeu CERT~r4.2, synthétique, dont la
+      licence interdit la redistribution \\
+    Source suivie par CDC & Une base de référence modifiée par un simulateur de mises à jour & La base RH : départs réels
+      du jeu, droits USB simulés \\
+    Architecture & Kappa : Kafka en mode KRaft, Spark Structured Streaming, lac Delta Bronze, Silver et Gold sur MinIO &
+      Identique \\
+    Modèle & Spark MLlib, suivi dans MLflow, pondération des classes & Spark MLlib, suivi dans MLflow, pondération des
+      classes ; comparaison à une règle simple \\
+    Exploitation & Airflow, Superset, Prometheus et Grafana, profils Docker Compose & Identique \\
+    Unité d'alerte & La transaction & La journée de compte, sous un budget par jour \\
+    Données personnelles & Registre des traitements au sens du RGPD & Pseudonymes dès la couche Silver, une clé de
+      chiffrement par employé, levée d'anonymat à deux personnes ; loi 09-08 et RGPD \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Les deux projets partagent donc la même pile technique. Ils diffèrent par la nature du problème. Une fraude bancaire
+concerne une transaction et vise souvent un tiers ; une menace interne se lit dans la durée, sur le compte d'un employé,
+et toute erreur touche directement un salarié de l'entreprise. Cette différence explique les deux choix propres à
+VigieInterne : l'alerte porte sur une journée de compte, et la protection des personnes est conçue dès le départ
+(\cref{chap-droit}).

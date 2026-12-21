@@ -1,0 +1,221 @@
+% Chapitre 3 : besoins et cadrage. Exigences, périmètre et matrice exigence -> preuve.
+\chapter{Besoins et cadrage}
+\label{chap-besoins}
+
+Ce chapitre décrit qui utilise la plateforme et pour quoi faire, ce que le module demande, puis les exigences
+fonctionnelles et non fonctionnelles. Il fixe le périmètre du projet et se termine par une matrice qui associe à chaque
+exigence la preuve qui permet de la vérifier.
+
+\section{Utilisateurs et questions}
+\label{sec-utilisateurs}
+
+Une plateforme décisionnelle répond aux questions de personnes précises. Le \cref{tab-utilisateurs} présente les six
+profils retenus. Les droits d'accès correspondants sont détaillés au \cref{chap-droit}.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Utilisateurs de VigieInterne, leurs questions et ce qu'ils voient.}
+  \label{tab-utilisateurs}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.8cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.6cm}@{}}
+    \toprule
+    Utilisateur & Question principale & Ce qu'il voit \\
+    \midrule
+    Analyste de sécurité & Quelles alertes examiner aujourd'hui, et pourquoi chacune a-t-elle été levée ? & File
+      d'alertes classées, motifs et explications ; comptes désignés par des pseudonymes \\
+    Responsable de la sécurité (RSSI) & Le dispositif trouve-t-il des cas sans noyer l'équipe sous les alertes ? &
+      Indicateurs agrégés, budget d'alertes, résultats du modèle \\
+    Délégué à la protection des données (DPO) & Le traitement reste-t-il proportionné, et les droits des personnes
+      sont-ils respectés ? & Agrégats, décisions et journal des levées d'anonymat \\
+    Enquêteur & Faut-il connaître l'identité derrière une alerte confirmée ? & Une identité à la fois, après validation
+      par une seconde personne \\
+    Ingénieur données et exploitation & Les flux tournent-ils, sans perte ni retard ? & Supervision technique : débits,
+      retards, alertes techniques \\
+    Ressources humaines (RH) & Les départs et les droits sont-ils à jour ? & Leur propre base ; aucun accès aux alertes
+      \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Les RH alimentent la plateforme mais n'en voient pas les résultats. Ce choix est délibéré : une alerte non vérifiée ne
+doit pas entrer dans un dossier de carrière. Le RSSI et la direction ne voient que des agrégats, jamais une alerte
+individuelle.
+
+\section{Exigences du module}
+\label{sec-exigences-module}
+
+L'énoncé officiel du module n'a pas pu être consulté pendant le projet. Les exigences du \cref{tab-exigences-module} sont
+donc déduites de deux sources : la consigne de départ, qui demandait un projet techniquement équivalent au projet de
+référence, et le dépôt de ce projet de référence, FraudStream, réalisé pour le même module (\cref{sec-fraudstream}). Le
+fichier de décisions de FraudStream indique par exemple que la pondération des classes est exigée par le cahier des
+charges \cite{fraudstream}. Cette liste reste une reconstruction : elle est à confronter à l'énoncé officiel.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Exigences du module, reconstruites à partir du projet de référence.}
+  \label{tab-exigences-module}
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.4cm}@{}}
+    \toprule
+    Code & Exigence & Réponse de VigieInterne \\
+    \midrule
+    M1 & Ingestion en continu de plusieurs sources, dont une par capture des changements d'une base & Kafka ; Debezium
+      sur la base RH \\
+    M2 & Lac de données en couches, avec contrôle de la qualité & Delta Lake Bronze, Silver et Gold ; quarantaine et
+      porte qualité \\
+    M3 & Entrepôt décisionnel : schéma en étoile, cube et indicateurs & Gold et base \code{analytics} \\
+    M4 & Apprentissage automatique sur des classes déséquilibrées, avec suivi des expériences & Spark MLlib, pondération
+      des classes, MLflow \\
+    M5 & Détection en temps réel & Spark Structured Streaming, topic \code{alertes.menaces} \\
+    M6 & Orchestration des traitements & Airflow \\
+    M7 & Supervision technique & Prometheus et Grafana \\
+    M8 & Restitution par tableaux de bord & Superset \\
+    M9 & Gouvernance des données personnelles & Pseudonymes, catalogue, registre, durées de conservation \\
+    M10 & Rapport, présentation et démonstration & Ce rapport, une présentation Beamer, une démonstration en direct \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Exigences fonctionnelles}
+\label{sec-exigences-fonctionnelles}
+
+Une exigence fonctionnelle dit ce que le système doit faire. Le \cref{tab-ef} les énumère dans l'ordre du parcours d'une
+donnée, avec le critère qui permet de dire si elle est satisfaite.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Exigences fonctionnelles et critères d'acceptation.}
+  \label{tab-ef}
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Code & Exigence & Critère d'acceptation \\
+    \midrule
+    EF1 & Ingérer les connexions, les clés USB et les copies de fichiers en flux & Mêmes comptes d'événements dans Kafka,
+      Bronze et Silver que dans les fichiers préparés \\
+    EF2 & Suivre les changements de la base RH (départs, droits) & Un départ saisi dans la base apparaît dans Silver avec
+      sa date d'effet \\
+    EF3 & Publier le référentiel des postes (attribué ou partagé) & Chaque connexion reçoit sa relation au poste :
+      personnel, partagé, autrui ou inconnu \\
+    EF4 & Contrôler chaque lot, isoler les lignes invalides & Les lignes rejetées vont en quarantaine avec leur motif ; rien
+      n'est publié dans Gold si le taux de rejet d'une règle dépasse son seuil, sauf dérogation écrite \\
+    EF5 & Remplacer les identifiants par des pseudonymes & Aucun nom ni identifiant en clair à partir de Silver \\
+    EF6 & Calculer le profil de chaque compte et les variables & Mêmes valeurs en lot et en flux pour le même événement
+      \\
+    EF7 & Noter chaque événement et appliquer les règles métier & Score entre 0 et 1 ; motifs \code{compte_parti},
+      \code{usb_sans_habilitation}, \code{poste_autrui_hors_horaires} \\
+    EF8 & Regrouper les signaux en alertes, sous un budget & Une alerte par compte et par jour, avec sa gravité ; nombre
+      moyen d'alertes par jour ouvré dans le budget \\
+    EF9 & Enregistrer la décision de l'analyste & Statut, motif écrit et auteur pour chaque alerte traitée \\
+    EF10 & Lever l'anonymat sur demande motivée & Deux personnes différentes ; la levée est enregistrée avant
+      l'affichage de l'identité \\
+    EF11 & Restituer et superviser & Tableaux de bord Superset et Grafana alimentés par les données du jour \\
+    EF12 & Effacer une personne & Après destruction de sa clé, ses messages sont illisibles et ses pseudonymes ne se
+      recalculent plus \\
+    EF13 & Rejouer l'historique avec un nouveau réglage & Les tables du réglage \code{v2} sont produites à côté de
+      celles du réglage \code{v1}, puis comparées \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Exigences non fonctionnelles}
+\label{sec-exigences-non-fonctionnelles}
+
+Une exigence non fonctionnelle dit comment le système doit se comporter : avec quelle fiabilité, quelle sécurité, quelles
+ressources. Le \cref{tab-enf} présente les huit retenues.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Exigences non fonctionnelles et moyens retenus.}
+  \label{tab-enf}
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Code & Exigence & Moyen retenu \\
+    \midrule
+    ENF1 & Fiabilité : aucune perte, aucun doublon après une panne & Points de reprise de Spark, écritures sans effet
+      quand elles sont répétées, dédoublonnage par identifiant d'événement \\
+    ENF2 & Frugalité : tourner sur une petite machine & Mode léger, services démarrés par groupes \\
+    ENF3 & Reproductibilité : mêmes entrées, mêmes résultats & Graine fixe, identifiants stables, versions des images
+      fixées \\
+    ENF4 & Traçabilité des modèles et des chiffres & MLflow relie chaque modèle à son code ; chaque mesure garde la
+      commande qui l'a produite \\
+    ENF5 & Explicabilité des alertes & Chaque alerte garde ses motifs et les variables qui ont le plus pesé \\
+    ENF6 & Sécurité de la plateforme & Secrets hors du dépôt, rôles séparés, aucun conteneur ne reçoit le contrôle de
+      Docker (décision D10) \\
+    ENF7 & Confidentialité des données & Aucune donnée CERT dans le dépôt (décision D3), pseudonymes, chiffrement par
+      employé \\
+    ENF8 & Latence de détection connue & Latence mesurée de bout en bout, de l'arrivée d'un événement à son alerte \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+L'exigence ENF2 découle d'une contrainte réelle : l'ordinateur de développement ne peut pas faire tourner la plateforme
+complète. Les exécutions ont donc lieu sur les machines de GitHub Actions, en mode léger (décision D4). Un mode complet
+existe, mais il n'a jamais été exécuté de bout en bout. Le \chapArchitecture{} détaille les deux modes.
+
+\section{Périmètre}
+\label{sec-perimetre}
+
+Le \cref{tab-perimetre} dit ce que le projet couvre et ce qu'il laisse de côté, avec la raison de chaque exclusion.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Ce qui est dans le périmètre du projet, et ce qui en est exclu.}
+  \label{tab-perimetre}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Inclus & Exclu, et pourquoi \\
+    \midrule
+    Connexions, clés USB et copies de fichiers du jeu CERT~r4.2 & Navigation Web et courriels : trop volumineux pour les
+      machines disponibles (décision D2) \\
+    Base RH : employés, départs, droits & Scores psychologiques du jeu : inutiles à la détection visée et
+      disproportionnés (\cref{chap-droit}) \\
+    Initié malveillant, traître ou usurpateur & Incidents involontaires et violence au travail : invisibles dans ces
+      journaux \\
+    Classement des journées et décision humaine & Blocage automatique d'un compte : aucune décision n'est prise par la
+      machine \\
+    Démonstration sur des données fictives, analyse du cadre juridique & Déploiement réel et formalités auprès de la
+      CNDP : aucune personne réelle n'est concernée \\
+    Exécution sur une seule machine, par groupes de services & Grappe de plusieurs machines, haute disponibilité \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Matrice des exigences et des preuves}
+\label{sec-matrice}
+
+Une exigence n'est satisfaite que si une preuve le montre. Le \cref{tab-matrice} associe à chaque groupe d'exigences le
+type de preuve attendu et le chapitre qui la présente. Le \chapTests{} reprend cette matrice avec les résultats obtenus.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Matrice des exigences et des preuves attendues.}
+  \label{tab-matrice}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{2.6cm}@{}}
+    \toprule
+    Exigences & Preuve attendue & Chapitre \\
+    \midrule
+    EF1, M1 & Comptes d'événements à chaque étape, mesurés pendant une exécution réelle & \chapIngestion,
+      \chapTraitements \\
+    EF2, EF3, M1 & Test d'intégration : un changement RH traverse Debezium jusqu'à Silver ; délai mesuré &
+      \chapIngestion \\
+    EF4, M2 & Règles de qualité et nombre de rejets réels ; essai de la porte qualité & \chapTraitements \\
+    EF5, EF12, ENF7, M9 & Contrôle du catalogue (aucun identifiant en Silver et en Gold) ; essai d'effacement &
+      \chapTraitements, \cref{chap-droit} \\
+    EF6, EF13 & Comparaison des variables entre lot et flux ; comparaison des alertes avant et après rejeu &
+      \chapTraitements, \chapTempsReel \\
+    EF7, EF8, M4 & AUC-PR sur la validation et le test, avec intervalle ; résultats dans le budget d'alertes &
+      \chapModele \\
+    M3 & Schéma en étoile, cube et indicateurs ; temps de réponse mesuré & \chapEntrepot \\
+    M5, ENF8 & Latence mesurée de l'événement à l'alerte & \chapTempsReel \\
+    EF9, EF10, ENF5 & Tests des contraintes de la base \code{enquete} (motif, deux personnes) & \cref{chap-droit},
+      \chapTests \\
+    EF11, M6, M7, M8 & Captures réelles d'Airflow, de Grafana et de Superset ; panne provoquée & \chapOrchestration \\
+    ENF1 & Panne provoquée : événements perdus et en double comptés & \chapOrchestration, \chapTests \\
+    ENF2, ENF3, ENF4, ENF6 & Mémoire mesurée, exécution reproduite, configuration revue & \chapArchitecture, \chapTests \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

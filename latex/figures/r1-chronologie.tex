@@ -1,0 +1,37 @@
+% Figure du chapitre 4 : chronologie des données et périodes du découpage (conf/cert.json).
+% Échelle : 0,8 cm par mois, janvier 2010 en 0. Les dates de début et de fin des données sont des mesures.
+\begin{tikzpicture}[
+    periode/.style={draw=white, line width=0.6pt},
+    etiquette/.style={font=\scriptsize, text=nuit, align=center},
+    repere/.style={font=\scriptsize, text=ardoise, align=center, text width=30mm},
+    execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000},
+  ]
+  \def\mois{0.8}
+  % Périodes (bornes de conf/cert.json)
+  \fill[periode, fill=ardoise!25] (0, 0) rectangle (1.6, 0.55);
+  \fill[periode, fill=nuit!25] (1.6, 0) rectangle (8.0, 0.55);
+  \fill[periode, fill=sauge!45] (8.0, 0) rectangle (9.29, 0.55);
+  \fill[periode, fill=ardoise!12] (9.29, 0) rectangle (10.19, 0.55);
+  \fill[periode, fill=ambre!45] (10.19, 0) rectangle (13.24, 0.55);
+  \node[etiquette] at (0.8, 0.275) {chauffe};
+  \node[etiquette] at (4.8, 0.275) {apprentissage};
+  \node[etiquette] at (11.72, 0.275) {test};
+  \draw[ardoise] (8.65, 0.55) -- (8.65, 0.95) node[etiquette, above] {validation};
+  \draw[ardoise] (9.74, 0.55) -- (9.74, 1.45) node[etiquette, above] {attente};
+
+  % Axe des mois
+  \draw[ardoise, thick] (0, 0) -- (14.4, 0);
+  \foreach \m in {0, ..., 18} \draw[ardoise] (\m*\mois, 0) -- (\m*\mois, -0.1);
+  \foreach \m/\nom in {0/janv., 3/avr., 6/juil., 9/oct., 12/janv., 15/avr.}
+    \node[font=\scriptsize, text=ardoise, anchor=north] at (\m*\mois + 0.4, -0.1) {\nom};
+  \node[font=\scriptsize\bfseries, text=ardoise, anchor=north] at (0.4, -0.45) {2010};
+  \node[font=\scriptsize\bfseries, text=ardoise, anchor=north] at (12*\mois + 0.4, -0.45) {2011};
+
+  % Repères
+  \draw[ambre, thick] (0.8, 0) -- (0.8, -1.2);
+  \node[repere, anchor=north] at (0.8, -1.2) {1\ier{} février 2010 : référentiel des postes, premiers droits USB};
+  \draw[brique, thick] (4.24, 0) -- (4.24, -1.2);
+  \node[repere, anchor=north] at (4.24, -1.2) {premier événement malveillant : \mesure{donnees_premier_positif}};
+  \draw[nuit, thick] (13.21, 0) -- (13.21, -1.2);
+  \node[repere, anchor=north] at (12.2, -1.2) {dernier événement : \mesure{donnees_dernier_jour}};
+\end{tikzpicture}

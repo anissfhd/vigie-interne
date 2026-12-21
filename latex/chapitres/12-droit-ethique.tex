@@ -1,0 +1,349 @@
+% Chapitre 12 : droit et éthique. Analyse d'étudiant, à faire relire par un juriste ; chaque règle citée a sa source.
+\chapter{Droit et éthique}
+\label{chap-droit}
+
+Observer l'activité des employés touche à leur vie privée. Ce chapitre présente le cadre marocain, le compare au règlement
+européen, puis montre comment VigieInterne applique la proportionnalité, garde la décision humaine, limite les durées de
+conservation et permet l'effacement. Il se termine par les questions que les textes ne tranchent pas et par les risques
+éthiques qui demeurent.
+
+\begin{limite}[Portée de ce chapitre]
+Le projet ne traite que des personnes fictives du jeu CERT, présenté par ses auteurs comme synthétique
+\cite{lindauer2020dataset} : aucune formalité n'est due pour la démonstration. Ce chapitre décrit ce qu'une entreprise
+marocaine devrait faire avant un usage réel. C'est une analyse d'étudiant en informatique, pas un avis juridique : elle
+doit être relue par un juriste.
+\end{limite}
+
+\section{Le cadre marocain}
+\label{sec-cadre-marocain}
+
+\subsection{La Constitution}
+
+La Constitution de 2011 reconnaît à toute personne le droit à la protection de sa vie privée
+\cite[art.~24]{constitution2011maroc}. Elle ajoute que les communications privées sont secrètes, quelle que soit leur forme,
+et que seule la justice peut autoriser l'accès à leur contenu \cite[art.~24]{constitution2011maroc}. Le texte ne dit pas si
+un courriel envoyé depuis une messagerie professionnelle est une communication privée. VigieInterne évite la question : il
+n'ingère aucun courriel.
+
+\subsection{La loi 09-08 et la CNDP}
+
+La loi 09-08 protège les personnes physiques à l'égard du traitement de leurs données personnelles. Une donnée est
+personnelle dès qu'elle concerne une personne identifiable, même indirectement, par exemple au moyen d'un numéro
+d'identification \cite[art.~1]{loi0908maroc}. Un pseudonyme reste donc une donnée personnelle. La Commission nationale de
+contrôle de la protection des données à caractère personnel (CNDP) veille à l'application de la loi. Le
+\cref{tab-loi} résume les articles qui concernent directement VigieInterne.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Articles de la loi 09-08 qui concernent VigieInterne.}
+  \label{tab-loi}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.7cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{5.0cm}@{}}
+    \toprule
+    Article & Ce que dit la loi & Dans VigieInterne \\
+    \midrule
+    Art.~3 & Collecte loyale, pour des buts précis et légitimes ; données pertinentes et non excessives ; conservation
+      limitée au temps nécessaire & Finalité unique et usages interdits écrits ; trois journaux sur cinq ; durées par
+      catégorie \\
+    Art.~4 & Consentement en principe, sauf notamment intérêt légitime du responsable qui respecte les droits de la
+      personne & Intérêt légitime, le consentement d'un salarié étant rarement libre \\
+    Art.~5 & Information de la personne avant la collecte & Note d'information remise avant la mise en service \\
+    Art.~7 & Accès gratuit aux données et à la logique du traitement automatisé & Motifs et explications gardés avec
+      chaque alerte \\
+    Art.~8 et 9 & Rectification sous dix jours francs ; opposition pour des motifs légitimes & Correction dans la base
+      RH, propagée par le CDC \\
+    Art.~11 & Aucune décision à effet juridique fondée uniquement sur un traitement automatisé qui évalue la personne &
+      Décision humaine enregistrée ; aucun compte bloqué par le programme \\
+    Art.~12 & Autorisation préalable de la CNDP, notamment pour un changement de finalité ou des données sur des
+      infractions & Régime de l'autorisation retenu par prudence \\
+    Art.~23 et 26 & Mesures de sécurité adaptées aux risques ; secret professionnel des personnes qui accèdent aux
+      données & Pseudonymes, rôles séparés, levée d'anonymat à deux personnes \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Ces articles sont relus aux pages de la version publiée par le ministère de la Justice \cite{loi0908maroc}. Deux points
+demandent une attention particulière.
+
+\paragraph{Le régime : déclaration ou autorisation ?} Sauf exception, un traitement relève d'une déclaration préalable.
+Une autorisation préalable est exigée notamment pour la réutilisation de données à une autre fin que celle de leur
+collecte, et pour les données relatives aux infractions \cite[art.~12]{loi0908maroc}. VigieInterne réutilise des journaux
+de sécurité pour repérer des comportements, et une alerte peut viser un délit. La délibération de la CNDP sur la gestion
+des ressources humaines admet la sécurité et les droits d'accès aux applications et aux réseaux parmi les finalités
+\cite[art.~3]{cndp2014rh}, mais elle ne cite pas la détection des menaces internes, et elle soumet à une autorisation
+distincte le croisement avec des fichiers dont la finalité principale diffère \cite[art.~11]{cndp2014rh}. Le projet retient
+donc, par prudence, une demande d'autorisation propre. Un traitement mis en œuvre sans la formalité requise est puni d'une
+amende de \num{10000} à \num{100000}~dirhams \cite[art.~52]{loi0908maroc}, doublée pour une personne morale
+\cite[art.~64]{loi0908maroc}. Une conservation plus longue que la durée déclarée est aussi punie
+\cite[art.~55]{loi0908maroc}.
+
+\paragraph{Une liste de suspects ?} Les traitements relatifs aux infractions sont réservés à des acteurs désignés, et les
+registres centraux de personnes soupçonnées d'activités illicites aux seuls services publics que la loi habilite
+\cite[art.~49-50]{loi0908maroc}. La loi ne parle ni d'employeur ni de salarié. Une file d'alertes n'est pas un registre de
+suspects : elle désigne des comptes à vérifier, et une alerte écartée est supprimée. Ce point reste néanmoins à faire
+confirmer (\cref{sec-questions}).
+
+La loi 09-08 n'impose ni registre interne, ni analyse d'impact, ni délégué à la protection des données, ni notification des
+violations de données ; elle institue un registre national tenu par la CNDP \cite[art.~45-46]{loi0908maroc}. C'est un écart
+avec le droit européen. VigieInterne applique quand même ces pratiques, de façon volontaire. Selon la presse, un projet de
+révision de la loi, préparé par la CNDP avec le ministère de la Justice, a été transmis au Secrétariat général du
+gouvernement ; l'information repose sur une source anonyme et aucun texte n'a été publié \cite{hespress2026loi0908}. Ce
+chapitre s'appuie donc sur la loi de 2009.
+
+\subsection{Les délibérations de la CNDP, lues par analogie}
+
+Aucune délibération de la CNDP ne porte sur la surveillance informatique des salariés. Quatre textes voisins donnent des
+repères, à appliquer par analogie et avec prudence.
+
+\begin{itemize}
+  \item \textbf{Vidéosurveillance} : les caméras ne doivent pas servir à surveiller un ou plusieurs employés en particulier
+        \cite[point~2]{cndp2013videosurveillance}. VigieInterne ne suit pas une personne sans alerte : c'est un usage
+        interdit.
+  \item \textbf{Alerte professionnelle} : les personnes qui traitent les alertes doivent être en nombre limité,
+        spécialement formées et tenues à la confidentialité \cite[§~3~c]{cndp2013alerte}. La personne mise en cause est
+        informée dans les meilleurs délais, sauf si cette information compromettrait sérieusement l'enquête
+        \cite[§~3~e]{cndp2013alerte}. Les données sont supprimées au plus tard deux mois après l'aboutissement de
+        l'enquête, ou gardées jusqu'au terme d'une procédure disciplinaire ou judiciaire \cite[§~5]{cndp2013alerte}.
+  \item \textbf{Caméras embarquées} : la délibération de 2026 ne vise que les camions qui transportent des hydrocarbures
+        \cite[4-5]{cndp2026dashcam}. Elle limite le dispositif à la sécurité, sans logique disciplinaire ni surveillance
+        permanente \cite[2]{cndp2026dashcam}, et admet l'intelligence artificielle seulement si elle ne conduit, même indirectement,
+        ni à une sanction ni à une évaluation des performances \cite[6]{cndp2026dashcam}.
+  \item \textbf{Télétravail} : dans un texte d'urgence de 2020, la CNDP admet l'intérêt légitime comme fondement quand
+        l'employeur est propriétaire des outils informatiques, à condition d'informer les salariés
+        \cite[2-3]{cndp2020teletravail}.
+\end{itemize}
+
+\subsection{Le Code du travail et la loi sur la cybersécurité}
+
+Dans une entreprise d'au moins cinquante salariés, un comité d'entreprise est consulté sur les transformations
+technologiques \cite[art.~464 et 466]{codetravailmaroc}, et le préambule du Code prévoit que les salariés soient avisés des
+changements technologiques avant leur réalisation \cite[9]{codetravailmaroc}. Le projet prévoit donc de présenter la
+plateforme à ce comité avant tout déploiement. La loi 05-20 sur la cybersécurité, elle, vise l'État, les infrastructures
+d'importance vitale et certains opérateurs, pas tous les employeurs privés \cite[art.~1]{loi0520maroc}. Elle fixe à un an
+la conservation des données techniques utiles à l'identification des incidents chez ces opérateurs
+\cite[art.~26]{loi0520maroc} : c'est un repère utile pour les journaux, sans être une obligation pour toute entreprise.
+
+\section{La comparaison avec le RGPD}
+\label{sec-rgpd}
+
+Le règlement général sur la protection des données (RGPD) s'applique aux activités d'un établissement situé dans l'Union
+européenne, ou au suivi du comportement de personnes qui s'y trouvent \cite[art.~3]{rgpd2016}. Pour une entreprise
+marocaine dont les salariés travaillent au Maroc, il sert surtout de comparaison. Il éclaire pourtant plusieurs choix.
+
+\begin{itemize}
+  \item \textbf{Les principes} (licéité, finalité, minimisation, exactitude, conservation limitée, sécurité) ont un
+        équivalent proche aux articles 3 et 23 de la loi 09-08 \cites[art.~5]{rgpd2016}[art.~3 et 23]{loi0908maroc}.
+  \item \textbf{La pseudonymisation} est définie : une donnée pseudonymisée ne peut plus être rattachée à une personne sans
+        informations supplémentaires, gardées à part et protégées \cite[art.~4]{rgpd2016}. Le comité européen de la
+        protection des données (EDPB) précise que des données pseudonymisées restent personnelles, même après la
+        suppression de ces informations, tant que les conditions de l'anonymat ne sont pas réunies
+        \cite[§~22]{edpb2025pseudonymisation}.
+  \item \textbf{La protection dès la conception} demande de choisir des moyens comme la pseudonymisation et de ne traiter
+        par défaut que les données nécessaires \cite[art.~25]{rgpd2016}.
+  \item \textbf{La décision automatisée} : sauf exceptions, une personne ne doit pas subir une décision fondée
+        exclusivement sur un traitement automatisé qui l'affecte de façon importante \cite[art.~22]{rgpd2016}.
+  \item \textbf{Le registre} décrit chaque traitement \cite[art.~30]{rgpd2016}. Un règlement signé le 16 décembre 2026
+        porte de 250 à \num{1000} personnes le seuil de dispense, mais le registre reste dû pour un traitement à risque
+        élevé ; sa publication n'était pas constatée au 20 décembre 2026 \cite{omnibus4ue2026}.
+  \item \textbf{L'analyse d'impact} est requise avant un traitement à risque élevé, notamment une évaluation systématique
+        de personnes fondée sur un traitement automatisé \cite[art.~35]{rgpd2016}. En France, la CNIL l'exige pour la
+        surveillance constante de l'activité des employés \cite[2]{cnil2018aipd}.
+\end{itemize}
+
+Les autorités européennes ajoutent des recommandations pratiques. Le consentement d'un salarié est rarement une base
+valable, car il dépend de son employeur ; l'intérêt légitime ne vaut que si le traitement est strictement nécessaire,
+proportionné et le moins intrusif possible \cite[6-7]{wp249}. Surveiller toute l'activité en ligne des salariés est jugé
+disproportionné \cite[13-14]{wp249}. Les salariés devraient pouvoir lire qui accède aux journaux suspects et pourquoi, et
+la solution devrait être réévaluée au moins une fois par an \cite[14]{wp249}. La CNIL rappelle qu'une surveillance constante
+est en général excessive \cite{cnil2026controle}, et recommande de garder les journaux de six mois à un an
+\cite[3]{cnil2021journalisation}.
+
+\section{Proportionnalité et minimisation}
+\label{sec-proportionnalite}
+
+La proportionnalité impose de ne collecter que ce qui sert la finalité, et de choisir le moyen le moins intrusif. Elle se
+traduit dans VigieInterne par cinq choix.
+
+\begin{enumerate}
+  \item \textbf{Une finalité unique, des usages interdits.} La finalité est de repérer les accès et les copies anormaux qui
+        menacent les données de l'entreprise. Mesurer le temps de travail, noter la performance ou suivre une personne
+        sans alerte sont interdits.
+  \item \textbf{Aucun contenu.} Les courriels et la navigation Web ne sont pas ingérés, ni le nom ni le contenu des
+        fichiers copiés (\cref{chap-donnees}). L'avis européen rappelle que les données de trafic des communications
+        sont protégées comme leur contenu \cite[22]{wp249} : les écarter entièrement est plus sûr que d'en garder les
+        métadonnées.
+  \item \textbf{Aucune donnée psychologique.} Les scores de personnalité du jeu sont écartés. Ils ne figurent pas mot pour
+        mot parmi les données sensibles de la loi \cite[art.~1]{loi0908maroc}, mais ils sont inutiles à la finalité et
+        disproportionnés.
+  \item \textbf{Des pseudonymes dès la couche Silver.} Les noms et les courriels ne quittent jamais la base RH : le
+        connecteur de capture des changements les exclut. L'identifiant d'un employé n'apparaît en clair que dans la base
+        RH et dans ses copies techniques de courte durée ; à partir de Silver, seuls des pseudonymes circulent.
+  \item \textbf{Des agrégats qui ne désignent personne.} Une fonction rare peut suffire à reconnaître quelqu'un :
+        \mesure{donnees_fonctions_un_titulaire} des \mesure{donnees_nb_fonctions} fonctions du jeu n'ont qu'un
+        titulaire. Le modèle ne reçoit donc qu'un indicateur « administrateur », et les cases du cube qui comptent moins de
+        cinq employés sont masquées.
+\end{enumerate}
+
+\section{Une alerte n'est pas une sanction}
+\label{sec-decision-humaine}
+
+\begin{aretenir}
+Une alerte désigne un compte à vérifier, jamais une personne à sanctionner. Le titulaire du compte peut être la victime
+d'un vol de mot de passe (\cref{chap-donnees}).
+\end{aretenir}
+
+Le score ne fait que classer les journées. Aucune décision n'est prise par le programme : aucun compte n'est bloqué, aucun
+dossier n'est transmis. La base \code{analytics} garde dans un schéma \code{enquete} ce que décident des personnes, et
+jamais le modèle. Ses contraintes sont vérifiées par la base elle-même :
+
+\begin{itemize}
+  \item chaque décision sur une alerte (en examen, confirmée ou écartée) porte un motif écrit d'au moins dix caractères
+        et le nom de son auteur ;
+  \item une levée d'anonymat porte un motif d'au moins vingt caractères, et la personne qui la valide doit être différente
+        de celle qui la demande ;
+  \item les RH n'ont aucun accès aux alertes, pour qu'un signal non vérifié n'entre pas dans un dossier de carrière.
+\end{itemize}
+
+Chaque alerte garde ses motifs et les variables qui ont le plus pesé dans son score. L'analyste sait ainsi pourquoi elle a
+été levée, et l'employé concerné peut obtenir la logique du traitement, comme le prévoit le droit d'accès
+\cite[art.~7]{loi0908maroc}.
+
+\section{Durées de conservation}
+\label{sec-durees}
+
+Garder une donnée plus longtemps que nécessaire est interdit \cite[art.~3]{loi0908maroc}, et le dépassement de la durée
+déclarée est puni \cite[art.~55]{loi0908maroc}. Aucun texte marocain ne fixe de durée pour des journaux de sécurité dans
+une entreprise ordinaire. Le \cref{tab-durees} propose donc des durées, avec le texte qui les appuie, souvent par analogie.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Durées de conservation proposées et leur appui.}
+  \label{tab-durees}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Donnée & Durée proposée & Appui \\
+    \midrule
+    Journaux dans Kafka, Bronze et Silver & 12 mois & CNIL : six mois à un an \cite[3]{cnil2021journalisation} ; loi 05-20 :
+      un an pour les opérateurs visés \cite[art.~26]{loi0520maroc} \\
+    Lignes en quarantaine & 3 mois & choix du projet \\
+    Alerte écartée & 2 mois après la décision & alerte professionnelle, par analogie \cite[§~5]{cndp2013alerte} \\
+    Alerte confirmée & jusqu'à la fin de la procédure & même délibération \cite[§~5]{cndp2013alerte} \\
+    Alerte jamais examinée & 12 mois & même durée que les journaux \\
+    Agrégats et supervision & 24 mois & choix du projet, sans donnée personnelle \\
+    Journal des levées d'anonymat & 3 ans & CNIL : jusqu'à trois ans pour un contrôle interne
+      \cite[4-5]{cnil2021journalisation} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Ces durées entrent en conflit avec l'architecture Kappa, qui rejoue tout l'historique. Pendant le projet, l'historique est
+gardé en entier, car il ne concerne que des personnes fictives. En production, le rejeu serait limité aux douze derniers
+mois : c'est le prix de la conservation limitée.
+
+\section{Effacer une personne dans un journal que l'on rejoue}
+\label{sec-effacement}
+
+Le droit européen prévoit l'effacement des données qui ne sont plus nécessaires \cite[art.~17]{rgpd2016}, et la loi 09-08
+permet de faire effacer des données traitées de façon non conforme \cite[art.~8]{loi0908maroc}. Or un journal Kafka ne
+permet pas de retirer un message au milieu d'un topic, et l'architecture Kappa a besoin de garder les messages pour
+rejouer l'historique.
+
+VigieInterne concilie les deux par la destruction de clé (\cref{fig-effacement}). Chaque employé a sa propre clé,
+rangée dans un coffre de la base RH. Elle sert à deux choses : calculer son pseudonyme par HMAC, une empreinte à clé définie
+par la RFC~2104 \cite{rfc2104}, et chiffrer ses messages avant leur entrée dans Kafka. L'EDPB cite HMAC parmi les techniques
+adaptées à la pseudonymisation \cite[§~107]{edpb2025pseudonymisation}. Pour effacer un employé, on inscrit d'abord une
+empreinte de son identifiant dans un registre des effacements, calculée avec une autre clé, puis on détruit sa clé, et on
+supprime ses lignes du lac. Ses messages restent dans Kafka, mais plus personne ne peut les lire, et son pseudonyme ne peut
+plus être recalculé. Le registre empêche que ses données soient ingérées de nouveau, sans garder son identifiant.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/r1-effacement}
+  \caption{Effacer un employé en détruisant sa clé : ses messages restent dans Kafka mais deviennent illisibles.}
+  \label{fig-effacement}
+\end{figure}
+
+\begin{limite}[Un effacement par analogie]
+La CNIL décrit cette technique pour la blockchain, où effacer une donnée inscrite est impossible : supprimer la clé d'une
+empreinte à clé empêche de vérifier quelle information avait été traitée, mais ce n'est pas un effacement au sens strict,
+et son équivalence avec les exigences du RGPD reste à évaluer \cite[10]{cnil2018blockchain}. L'appliquer à Kafka et à un lac
+Delta est une analogie. La CNIL rappelle aussi que l'information doit être supprimée des autres systèmes où elle était
+stockée, et que les clés doivent être protégées \cite[10-11]{cnil2018blockchain}. Trois limites en découlent : les clés sont
+ici dans la même instance PostgreSQL que la base RH, alors qu'un coffre dédié serait préférable en production ; une
+sauvegarde du coffre garderait la clé détruite ; les fichiers préparés à partir du jeu contiennent encore la personne et
+doivent être supprimés à part. La mise en œuvre est présentée au \chapTraitements, et son essai au \chapTests.
+\end{limite}
+
+\section{Fiche du registre}
+\label{sec-registre}
+
+Même si la loi 09-08 ne l'impose pas, le projet tient une fiche de registre, inspirée de l'article 30 du RGPD et des
+rubriques de la déclaration prévues par la loi \cite[art.~15]{loi0908maroc}. Elle prépare la demande d'autorisation
+(\cref{tab-registre}).
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Fiche du registre pour le traitement « détection des menaces internes ».}
+  \label{tab-registre}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Rubrique & Contenu \\
+    \midrule
+    Responsable & L'entreprise, représentée par sa direction \\
+    Finalité & Repérer les accès et les copies anormaux qui menacent les données de l'entreprise \\
+    Usages interdits & Mesurer le temps de travail, noter la performance, suivre une personne sans alerte \\
+    Base légale & Intérêt légitime, après un test de proportionnalité \\
+    Personnes concernées & Les employés de l'entreprise \\
+    Données traitées & Connexions, branchements USB, type et taille des fichiers copiés, poste, département, fonction,
+      droits, date de départ \\
+    Données écartées & Contenu et nom des fichiers, courriels, navigation Web, scores psychologiques \\
+    Destinataires & Analyste de sécurité, enquêteur, délégué à la protection des données ; la direction ne voit que des
+      agrégats \\
+    Information & Note individuelle avant la mise en service ; présentation au comité d'entreprise \\
+    Durées & Voir le \cref{tab-durees} \\
+    Transferts hors du Maroc & Aucun \\
+    Sécurité & Pseudonymes, chiffrement par employé, rôles séparés, levée d'anonymat à deux personnes et enregistrée \\
+    Réexamen & Au moins une fois par an : le traitement est-il encore utile et proportionné ? \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Questions à soumettre à un juriste}
+\label{sec-questions}
+
+Les textes lus ne tranchent pas huit questions. Elles conditionnent un déploiement réel.
+
+\begin{enumerate}
+  \item Le traitement relève-t-il d'une déclaration ou d'une autorisation de la CNDP ?
+  \item L'intérêt légitime suffit-il comme fondement, ou faut-il un autre fondement ?
+  \item Une file d'alertes sur des salariés tombe-t-elle sous les articles 49, 50 et 57 de la loi 09-08 ?
+  \item L'accès au contenu des courriels professionnels est-il possible au regard de l'article 24 de la Constitution ?
+  \item Une alerte confirmée peut-elle servir de preuve dans une procédure disciplinaire ?
+  \item La consultation du comité d'entreprise est-elle obligatoire pour ce traitement ?
+  \item Le RGPD s'applique-t-il si l'entreprise appartient à un groupe européen ou sert des clients européens ?
+  \item Quelles durées de conservation retenir définitivement ?
+\end{enumerate}
+
+\section{Les risques éthiques qui demeurent}
+\label{sec-ethique}
+
+Respecter la loi ne suffit pas à rendre un outil juste. Quatre risques demeurent, même avec ces précautions.
+
+\begin{description}
+  \item[Les fausses alertes.] Une alerte peut viser un employé qui n'a rien fait. Même sans sanction, être examiné pèse sur
+        une personne. Le budget d'alertes limite leur nombre, et une alerte écartée disparaît vite.
+  \item[Les biais.] Certains employés travaillent la nuit ou sur les postes des autres par métier, comme les
+        administrateurs. Ils risquent de recevoir plus d'alertes que les autres pour un travail normal. Les fausses alertes
+        doivent donc être suivies par service et par profil.
+  \item[Le détournement.] Un outil conçu pour la sécurité peut glisser vers le contrôle de la productivité ou la
+        discipline. La CNDP cite ce risque pour les caméras embarquées \cite[5]{cndp2026dashcam}. Les usages interdits sont
+        écrits dans le registre, et les rôles d'accès les rendent difficiles.
+  \item[L'effet de surveillance.] Se savoir observé change les comportements, même honnêtes. L'avis européen recommande de
+        préférer la prévention à la détection \cite[15]{wp249}. Une entreprise devrait d'abord limiter les droits, par
+        exemple sur les clés USB, avant de surveiller leur usage.
+\end{description}
+
+Enfin, les résultats de VigieInterne valent pour des données synthétiques et trois scénarios écrits à l'avance. Ils ne
+prouvent pas qu'un tel outil serait efficace, ni juste, dans une vraie entreprise.

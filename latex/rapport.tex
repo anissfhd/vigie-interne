@@ -1,0 +1,110 @@
+% VigieInterne : fichier maître du rapport.
+% Compiler dans ce dossier : latexmk -pdf rapport.tex
+% Les chiffres mesurés viennent de commun/mesures.tex : depuis la racine du dépôt, python outils/mesures_latex.py.
+% Un chapitre absent n'empêche pas la compilation : il est seulement signalé dans le journal.
+\documentclass[11pt, a4paper]{report}
+% L'anglais sert au résumé en anglais et aux références en anglais ; le français reste la langue du document.
+\PassOptionsToPackage{english}{babel}
+\input{commun/preambule-rapport}
+\input{commun/infos}
+\usetikzlibrary{decorations.pathreplacing}
+
+\hypersetup{pdftitle={VigieInterne : détection des menaces internes en entreprise}, pdfauthor={\infosAuteurs}}
+
+% Légendes « Figure » et « Tableau » en romain : le gras petites capitales n'existe pas en Latin Modern.
+% « Tableau » plutôt que « Table », comme dans les renvois de cleveref et dans la liste des tableaux.
+\frenchsetup{SmallCapsFigTabCaptions=false}
+\addto\captionsfrench{\renewcommand{\tablename}{Tableau}}
+
+% Une mesure absente reste en rouge, comme dans commun/style.tex, mais sa clé peut être coupée après un souligné :
+% sinon une longue clé déborde d'une colonne étroite. Une mesure présente s'affiche exactement comme avant.
+\ExplSyntaxOn
+\tl_new:N \l__vigie_cle_tl
+\cs_generate_variant:Nn \tl_replace_all:Nnn { NVn }
+\tl_const:Nx \c__vigie_souligne_tl { \c_underscore_str }
+\cs_new_protected:Npn \vigiecle #1
+  {
+    \tl_set:Nx \l__vigie_cle_tl { \tl_to_str:n {#1} }
+    \tl_replace_all:NVn \l__vigie_cle_tl \c__vigie_souligne_tl { \textunderscore \allowbreak }
+    \tl_use:N \l__vigie_cle_tl
+  }
+\ExplSyntaxOff
+\makeatletter
+\renewcommand{\mesure}[1]{\ifcsname mesure@#1\endcsname\csname mesure@#1\endcsname
+  \else\textcolor{brique}{\textbf{[à mesurer : \vigiecle{#1}]}}\fi}
+\makeatother
+
+% Noms de fichiers, de tables et de valeurs : police à chasse fixe, coupure permise après un point ou un souligné.
+% Ne pas l'employer dans un titre ni dans une légende : y écrire \texttt{...} avec \_.
+\DeclareUrlCommand\code{\urlstyle{tt}}
+
+% Renvois vers les chapitres écrits à part. Si la numérotation change, il suffit de corriger ces lignes.
+\newcommand*{\chapArchitecture}{chapitre~5}
+\newcommand*{\chapIngestion}{chapitre~6}
+\newcommand*{\chapTraitements}{chapitre~7}
+\newcommand*{\chapEntrepot}{chapitre~8}
+\newcommand*{\chapModele}{chapitre~9}
+\newcommand*{\chapTempsReel}{chapitre~10}
+\newcommand*{\chapOrchestration}{chapitre~11}
+\newcommand*{\chapTests}{chapitre~13}
+\newcommand*{\chapConclusion}{chapitre~14}
+
+% Inclusion des chapitres et des annexes. latexmkrc écrit rapport-chapitres.aux avec les fichiers présents ;
+% sans latexmk, la liste prévue plus bas sert de repli. Les annexes viennent après la bibliographie.
+% Le numéro d'un chapitre est celui de son fichier (05-architecture.tex donne le chapitre 5), même si un chapitre
+% précédent manque encore : les renvois écrits « chapitre 5 » restent justes.
+\makeatletter
+\newcommand{\inclure}[1]{\InputIfFileExists{chapitres/#1}{}{\typeout{Rapport : fichier absent, chapitres/#1.tex}}}
+\def\vigie@numero#1#2-#3\@nil{\setcounter{chapter}{\numexpr#1#2-1\relax}}
+\newcommand{\chapitre}[1]{\vigie@numero#1\@nil\inclure{#1}}
+\newcommand{\lesannexes}{}
+\newcommand{\annexe}[1]{\g@addto@macro\lesannexes{\inclure{#1}}}
+\makeatother
+
+\begin{document}
+
+\input{commun/page-de-garde}
+
+\pagenumbering{roman}
+\InputIfFileExists{chapitres/00-resume}{}{\typeout{Rapport : résumé absent}}
+\cleardoublepage
+\pdfbookmark[0]{\contentsname}{table-des-matieres}
+\tableofcontents
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{\listfigurename}
+\listoffigures
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{\listtablename}
+\listoftables
+\InputIfFileExists{chapitres/00-sigles}{}{\typeout{Rapport : liste des sigles absente}}
+\cleardoublepage
+\pagenumbering{arabic}
+
+\IfFileExists{rapport-chapitres.aux}{\input{rapport-chapitres.aux}}{%
+  \chapitre{01-introduction}
+  \chapitre{02-contexte}
+  \chapitre{03-besoins}
+  \chapitre{04-donnees}
+  \chapitre{05-architecture}
+  \chapitre{06-ingestion}
+  \chapitre{07-traitements}
+  \chapitre{08-entrepot}
+  \chapitre{09-modele}
+  \chapitre{10-temps-reel}
+  \chapitre{11-orchestration}
+  \chapitre{12-droit-ethique}
+  \chapitre{13-tests-resultats}
+  \chapitre{14-conclusion}}
+
+\cleardoublepage
+\phantomsection
+\printbibliography[heading=bibintoc, title={Bibliographie}]
+
+\ifx\lesannexes\empty\else
+  \appendix
+  \lesannexes
+\fi
+
+\end{document}
