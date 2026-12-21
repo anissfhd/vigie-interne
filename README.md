@@ -65,7 +65,7 @@ récupère à la source. Les tests utilisent un petit jeu entièrement inventé 
 ./vigie.sh travail silver --reglage v1
 ```
 
-Sous Windows (PowerShell) : `.\vigie.cmd` avec les mêmes commandes (en cours d'écriture).
+Sous Windows (PowerShell) : `.\vigie.cmd` avec les mêmes commandes.
 
 ## Tests
 
