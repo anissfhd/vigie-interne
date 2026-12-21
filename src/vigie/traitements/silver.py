@@ -17,7 +17,9 @@ effacée (employé au registre d'effacement), quarantaine (défaut bloquant ou m
 
 `python -m vigie.traitements.silver --reglage v1|v2 [--depuis bronze|kafka]` est le travail « silver » : les trois
 requêtes en availableNow, dans l'ordre RH, postes, activités. Une requête sans donnée nouvelle écrit quand même un bilan
-(id_lot = -1, nb_lus = 0) : la porte qualité distingue ainsi « rien de nouveau » de « Silver n'a pas tourné ».
+(id_lot = -1, nb_lus = 0) : la porte qualité distingue ainsi « rien de nouveau » de « Silver n'a pas tourné ». Si le flux
+continu tient déjà une table (verrou pris, battement récent), le travail n'ouvre pas de requête : il attend, 600 s au
+plus, que les bilans du flux couvrent ce que Bronze contenait au départ.
 """
 from __future__ import annotations
 
@@ -25,7 +27,9 @@ import argparse
 import json
 import os
 import sys
+import time
 import traceback
+import uuid
 from contextlib import closing
 
 from pyspark.sql import DataFrame, SparkSession, Window
@@ -44,6 +48,8 @@ TABLES_BRONZE = {"silver_rh": "cdc_rh", "silver_postes": "postes", "silver_activ
 DELAIS = {"silver_rh": "5 seconds", "silver_postes": "30 seconds", "silver_activites": "30 seconds"}
 OCTETS_PAR_LOT = {"leger": "32m", "complet": "64m"}   # lecture de Bronze ; depuis Kafka : limite de bronze_activites
 DESTINS_VALIDES = ("nouvelle", "deja_ecrite", "valide")
+ATTENTE_FLUX_S = 600  # travail en lot pendant que le flux tourne : attente au plus, puis échec
+PAS_ATTENTE_S = 5
 
 FORMAT_HORODATAGE = "yyyy-MM-dd'T'HH:mm:ss"
 FORMAT_PSEUDO = "^E[0-9a-f]{20}$"
@@ -75,6 +81,11 @@ INSERT INTO supervision.controles_qualite (id_requete, id_lot, source, regle, cr
 VALUES (%s, %s, %s, %s, %s, %s, %s)
 ON CONFLICT (id_requete, id_lot, source, regle) DO UPDATE SET
     criticite = EXCLUDED.criticite, nb_controles = EXCLUDED.nb_controles, nb_rejets = EXCLUDED.nb_rejets"""
+SQL_ATTEINTES = """
+SELECT j.cle, max(j.valeur::bigint)
+FROM supervision.bilans_lots b, jsonb_each_text(b.offsets_fin) AS j(cle, valeur)
+WHERE b.source = ANY(%s) AND (b.source <> 'activites' OR b.reglage = %s)
+GROUP BY j.cle"""
 
 
 # --- Suivi dans PostgreSQL ----------------------------------------------------------------------------------------------
@@ -89,6 +100,11 @@ def enregistrer_lot(id_requete: str, id_lot: int, reglage: str, bilans: list[dic
                                         b["nb_doublons"], b["nb_effaces"], b["nb_tardifs"], json.dumps(b["offsets_fin"], sort_keys=True)))
         for c in controles:
             curseur.execute(SQL_CONTROLE, (id_requete, id_lot, c["source"], c["regle"], c["criticite"], c["nb_controles"], c["nb_rejets"]))
+
+
+def positions_atteintes(sources, reglage: str) -> dict[str, int]:
+    """Plus grande position que les bilans de ces sources disent avoir traitée : {"topic|partition": position}."""
+    return {cle: int(fin) for cle, fin in commun.executer("analytics", SQL_ATTEINTES, (list(sources), reglage))}
 
 
 def bilan_vide(source: str) -> dict:
@@ -501,8 +517,25 @@ def requetes(spark: SparkSession, reglage: str = "v1") -> list[StreamingQuery]:
     return [demarrer(spark, nom, reglage, "bronze", {"processingTime": DELAIS[nom]}) for nom in REQUETES]
 
 
+def attendre_le_flux(spark: SparkSession, nom: str, reglage: str) -> bool:
+    """La requête continue tient la table : attendre qu'elle ait traité tout ce que Bronze contient au départ, d'après
+    ses bilans. Faux après ATTENTE_FLUX_S secondes. Aucune requête n'est ouverte : un seul écrivain par point de reprise."""
+    table = TABLES_BRONZE[nom]
+    commun.creer(spark, "bronze", table)
+    cibles = commun.positions(commun.lire(spark, "bronze", table))
+    limite = time.monotonic() + ATTENTE_FLUX_S
+    while True:
+        atteintes = positions_atteintes(SOURCES[nom], reglage)
+        if all(atteintes.get(cle, 0) >= fin for cle, fin in cibles.items()):
+            return True
+        if time.monotonic() >= limite:
+            return False
+        time.sleep(PAS_ATTENTE_S)
+
+
 def executer_en_lot(spark: SparkSession, nom: str, reglage: str, depuis: str) -> bool:
-    """Une requête en availableNow, sous verrou. Faux si un autre programme écrit déjà la même table."""
+    """Une requête en availableNow, sous verrou. Si le flux continu tient déjà la table, attend qu'il ait rattrapé
+    Bronze. Faux si un autre programme écrit la même table, ou si le flux n'a pas rattrapé Bronze à temps."""
     verrou = nom_verrou(nom, reglage)
     try:
         with commun.verrou(verrou):
@@ -515,7 +548,12 @@ def executer_en_lot(spark: SparkSession, nom: str, reglage: str, depuis: str) ->
             return True
     except commun.Occupe:
         if depuis == "bronze" and bronze.flux_actif(nom):
-            print(f"{nom} : la requête continue tourne déjà et tient cette table à jour ; rien à faire ici")
+            if not attendre_le_flux(spark, nom, reglage):
+                print(f"{nom} : le flux continu n'a pas rattrapé Bronze en {ATTENTE_FLUX_S} s", file=sys.stderr)
+                return False
+            # Le passage est noté comme un passage sans donnée nouvelle : les lots du flux portent les données.
+            enregistrer_lot(f"{nom}-flux-{uuid.uuid4().hex}", -1, reglage, [bilan_vide(s) for s in SOURCES[nom]], [])
+            print(f"{nom} : la requête continue tient cette table et a rattrapé Bronze ; aucune requête ouverte ici")
             return True
         print(f"{nom} : verrou {verrou} déjà pris par un autre programme, traitement abandonné", file=sys.stderr)
         return False

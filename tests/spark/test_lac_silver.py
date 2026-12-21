@@ -4,6 +4,7 @@ import json
 import shutil
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from commun import fabrique, lac_temporaire, remplir_coffre, session
 from test_lac_commun import (IGNORER_ACTIVITES, IGNORER_POSTES, bilans, comparer, ecrire_bronze, executer, maintenant_pg,
@@ -104,6 +105,18 @@ class TestSilver(unittest.TestCase):
         self.assertEqual(sorted((b["source"], b["id_lot"], b["nb_lus"]) for b in vides),
                          [(s, -1, 0) for s in ("activites", "employes", "habilitations", "postes")])
         self.assertEqual(porte.main(["--reglage", "v1"]), 99)
+
+    def test_zz_lot_pendant_le_flux(self):
+        """Le flux continu tient le verrou de silver_activites : le travail en lot n'ouvre aucune requête, attend que les
+        bilans du flux couvrent Bronze, puis note un passage sans donnée nouvelle. Sinon, échec après l'attente."""
+        avant = commun.version_actuelle(self.spark, "silver", "activites")
+        with mock.patch.object(bronze, "flux_actif", return_value=True), commun.verrou("silver_activites"):
+            self.assertEqual(silver.main(["--reglage", "v1"]), 0)
+            with mock.patch.object(silver, "ATTENTE_FLUX_S", 0), mock.patch.object(silver, "positions_atteintes", return_value={}):
+                self.assertEqual(silver.main(["--reglage", "v1"]), 2)
+        self.assertEqual(commun.version_actuelle(self.spark, "silver", "activites"), avant)
+        passages = [b for b in bilans(self.debut, "v1", "activites") if b["id_requete"].startswith("silver_activites-flux-")]
+        self.assertEqual([(b["id_lot"], b["nb_lus"], b["offsets_fin"]) for b in passages], [(-1, 0, {})])
 
 
 if __name__ == "__main__":
