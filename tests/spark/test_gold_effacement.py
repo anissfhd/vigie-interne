@@ -1,0 +1,305 @@
+"""Effacement côté Spark, puis maintenance du lac, avec le registre (base rh) et la base analytics du workflow Essais.
+
+Effacement : une personne du jeu fictif, coupable d'un incident, est inscrite au registre. Chaque table du lac qui porte
+un pseudonyme reçoit des lignes pour elle et pour un autre employé ; Bronze RH reçoit des messages où leurs identifiants
+sont en clair. Après le travail, plus aucune ligne ni aucun fichier ne contient la personne, l'autre employé est intact,
+et une seconde exécution ne change rien.
+
+Maintenance : un petit lac où quelques lignes dépassent leur durée de conservation. VIGIE_PURGE=compter les compte,
+VIGIE_PURGE=appliquer les supprime ; OPTIMIZE regroupe les petits fichiers et VACUUM retire ceux qui ne servent plus.
+"""
+import json
+import os
+import unittest
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+os.environ["VIGIE_SUIVI"] = os.environ.get("VIGIE_SUIVI", "oui") if os.environ.get("VIGIE_PG_HOTE") else "non"
+
+from commun import charger_silver, lac_temporaire, session  # noqa: E402
+from pyspark.sql import functions as F  # noqa: E402
+from pyspark.sql import types as T  # noqa: E402
+
+import fabrique  # noqa: E402
+from vigie import config  # noqa: E402
+from vigie.pseudo import empreinte_registre  # noqa: E402
+from vigie.traitements import commun as c  # noqa: E402
+from vigie.traitements import effacement, gold, maintenance  # noqa: E402
+from vigie.traitements.schemas import TABLES  # noqa: E402
+
+AVEC_PG = config.suivi_actif()
+RECENT = datetime(2010, 6, 28, 10, 0)
+PSEUDONYMES = ("employe_pseudo", "personne_pseudo", "titulaire_pseudo")
+FLUX = "essai-gold-score"
+
+
+def admin(base: str, requete: str, parametres=()) -> list[tuple]:
+    return c.executer(base, requete, parametres, role="vigie_admin", mdp=os.environ["VIGIE_PG_MDP_ADMIN"])
+
+
+def defaut(champ: T.StructField):
+    """Valeur quelconque mais valide pour une colonne ; dates récentes, pour qu'aucune ne dépasse sa conservation."""
+    t = champ.dataType
+    if isinstance(t, T.StringType):
+        return "2010-06" if champ.name == "mois" else f"{champ.name}-x"
+    if isinstance(t, (T.IntegerType, T.LongType, T.ShortType)):
+        return 1
+    if isinstance(t, T.DoubleType):
+        return 0.5
+    if isinstance(t, T.BooleanType):
+        return False
+    if isinstance(t, T.TimestampType):
+        return RECENT
+    if isinstance(t, T.DateType):
+        return RECENT.date()
+    if isinstance(t, T.BinaryType):
+        return b"{}"
+    if isinstance(t, T.ArrayType):
+        return []
+    if isinstance(t, T.MapType):
+        return {}
+    raise TypeError(f"type non prévu : {t}")
+
+
+def lignes(spark, couche: str, table: str, valeurs: list[dict]):
+    """DataFrame de la table : une ligne par dictionnaire, les autres colonnes remplies par defaut()."""
+    schema = spark.createDataFrame([], TABLES[(couche, table)][0]).schema
+    return spark.createDataFrame([tuple(v.get(f.name, defaut(f)) for f in schema) for v in valeurs], schema)
+
+
+def ajouter(spark, couche: str, table: str, valeurs: list[dict], reglage: str = "v1") -> None:
+    c.ecrire(lignes(spark, couche, table, valeurs), couche, table, reglage, mode="append")
+
+
+def flux_actif() -> None:
+    c.executer("analytics", "INSERT INTO supervision.flux_etat (flux, etat, id_requete, demarre_le, battement_le) "
+                            "VALUES (%s, 'actif', 'essai', now(), now())", (FLUX,))
+
+
+def flux_arrete() -> None:
+    c.executer("analytics", "DELETE FROM supervision.flux_etat WHERE flux = %s", (FLUX,))
+
+
+def mesures(lac: Path, nom: str) -> dict:
+    return json.loads((lac / "preuves" / "mesures" / f"{nom}.json").read_text(encoding="utf-8"))
+
+
+@unittest.skipUnless(AVEC_PG, "PostgreSQL du workflow Essais absent : le registre des effacements y est")
+class TestEffacement(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.spark = spark = session()
+        cls.lac = lac_temporaire()
+        etiquettes = fabrique.silver_etiquettes()
+        compte_vole = next((e for e in etiquettes if e["employe_pseudo"] != e["personne_pseudo"]), etiquettes[0])
+        cls.cible = compte_vole["personne_pseudo"]  # ses étiquettes sont aussi celles du compte qu'elle a utilisé
+        ids = {pseudo: identifiant for identifiant, (pseudo, _) in fabrique.coffre().items()}
+        cls.autre = next(p for p in sorted(ids) if p not in {e["personne_pseudo"] for e in etiquettes}
+                         and p not in {e["employe_pseudo"] for e in etiquettes})
+        cls.cible_id, cls.autre_id = ids[cls.cible], ids[cls.autre]
+        deux = {cls.cible, cls.autre}
+        charger_silver("v1", tables=("employes", "habilitations", "postes", "etiquettes"))
+        for reglage in ("v1", "v2"):
+            activites = [a for a in fabrique.silver_activites(reglage) if a["employe_pseudo"] in deux]
+            c.ecrire(spark.createDataFrame(activites, TABLES[("silver", "activites")][0]), "silver", "activites", reglage)
+        par_personne = [{"employe_pseudo": cls.cible, "personne_pseudo": cls.cible}, {"employe_pseudo": cls.autre, "personne_pseudo": cls.autre}]
+        for couche, table, _ in effacement.PAR_PSEUDONYME:
+            if couche == "gold" and table != "dim_employe":
+                for reglage in effacement.variantes(couche, table)[: 2 if table in ("signaux", "alertes") else 1]:
+                    ajouter(spark, couche, table, par_personne, reglage)
+        for reglage in ("v1", "v2"):
+            ajouter(spark, "silver", "quarantaine", par_personne + [{"employe_pseudo": None}], reglage)
+        ajouter(spark, "bronze", "activites", [{"kafka_cle": cls.cible, "valeur": b"chiffre"}, {"kafka_cle": cls.autre}])
+        ajouter(spark, "bronze", "cdc_rh", [
+            {"kafka_cle": json.dumps({"id_employe": i}), "valeur": json.dumps({"after": {"id_employe": i, "fonction": "Salesman"}}).encode()}
+            for i in (cls.cible_id, cls.autre_id)])
+        ajouter(spark, "bronze", "postes", [
+            {"kafka_cle": f"PC-{n}", "valeur": json.dumps({"id_poste": f"PC-{n}", "id_employe_attribue": i}).encode()}
+            for n, i in enumerate((cls.cible_id, cls.autre_id))])
+        dim = gold.dim_employe(c.lire(spark, "silver", "employes"))
+        c.ecrire(dim, "gold", "dim_employe")
+        cles = {p: [r["employe_sk"] for r in dim.where(F.col("employe_pseudo") == p).collect()] for p in deux}
+        cls.cles_cible = cles[cls.cible]
+        for table in ("fait_activites", "fait_alertes"):
+            for reglage in ("v1", "v2"):
+                ajouter(spark, "gold", table, [{"employe_sk": k, "id_evenement": f"E{k}", "id_alerte": f"A{k}"}
+                                               for p in deux for k in cles[p]], reglage)
+        cls.avant = cls.compter_tout()
+        admin("rh", "INSERT INTO coffre.effacements (id_demande, employe_pseudo, empreinte_id) VALUES (%s, %s, %s)",
+              ("essai-gold-effacement", cls.cible, empreinte_registre(fabrique.CLE_REGISTRE, cls.cible_id)))
+        cls.publiees = []
+        for n, pseudo in enumerate((cls.cible, cls.autre)):
+            identifiant = f"essai-gold-effacement-{n}"
+            cls.publiees.append(identifiant)
+            c.executer("analytics", "INSERT INTO public.alertes (id_alerte, jour, premier_signal_le, dernier_signal_le, employe_pseudo, "
+                                    "departement, role_metier, nb_signaux, score_max, gravite, rang_gravite, motif_principal, "
+                                    "motifs_libelles, version_modele, statut) VALUES (%s, '2010-03-01', '2010-03-01 10:00', "
+                                    "'2010-03-01 10:00', %s, 'AUTRES', 'AUTRE', 1, 0.5, 'faible', 0, 'compte_parti', 'x', 'regle', "
+                                    "'nouvelle')", (identifiant, pseudo))
+
+    @classmethod
+    def tearDownClass(cls):
+        flux_arrete()
+        admin("rh", "DELETE FROM coffre.effacements WHERE id_demande = 'essai-gold-effacement'")
+        c.executer("analytics", "DELETE FROM public.alertes WHERE id_alerte = ANY(%s)", (cls.publiees,))
+
+    @classmethod
+    def compter_tout(cls) -> dict:
+        """{(table, réglage, qui) : lignes} pour la personne effacée et pour l'autre employé, dans toutes les tables du lac."""
+        spark, comptes = cls.spark, {}
+        identifiants = {(couche, table): expression for couche, table, expression in effacement.PAR_IDENTIFIANT}
+        for couche, table, reglage in maintenance.tables_existantes(spark):
+            df = c.lire(spark, couche, table, reglage).alias("t")
+            colonnes = [n for n in PSEUDONYMES if n in df.columns] + (["kafka_cle"] if (couche, table) == ("bronze", "activites") else [])
+            for qui, pseudo, identifiant in (("cible", cls.cible, cls.cible_id), ("autre", cls.autre, cls.autre_id)):
+                if colonnes:
+                    condition = F.lit(False)
+                    for colonne in colonnes:
+                        condition = condition | (F.col(colonne) == pseudo)
+                elif (couche, table) in identifiants:
+                    condition = F.expr(identifiants[couche, table]) == identifiant
+                elif "employe_sk" in df.columns:
+                    de_la_cible = F.col("employe_sk").isin(cls.cles_cible)
+                    condition = de_la_cible if qui == "cible" else ~de_la_cible
+                else:
+                    continue
+                comptes[f"{couche}.{table}", reglage, qui] = df.where(condition).count()
+        comptes["silver.postes", "v1", "toutes"] = c.lire(spark, "silver", "postes").count()
+        return comptes
+
+    def test_a_immediat_refuse_si_un_flux_tourne(self):
+        flux_actif()
+        try:
+            self.assertEqual(effacement.main(["--immediat"]), 2)
+        finally:
+            flux_arrete()
+        self.assertEqual(self.compter_tout(), self.avant)
+
+    def test_b_plus_rien_de_la_personne(self):
+        for (table, _, qui), n in self.avant.items():
+            if qui == "cible":
+                self.assertGreater(n, 0, f"{table} : la personne doit y être avant l'effacement")
+        self.assertEqual(effacement.main(["--immediat"]), 0)
+        apres = self.compter_tout()
+        for cle, n in self.avant.items():  # silver.postes : le titulaire devient NULL, le poste reste (compté dans « toutes »)
+            self.assertEqual(apres[cle], 0 if cle[2] == "cible" else n, cle)
+        m = mesures(self.lac, "effacement")
+        lignes_cible = sum(n for (table, _, qui), n in self.avant.items() if qui == "cible" and table != "silver.postes")
+        self.assertEqual((m["effacement_nb_personnes"], m["effacement_nb_lignes"], m["effacement_nb_restantes"]),
+                         (1, lignes_cible, 0))
+        self.assertEqual(m["effacement_nb_postes_liberes"], self.avant["silver.postes", "v1", "cible"])
+        self.assertEqual((m["effacement_nb_alertes_publiees"], m["effacement_bronze_rh"]), (1, 1))
+        self.assertEqual(c.executer("analytics", "SELECT employe_pseudo FROM public.alertes WHERE id_alerte = ANY(%s)",
+                                    (self.publiees,)), [(self.autre,)])
+        self.verifier_fichiers()
+
+    def verifier_fichiers(self):
+        """Ni le pseudonyme ni l'identifiant ne restent dans un fichier du lac, données comme journal Delta."""
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+
+        def textes(colonne: pa.ChunkedArray):
+            t = colonne.type
+            if pa.types.is_string(t) or pa.types.is_large_string(t):
+                return [v for v in colonne.to_pylist() if v is not None]
+            if pa.types.is_binary(t) or pa.types.is_large_binary(t):
+                return [v.decode("utf-8", "replace") for v in colonne.to_pylist() if v is not None]
+            if pa.types.is_nested(t):
+                return [json.dumps(colonne.to_pylist(), default=str)]
+            return []
+
+        cherches = (self.cible, self.cible_id)
+        racine = self.lac / "lac"
+        vus = 0
+        for fichier in racine.rglob("*"):
+            if not fichier.is_file():
+                continue
+            relatif = fichier.relative_to(racine).as_posix()
+            self.assertFalse(any(x in relatif for x in cherches), relatif)
+            if "/_delta_log/" in f"/{relatif}" and fichier.suffix in (".json", ".crc"):
+                contenu = fichier.read_bytes()
+                self.assertFalse(any(x.encode() in contenu for x in cherches), relatif)
+            elif fichier.suffix == ".parquet" and "_delta_log" not in relatif:
+                vus += 1
+                for colonne in pq.read_table(fichier).columns:
+                    for texte in textes(colonne):
+                        self.assertFalse(any(x in texte for x in cherches), relatif)
+        self.assertGreater(vus, 20)
+
+    def test_c_une_seconde_fois_ne_change_rien(self):
+        avant = self.compter_tout()
+        self.assertEqual(effacement.main([]), 0)
+        self.assertEqual(self.compter_tout(), avant)
+        m = mesures(self.lac, "effacement")
+        self.assertEqual((m["effacement_nb_lignes"], m["effacement_nb_postes_liberes"], m["effacement_nb_alertes_publiees"],
+                          m["effacement_nb_restantes"], m["effacement_retention_heures"]), (0, 0, 0, 0, 168))
+
+    def test_d_consignes_pour_le_flux(self):
+        consignes = effacement.consignes_flux()
+        self.assertEqual(len(consignes), 2)
+        self.assertIn(c.point_reprise("score", "v1"), consignes[0])
+        self.assertIn(c.point_reprise("score", "v2"), consignes[1])
+
+
+@unittest.skipUnless(AVEC_PG, "PostgreSQL du workflow Essais absent : les décisions des analystes y sont")
+class TestMaintenance(unittest.TestCase):
+    ALERTES = {"A": (date(2009, 1, 5), None), "B": (date(2009, 1, 5), ("confirmee", 0)),
+               "C": (RECENT.date(), ("ecartee", 90)), "D": (RECENT.date(), ("ecartee", 1))}  # (jour, (décision, il y a n jours))
+
+    @classmethod
+    def setUpClass(cls):
+        cls.spark = spark = session()
+        cls.lac = lac_temporaire()
+        ajouter(spark, "silver", "activites", [{"horodatage": RECENT, "jour": RECENT.date()}])
+        for jour in (RECENT.date(), RECENT.date(), date(2010, 1, 4), date(2010, 1, 4)):  # un fichier par ajout
+            ajouter(spark, "silver", "quarantaine", [{"jour_rejet": jour, "rejete_le": datetime.combine(jour, datetime.min.time())}])
+        cls.ids = {nom: f"essai-gold-maintenance-{nom}" for nom in cls.ALERTES}
+        ajouter(spark, "gold", "alertes", [{"id_alerte": cls.ids[nom], "jour": jour} for nom, (jour, _) in cls.ALERTES.items()])
+        for nom, (_, decision) in cls.ALERTES.items():
+            if decision:
+                c.executer("analytics", "INSERT INTO enquete.decisions (id_alerte, decide_le, statut, motif, decide_par) "
+                                        "VALUES (%s, now() - %s * interval '1 day', %s, 'décision de l''essai', 'essai-gold-maintenance')",
+                           (cls.ids[nom], decision[1], decision[0]))
+
+    @classmethod
+    def tearDownClass(cls):
+        flux_arrete()
+        c.executer("analytics", "DELETE FROM enquete.decisions WHERE decide_par = 'essai-gold-maintenance'")
+        os.environ.pop("VIGIE_PURGE", None)
+
+    def restantes(self) -> tuple[int, set]:
+        quarantaine = c.lire(self.spark, "silver", "quarantaine").count()
+        alertes = {r[0] for r in c.lire(self.spark, "gold", "alertes").select("id_alerte").collect()}
+        return quarantaine, {nom for nom, i in self.ids.items() if i in alertes}
+
+    def test_a_retention_courte_refusee_si_un_flux_tourne(self):
+        flux_actif()
+        try:
+            self.assertEqual(maintenance.main(["--retention-heures", "0"]), 2)
+        finally:
+            flux_arrete()
+        with self.assertRaises(SystemExit):
+            maintenance.main(["--retention-heures", "-1"])
+
+    def test_b_compter_sans_supprimer(self):
+        os.environ["VIGIE_PURGE"] = "compter"
+        self.assertEqual(maintenance.main(["--retention-heures", "0"]), 0)
+        m = mesures(self.lac, "maintenance")
+        self.assertEqual((m["maintenance_lignes_trop_anciennes"], m["maintenance_lignes_purgees"], m["maintenance_nb_echecs"]), (4, 0, 0))
+        self.assertEqual((m["maintenance_nb_tables"], m["maintenance_purge_appliquee"], m["maintenance_retention_heures"]), (3, 0, 0))
+        self.assertLess(m["maintenance_fichiers_actifs_apres"], m["maintenance_fichiers_actifs_avant"])  # OPTIMIZE a regroupé
+        self.assertEqual(m["maintenance_fichiers_apres"], m["maintenance_fichiers_actifs_apres"])  # VACUUM 0 h : rien d'inutile
+        self.assertEqual(self.restantes(), (4, set(self.ALERTES)))
+
+    def test_c_appliquer(self):
+        os.environ["VIGIE_PURGE"] = "appliquer"
+        self.assertEqual(maintenance.main(["--retention-heures", "0"]), 0)
+        m = mesures(self.lac, "maintenance")
+        self.assertEqual((m["maintenance_lignes_trop_anciennes"], m["maintenance_lignes_purgees"]), (4, 4))
+        self.assertEqual(self.restantes(), (2, {"B", "D"}))  # confirmée gardée ; écartée depuis moins de 2 mois gardée
+        jours = {r[0] for r in c.lire(self.spark, "silver", "quarantaine").select("jour_rejet").collect()}
+        self.assertEqual(jours, {RECENT.date()})
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
