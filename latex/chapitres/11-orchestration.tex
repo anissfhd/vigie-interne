@@ -91,8 +91,9 @@ planifiés ; en mode léger, tout se lance à la main, puisqu'un seul groupe de 
         lancé à la main, une fois la décision prise, et n'est jamais relancé seul : une seconde lecture du test serait
         comptée (\cref{sec-r2-test-unique}). Aucun autre DAG n'en dépend.
   \item[\code{vigie_rejeu}] recalcule tout avec un autre réglage, de Silver relu depuis Kafka jusqu'à Gold, puis
-        compare les deux versions (\cref{sec-r2-rejeu}). La version en service ne change pas.
-  \item[\code{vigie_bascule}] met en service le réglage demandé, si ses conditions sont remplies, puis publie.
+        compare les deux versions (\cref{sec-r2-rejeu}). Ni le réglage ni le modèle en service ne changent.
+  \item[\code{vigie_bascule}] met en service le réglage demandé, avec le modèle qui le note, si ses conditions sont
+        remplies, puis publie.
 \end{description}
 
 Quatre règles, écrites dans \code{dags/vigie_operateurs.py}, fixent le comportement de toutes les tâches.
@@ -129,7 +130,9 @@ mesures de validation et sa durée. Le meilleur essai de chaque algorithme entre
 \code{vigie-detecteur}, avec des étiquettes qui suffisent à le remettre en service : seuils, budget, version des
 variables, schéma de poids, session. Quatre fichiers l'accompagnent : le découpage et ses effectifs
 (\code{decoupage.json}), la courbe précision-rappel de la validation, l'importance des variables et la décision de mise
-en service. L'alias \code{champion} désigne le modèle en service. Les lectures du test sont des exécutions à part, qui
+en service. L'alias \code{champion} désigne le dernier modèle promu, en service dès que son réglage l'est ; l'alias
+\code{candidat}, le meilleur modèle de la dernière session, avec la décision prise à son sujet, que lit la bascule.
+Les lectures du test sont des exécutions à part, qui
 reçoivent l'étiquette \code{test_lu_le} : on peut compter les lectures (\cref{sec-r2-test-unique}). MLflow~3.1.4 range
 ces fichiers directement dans MinIO, sans les faire transiter par son serveur.
 
@@ -226,12 +229,14 @@ les agrégats, tirés du cube masqué (\cref{sec-r2-cube}) ; les graphiques de l
 rôle \code{vigie_analyste}, pour l'analyste et le délégué à la protection des données, lit aussi la table des alertes, qui
 porte des pseudonymes. Superset ne fait que lire : l'analyste inscrit sa décision dans le schéma \code{enquete} de la base,
 avec son motif, et la publication suivante reporte le statut de chaque alerte dans la file d'examen. La levée d'un
-pseudonyme demande deux personnes différentes (\cref{sec-decision-humaine}).
+pseudonyme demande deux personnes différentes (\cref{sec-decision-humaine}). Les captures d'écran du jeu CERT, publiées
+avec les preuves de l'exécution complète, passent par un compte \code{pilotage} qui n'a que le rôle
+\code{vigie_pilotage} : aucun pseudonyme n'y apparaît.
 
 % TODO capture : preuves/captures/superset-vigieinterne.png (outils/captures.py --seulement superset ; le nom vient du
 % titre du tableau de bord, «~VigieInterne~»).
-\capturereelle{superset-vigieinterne.png}{Capture réelle : tableau de bord «~VigieInterne~» dans Superset, parties de
-  pilotage et d'examen (pseudonymes seulement).}{fig-r2-capture-superset}
+\capturereelle{superset-vigieinterne.png}{Capture réelle : tableau de bord «~VigieInterne~» dans Superset, vu par le
+  compte \texttt{pilotage} : la partie d'examen, qui porte des pseudonymes, y reste vide.}{fig-r2-capture-superset}
 
 \begin{aretenir}
 Airflow enchaîne les travaux sans jamais toucher à Docker : un lanceur HTTP n'exécute qu'une liste fermée de travaux, un

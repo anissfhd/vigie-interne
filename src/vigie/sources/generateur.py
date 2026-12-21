@@ -266,7 +266,8 @@ def main(argv=None, *, topics: kafka.Topics | None = None, barriere=None) -> int
     base, generateur, debut_reel = BaseRh(), None, time.monotonic()
     try:
         if not base.verrouiller():
-            print("ERREUR : un autre programme envoie déjà l'activité (rejeu, générateur ou effacement)", file=sys.stderr)
+            print("ERREUR : un autre programme des sources tient le verrou (rejeu, générateur, effacement ou amorçage)",
+                  file=sys.stderr)
             return 2
         avancement = base.avancement()
         restants = [m for m in dossier.mois() if not avancement.get(m, (0, False))[1]]

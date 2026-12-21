@@ -80,6 +80,7 @@ Requêtes continues suivies dans `supervision.flux_etat` et `supervision.lots_fl
 |---|---|
 | 0 | réussi |
 | 2 | échec, ou contrôle non satisfait |
+| 3 | pertes ou doublons trouvés après la panne provoquée (travail `panne` seulement, lancé par la chaîne complète) |
 | 99 | rien de nouveau à traiter (porte qualité seulement) |
 
 ## 6. Variables d'environnement

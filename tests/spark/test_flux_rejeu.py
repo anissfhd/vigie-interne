@@ -117,6 +117,9 @@ class TestRejeu(unittest.TestCase):
         self.assertEqual(len([k for k in r if k.startswith("C8_")]), 6)
         mesures = json.loads((config.dossier_preuves() / "mesures" / "comparaison.json").read_text(encoding="utf-8"))
         self.assertEqual((mesures["comparaison_nb_bloquants_faux"], mesures["comparaison_c4_v2"]), (0, 0.0))
+        self.assertEqual((mesures["comparaison_c1_v1"], type(mesures["comparaison_c1_v2"])), (52448, int),
+                         "un compte s'affiche sans décimales dans le rapport")
+        self.assertIsInstance(mesures["comparaison_c10_gbt_aucpr_journee_v1"], float)
 
         # C1 voit un message de Kafka que le rejeu n'a pas compté, et l'absence de rejeu depuis Kafka.
         c.executer("analytics", "UPDATE supervision.bilans_lots SET nb_lus = nb_lus - 1 WHERE id_requete = %s", (self.marque,))

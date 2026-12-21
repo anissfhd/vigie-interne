@@ -249,12 +249,17 @@ données, la part des activités hors horaires passe de \mesure{silver_v1_part_h
 Le travail \code{silver} relancé avec \code{--reglage v2 --depuis kafka} relit Kafka depuis le début, avec le même
 code, et écrit les tables \code{_v2} ; les variables, le modèle et Gold suivent avec le même réglage. Bronze, l'historique
 RH, les postes et les étiquettes ne sont pas rejoués : ils ne dépendent pas des heures ouvrées. Un modèle appris sur les
-variables v1 ne vaut rien sur les variables v2 : il est réappris. Pendant tout le rejeu, la version v1 reste en service.
+variables v1 ne vaut rien sur les variables v2 : il est réappris. Pendant tout le rejeu, la version v1 reste en service,
+avec son modèle : la promotion de la v2 choisit son candidat sans le mettre en service, et la notation de la v2 note déjà
+avec le modèle que la bascule mettra en service avec elle.
 
 \subsection{La comparaison et la bascule}
 
 Le travail \code{comparaison} vérifie que le rejeu n'a changé que ce qu'il devait changer (\cref{tab-r2-comparaison}).
-Ses contrôles bloquants portent sur la plage de positions Kafka lue par les deux versions.
+Ses contrôles bloquants portent sur la plage de positions Kafka lue par les deux versions. Le contrôle C1 ne lit que les
+bilans du rejeu depuis Kafka, et compte les messages dans Kafka lui-même, jusqu'aux positions finales du rejeu : un
+effacement retire de Bronze les lignes d'une personne, alors que Kafka garde ses messages chiffrés, que le rejeu lit et
+compte.
 
 \begin{table}[htbp]
   \centering
@@ -265,7 +270,7 @@ Ses contrôles bloquants portent sur la plage de positions Kafka lue par les deu
     \toprule
     Code & Contrôle & Bloquant & Mesure \\
     \midrule
-    C1 & Messages de Kafka sous les positions finales de v2 = lignes lues par Silver v2 & oui &
+    C1 & Messages de Kafka jusqu'aux positions finales du rejeu = lignes lues par le rejeu de Silver v2 & oui &
       \mesure{comparaison_c1_v1} / \mesure{comparaison_c1_v2} \\
     C2 & Mêmes nombres de lignes par journal en v1 et en v2 & oui & par journal \\
     C3 & Identifiants présents d'un seul côté : 0 & oui & \mesure{comparaison_c3_v1} / \mesure{comparaison_c3_v2} \\
@@ -282,10 +287,12 @@ Ses contrôles bloquants portent sur la plage de positions Kafka lue par les deu
 \end{table}
 
 Sur la dernière comparaison, \mesure{comparaison_nb_bloquants_faux} contrôle bloquant sur
-\mesure{comparaison_nb_controles} était faux. Le travail \code{bascule} ne met la v2 en service que si trois conditions
-sont réunies : une comparaison de moins de 24~heures sans contrôle bloquant faux, un dernier verdict qualité de la v2
-conforme ou accordé par dérogation, et un modèle appris sur les variables v2 ; à défaut de modèle, la règle simple prend
-le relais. La bascule ajoute une ligne dans \code{supervision.versions_actives}. Le flux continu suit cette table : il
+\mesure{comparaison_nb_controles} était faux. Le travail \code{bascule} ne met la v2 en service que si deux conditions
+sont réunies : une comparaison de moins de 24~heures sans contrôle bloquant faux, et un dernier verdict qualité de la v2
+conforme ou accordé par dérogation. Il met en service, avec la v2, le modèle qui la note : celui déjà en service s'il lit
+les variables v2, sinon le candidat appris sur elles s'il bat la règle simple sur la validation, sinon la règle simple.
+La bascule ajoute une ligne dans \code{supervision.versions_actives}, et une seconde si le modèle change, dans une même
+transaction. Le flux continu suit cette table : il
 relance ses requêtes Silver et score avec le nouveau réglage, et le nouveau score reste muet jusqu'à la dernière position
 traitée par l'ancien, si bien qu'aucune alerte n'est envoyée deux fois. Rien n'est renommé ni écrasé : pendant 7~jours,
 un retour arrière se fait par une nouvelle ligne dans la même table.
@@ -308,14 +315,20 @@ La \cref{sec-effacement} explique pourquoi l'effacement repose sur la destructio
         Debezium porte ces suppressions dans Kafka. Ses postes repartent ensuite dans \code{ref.postes} sans titulaire.
   \item \textbf{Côté lac} (travail \code{effacement}) : suppression des faits de l'étoile rattachés à ses versions
         d'employé, puis de toutes les lignes qui portent son pseudonyme dans Bronze, Silver et Gold, tables \code{_v2} et
-        \code{_flux} comprises ; retrait de ses alertes déjà publiées dans la base \code{analytics} ; enfin VACUUM de
-        chaque table, puis vérification qu'il ne reste plus aucune ligne, sinon le code 2.
+        \code{_flux} comprises ; retrait de ses alertes déjà publiées dans la base \code{analytics} ; VACUUM de
+        chaque table, puis vérification qu'il ne reste plus aucune ligne, sinon le code 2 ; enfin suppression des points
+        de reprise de la requête score, dont l'état garde le profil et les derniers événements de chaque employé : la
+        requête repart alors de \code{gold.profils}, déjà purgé. Un point de reprise tenu par le flux reste, et le travail
+        dit comment le supprimer à la main.
 \end{enumerate}
+Avant toute suppression, le travail vérifie que Bronze a copié la fin des topics CDC : les suppressions portées par
+Debezium y gardent l'identifiant en clair dans leur clé, et, copiées après la purge, elles resteraient dans Bronze. Sinon,
+il rend le code 2 sans rien supprimer et demande de lancer d'abord le travail \code{bronze}.
 Par défaut, VACUUM ne retire que les fichiers devenus inutiles depuis plus de 7~jours. L'option \code{--immediat}, prévue
-pour la démonstration et prise par l'exécution complète, les retire tout de suite ; elle est refusée tant qu'une requête
-du flux est active, car elle lui retirerait des fichiers. Les suppressions
-portées par Debezium doivent alors avoir été lues avant la purge : un VACUUM immédiat retire les fichiers que Silver
-n'aurait pas encore lus. L'exécution complète relance donc Bronze, puis Silver avec les réglages v1 et v2, avant le
+pour la démonstration et prise par l'exécution complète, les retire tout de suite, ce qui ferait échouer une requête qui
+ne les a pas encore lus. Elle est donc refusée si une requête du flux est active, si un point de reprise est tenu par un
+autre programme, ou si Silver n'a pas encore lu tout Bronze ; les verrous de tous les points de reprise restent pris
+jusqu'à la fin du travail. L'exécution complète relance donc Bronze, puis Silver avec les réglages v1 et v2, avant le
 travail \code{effacement} (\cref{sec-r2-essai-effacement}).
 Chaque suppression passe par un MERGE dont la source est construite en mémoire : le journal Delta ne garde que la
 condition, faite de noms de colonnes, jamais un pseudonyme. Relancer le travail ne supprime rien de plus. Le cube et les

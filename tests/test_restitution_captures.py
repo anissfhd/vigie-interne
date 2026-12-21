@@ -143,6 +143,36 @@ class Index(unittest.TestCase):
         index = captures.ecrire_index(self.sortie, {"airflow": {"captures": ["airflow-y"]}, "grafana": {"captures": []}})
         self.assertEqual(index, {"airflow": {"captures": ["airflow-y"]}, "grafana": {"captures": ["g"]}})
 
+    def image(self, nom: str, contenu: bytes = b"png") -> None:
+        (self.sortie / f"{nom}.png").write_bytes(contenu)
+
+    def test_capture_de_la_panne_renommee_dans_l_index(self):
+        """La chaîne renomme la page des alertes prise pendant la panne : l'index cite le nouveau nom, jamais un fichier
+        disparu ; l'appel suivant peut refaire prometheus-alertes, et les deux restent."""
+        self.image("prometheus-alertes", b"pendant la panne")
+        captures.ecrire_index(self.sortie, {"simples": {"captures": ["mlflow-experiences", "prometheus-alertes"]}})
+        self.assertEqual(captures.main(["--sortie", str(self.sortie), "--renommer", "prometheus-alertes",
+                                        "prometheus-alertes-panne"]), 0)
+        self.assertEqual(self.relire()["simples"]["captures"], ["mlflow-experiences", "prometheus-alertes-panne"])
+        self.assertFalse((self.sortie / "prometheus-alertes.png").exists())
+        self.assertEqual((self.sortie / "prometheus-alertes-panne.png").read_bytes(), b"pendant la panne")
+        self.image("prometheus-alertes", b"restitution")
+        index = captures.ecrire_index(self.sortie, {"simples": {"captures": ["prometheus-alertes"]}})
+        self.assertEqual(index["simples"]["captures"],
+                         ["mlflow-experiences", "prometheus-alertes-panne", "prometheus-alertes"])
+        self.assertEqual(sorted(p.name for p in self.sortie.iterdir()),
+                         ["index.json", "prometheus-alertes-panne.png", "prometheus-alertes.png"])
+
+    def test_renommer_sans_index_ou_deux_fois(self):
+        self.image("prometheus-alertes")
+        self.assertEqual(captures.renommer(self.sortie, "prometheus-alertes", "prometheus-alertes-panne"),
+                         {"simples": {"captures": ["prometheus-alertes-panne"]}}, "absente de l'index : ajoutée")
+        self.image("prometheus-alertes")
+        index = captures.renommer(self.sortie, "prometheus-alertes", "prometheus-alertes-panne")
+        self.assertEqual(index, {"simples": {"captures": ["prometheus-alertes-panne"]}}, "jamais deux fois le même nom")
+        with self.assertRaises(FileNotFoundError):  # rien à renommer : la chaîne le signale (capture incomplète)
+            captures.renommer(self.sortie, "prometheus-alertes", "prometheus-alertes-panne")
+
 
 if __name__ == "__main__":
     unittest.main()

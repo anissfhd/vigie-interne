@@ -21,7 +21,10 @@ from mlflow.exceptions import MlflowException
 from vigie import config
 from vigie.modele.service import EXPERIENCE, NOM_MODELE
 
-CANDIDAT, CHAMPION = "candidat", "champion"  # alias du registre : meilleur de la dernière session, modèle en service
+# Alias du registre. candidat : meilleur modèle de la dernière session examinée, avec ses étiquettes decision et
+# motif_decision (lues par la bascule). champion : dernier modèle promu, en service seulement si son réglage l'est
+# (une promotion de la v2 pendant le rejeu Kappa n'entre en service qu'avec la bascule).
+CANDIDAT, CHAMPION = "candidat", "champion"
 MAX_RESULTATS = 1000
 
 

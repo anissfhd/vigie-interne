@@ -1,6 +1,7 @@
 """Captures d'écran réelles des interfaces, pour le rapport et la présentation.
 
     python outils/captures.py --sortie preuves/captures [--seulement superset,grafana] [--jeu cert|essai]
+    python outils/captures.py --sortie preuves/captures --renommer prometheus-alertes prometheus-alertes-panne
 
 À lancer sur la machine où tournent les conteneurs (ports ouverts sur 127.0.0.1). Les mots de passe sont lus dans .env.
 Chaque capture est indépendante : une interface absente est notée dans index.json, sans arrêter les autres. La chaîne
@@ -152,31 +153,63 @@ def fusionner(ancien: dict, bilan: dict) -> dict:
     return index
 
 
-def ecrire_index(sortie: Path, bilan: dict) -> dict:
-    """Ajoute le bilan de cet appel à index.json (écriture atomique). Un index illisible repart de zéro."""
-    chemin = sortie / "index.json"
+def lire_index(sortie: Path) -> dict:
+    """index.json du dossier ; vide s'il est absent ou illisible."""
     try:
-        ancien = json.loads(chemin.read_text(encoding="utf-8"))
+        index = json.loads((sortie / "index.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        ancien = {}
-    index = fusionner(ancien if isinstance(ancien, dict) else {}, bilan)
+        return {}
+    return index if isinstance(index, dict) else {}
+
+
+def remplacer_index(sortie: Path, index: dict) -> dict:
+    """Écriture atomique de index.json : index.tmp, puis os.replace."""
+    chemin = sortie / "index.json"
     temporaire = chemin.with_suffix(".tmp")
     temporaire.write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")
     os.replace(temporaire, chemin)
     return index
 
 
-def main(argv=None) -> int:
-    from playwright.sync_api import sync_playwright
+def ecrire_index(sortie: Path, bilan: dict) -> dict:
+    """Ajoute le bilan de cet appel à index.json (écriture atomique). Un index illisible repart de zéro."""
+    return remplacer_index(sortie, fusionner(lire_index(sortie), bilan))
 
+
+def renommer(sortie: Path, ancien: str, nouveau: str, interface: str = "simples") -> dict:
+    """Renomme une capture déjà prise (noms sans .png), dans le dossier et dans index.json. La chaîne garde ainsi à part
+    la page des alertes de Prometheus prise pendant la panne provoquée : un appel suivant peut refaire prometheus-alertes.
+    Une capture absente de l'index y est ajoutée sous `interface`. Rend l'index écrit."""
+    os.replace(sortie / f"{ancien}.png", sortie / f"{nouveau}.png")
+    index = {nom: dict(entree) for nom, entree in lire_index(sortie).items() if isinstance(entree, dict)}
+    trouvee = False
+    for entree in index.values():
+        noms = noms_des_captures(entree)
+        if ancien in noms or nouveau in noms:
+            trouvee = True
+            entree["captures"] = list(dict.fromkeys(nouveau if nom == ancien else nom for nom in noms))
+    if not trouvee:
+        index.setdefault(interface, {})["captures"] = noms_des_captures(index.get(interface)) + [nouveau]
+    return remplacer_index(sortie, index)
+
+
+def main(argv=None) -> int:
     parametres = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parametres.add_argument("--sortie", type=Path, default=RACINE / "preuves" / "captures")
     parametres.add_argument("--env", type=Path, default=RACINE / ".env")
     parametres.add_argument("--seulement", default="superset,grafana,airflow,simples")
     parametres.add_argument("--jeu", choices=("cert", "essai"), default=os.environ.get("VIGIE_JEU", "cert"),
                             help="jeu affiché par les interfaces (défaut : VIGIE_JEU, sinon cert)")
+    parametres.add_argument("--renommer", nargs=2, metavar=("ANCIEN", "NOUVEAU"),
+                            help="renomme une capture déjà prise (noms sans .png), dans le dossier et dans index.json ; "
+                                 "aucune capture n'est prise")
     options = parametres.parse_args(argv)
     options.sortie.mkdir(parents=True, exist_ok=True)
+    if options.renommer:
+        print(json.dumps(renommer(options.sortie, *options.renommer), ensure_ascii=False, indent=1))
+        return 0
+    from playwright.sync_api import sync_playwright
+
     env, bilan = lire_env(options.env), {}
     interfaces = {"superset": lambda p, e, s: superset(p, e, s, options.jeu), "grafana": grafana, "airflow": airflow,
                   "simples": lambda p, e, s: pages_simples(p, s)}

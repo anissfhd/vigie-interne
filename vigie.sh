@@ -17,8 +17,10 @@ initialiser() { # crée .env avec des secrets au hasard ; ne remplace jamais un 
   mkdir -p donnees preuves/mesures
   if [ -f .env ]; then echo ".env existe déjà : rien de changé."; return; fi
   local ligne
+  # .env.nouveau porte déjà tous les secrets : effacé si son écriture ou son renommage échoue, comme dans vigie.ps1.
   (
     umask 077
+    trap 'rm -f .env.nouveau' EXIT # écriture interrompue (set -e) : pas de fichier de secrets à moitié écrit
     while IFS= read -r ligne || [ -n "$ligne" ]; do
       ligne=${ligne%$'\r'}
       case $ligne in
@@ -28,8 +30,9 @@ initialiser() { # crée .env avec des secrets au hasard ; ne remplace jamais un 
         *) echo "$ligne" ;;
       esac
     done < .env.exemple > .env.nouveau
+    trap - EXIT
   )
-  mv .env.nouveau .env
+  mv .env.nouveau .env || { rm -f .env.nouveau; refuser ".env non créé : .env.nouveau n'a pas pu être renommé"; }
   echo ".env créé. Ne jamais le mettre dans Git."
 }
 

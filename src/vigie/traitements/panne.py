@@ -13,8 +13,10 @@ leur position Kafka, sans jamais rien afficher d'autre que des nombres :
 - doublon : une position présente plus d'une fois dans Bronze, dans Silver ou dans les scores du flux ; pour le topic
   des alertes, un même message (alerte, action, gravité) envoyé deux fois, doublon attendu et reconnu par son identifiant.
 
-Les mesures vont dans preuves/mesures/panne.json (clés panne_*). Rend 3 si une perte ou un doublon est trouvé dans le lac,
-ce que la garantie « exactement une fois » des requêtes continues interdit, et 2 si le décompte lui-même a échoué.
+Les mesures vont dans preuves/mesures/panne.json (clés panne_*), ou essai_panne.json (clés essai_panne_*) avec le jeu
+d'essai dans le dossier preuves du projet : config.ecrire_mesures le décide. Rend 3 si une perte ou un doublon est
+trouvé dans le lac, ce que la garantie « exactement une fois » des requêtes continues interdit, et 2 si le décompte
+lui-même a échoué.
 """
 from __future__ import annotations
 

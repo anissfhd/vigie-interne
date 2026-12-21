@@ -142,9 +142,12 @@ mises en quarantaine.
 % (vigie/traitements/panne.py, étape 6) : fichier panne.json, clés panne_*.
 
 Une plateforme fiable doit survivre à l'arrêt brutal d'un de ses composants (objectif O5). L'essai a lieu à l'étape du
-flux continu de l'exécution complète, juste après la menace simulée, pendant que le générateur envoie encore de
-l'activité.
+flux continu de l'exécution complète, juste après la menace simulée, pendant qu'un générateur envoie de l'activité.
 \begin{enumerate}
+  \item Le générateur de la menace, parti à 22~h~30 en temps métier, est déjà en pleine nuit, sans activité : la chaîne
+        l'arrête, attend qu'il soit vraiment arrêté, puis lance un générateur neuf au prochain 9~h métier, 60~fois plus
+        vite que le temps réel. Elle vérifie que des messages d'activité arrivent dans Kafka (au plus 2~minutes
+        d'attente), sinon l'essai échoue.
   \item La chaîne relève la position de fin de chaque partition des topics des activités et des alertes, puis tue le
         conteneur \code{spark-flux} sans préavis (\code{docker compose kill}, signal SIGKILL).
   \item Elle interroge Prometheus toutes les 5 secondes, pendant 15 minutes au plus, jusqu'à ce que l'alerte
@@ -152,9 +155,9 @@ l'activité.
         pas. La page des alertes de Prometheus est alors capturée (\cref{fig-r2-capture-prometheus}).
   \item Le conteneur est ensuite redémarré, et le flux repart de ses points de reprise. La durée de la panne va de
         l'arrêt au redémarrage, capture comprise.
-  \item Une minute plus tard, le générateur est arrêté ; la chaîne attend que le flux ait tout rattrapé
-        (\cref{sec-r2-strategie}), puis relève de nouveau les positions de fin. Tous les messages d'activité écrits entre
-        les deux relevés ont été envoyés pendant l'essai.
+  \item Une minute plus tard, le générateur est arrêté, et la chaîne attend qu'il le soit vraiment ; elle attend ensuite
+        que le flux ait tout rattrapé (\cref{sec-r2-strategie}), puis relève de nouveau les positions de fin. Tous les
+        messages d'activité écrits entre les deux relevés ont été envoyés pendant l'essai.
   \item À l'étape suivante, quand \code{spark-lots} tourne, le travail \code{panne} suit ces messages par leur position
         Kafka, avec le réglage en service, et n'affiche que des nombres. Une \emph{perte} est un message de Kafka absent
         de Bronze, une ligne de Bronze absente de Silver (lignes valides et quarantaine) ou une ligne de Silver absente
@@ -197,8 +200,8 @@ reproductible, un employé parti qui ne figure dans aucune étiquette du corrig�
 \code{vigie.sources.effacer}, sans qu'il apparaisse dans le journal. Cette commande détruit sa clé et supprime ses lignes
 RH, suppressions que Debezium porte dans Kafka. La chaîne relance ensuite Bronze, puis Silver avec les réglages v1 et v2,
 pour que ces suppressions soient lues avant la purge, et enfin le travail \code{effacement} avec un VACUUM immédiat
-(\cref{sec-r2-effacement}). Ce travail vérifie qu'il ne reste plus aucune ligne qui porte le pseudonyme de la personne ;
-le \cref{tab-r2-effacement} donne son résultat.
+(\cref{sec-r2-effacement}), qui refuserait de partir si l'une de ces étapes manquait. Ce travail vérifie qu'il ne reste
+plus aucune ligne qui porte le pseudonyme de la personne ; le \cref{tab-r2-effacement} donne son résultat.
 
 \begin{table}[htbp]
   \centering

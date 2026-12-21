@@ -199,7 +199,9 @@ le découpage utilisé ; le meilleur essai de chaque algorithme entre au registr
 Une \emph{règle simple}, sans apprentissage, sert de référence. Elle ne regarde que les branchements USB et prend le plus
 grand de deux signes : un usage rare à une heure inhabituelle (\code{usb_inhabituel_hors_horaires}), ou un excès de
 branchements sur l'habitude, ramené entre 0 et 1. Elle passe par les mêmes mesures, le même budget et le même calcul de
-seuil que les modèles. Un modèle qui ne la bat pas n'est jamais mis en service.
+seuil que les modèles. Un modèle qui ne la bat pas n'est jamais mis en service : c'est alors elle qui reste en service,
+telle qu'elle a été évaluée, avec son score et les seuils fixés sur la validation de la dernière session décidée pour ce
+réglage, au lot comme dans le flux.
 
 Pour l'apprentissage v1, la grille \mesure{apprentissage_v1_grille} a été utilisée sur
 \mesure{apprentissage_v1_nb_evenements} événements, dont \mesure{apprentissage_v1_nb_positifs} positifs portés par
@@ -263,8 +265,11 @@ meilleure AUC-PR par journée ; à égalité, celui qui retrouve le plus de pers
   \item sinon, il est refusé s'il retrouve moins de personnes que le modèle en service, ou si son AUC-PR ne gagne pas au
         moins 0,01.
 \end{enumerate}
-Une promotion ajoute une ligne dans \code{supervision.versions_actives}, que lisent la notation et le flux, et déplace
-l'alias \code{champion} du registre MLflow. Pour la session v1, la décision a été \mesure{promotion_v1_decision}
+Sur le réglage en service, une promotion ajoute une ligne dans \code{supervision.versions_actives}, que lisent la
+notation et le flux ; un refus alors que la règle simple est en service l'y inscrit de nouveau, avec les seuils de la
+session décidée. L'alias \code{champion} du registre MLflow passe au candidat promu. Pendant le rejeu Kappa, la décision
+sur la v2 n'écrit rien dans cette table : son modèle n'entre en service qu'avec la v2, par la bascule
+(\cref{sec-r2-rejeu}). Pour la session v1, la décision a été \mesure{promotion_v1_decision}
 (\mesure{promotion_v1_raison}), pour le candidat \mesure{promotion_v1_candidat_algorithme}.
 
 \subsection{Un test lu une seule fois}
@@ -275,9 +280,10 @@ plus rien ne mesurerait la performance sur des données vraiment nouvelles \cite
 \code{evaluation} ne s'ouvre donc qu'après une décision, promotion ou refus, sur la session (décision D9). Il lit le test
 pour la règle et pour chaque modèle enregistré de la session, avec les seuils de la validation : rien n'y est choisi ni
 réglé. Une seconde lecture pour la même session demande l'option \code{--confirmer-test}, et toutes les lectures sont
-comptées. Le DAG \code{vigie_evaluation}, lancé à la main, exécute ce travail sans reprise automatique
-(\cref{sec-r2-dag}). L'exécution complète lit ainsi le test une seule fois par réglage : pour la session v1 après le
-traitement de toute la période, puis pour la session v2 seulement si la bascule vers la v2 est acceptée
+comptées, même une lecture interrompue : elle est notée dans MLflow avant que la première ligne du test soit lue. Le
+DAG \code{vigie_evaluation}, lancé à la main, exécute ce travail sans reprise automatique (\cref{sec-r2-dag}).
+L'exécution complète lit ainsi le test une seule fois par réglage : pour la session v1 après le traitement de toute la
+période, puis pour la session v2 seulement si la bascule vers la v2 est acceptée
 (\cref{sec-r2-rejeu}). À la lecture v1, le test avait été lu \mesure{evaluation_v1_nb_lectures_test} fois en tout, cette
 lecture comprise, dont \mesure{evaluation_v1_nb_lectures_session} pour cette session.
 

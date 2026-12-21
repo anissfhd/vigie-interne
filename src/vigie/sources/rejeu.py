@@ -183,7 +183,8 @@ def main(argv=None, *, topics: kafka.Topics | None = None, barriere=None, emette
     debut = time.monotonic()
     try:
         if not base.verrouiller():
-            print("ERREUR : un autre programme envoie déjà l'activité (rejeu, générateur ou effacement)", file=sys.stderr)
+            print("ERREUR : un autre programme des sources tient le verrou (rejeu, générateur, effacement ou amorçage)",
+                  file=sys.stderr)
             return 2
         bilan_rh = charger_donnees(base, dossier)
         if bilan_rh["cles_creees"] or bilan_rh["lignes_modifiees"]:

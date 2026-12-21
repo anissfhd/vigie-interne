@@ -56,8 +56,8 @@ chaine_cert_machine_coeurs | cœurs de la machine de l'exécution complète | te
 chaine_cert_machine_memoire_mo | mémoire offerte à Docker sur la machine de l'exécution complète, en Mo | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
 chaine_cert_memoire_complet_mo | mémoire de tous les services démarrés ensemble à l'étape restitution, en Mo (grande machine seulement) | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
 chaine_cert_spark_coeurs | cœurs donnés à Spark pendant l'exécution complète (tous ceux de la machine à partir de 15 Go et 4 cœurs, sinon 2) | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
-comparaison_c1_v1 | C1 : messages de Kafka (copie Bronze) sous les positions finales de Silver v2, valeur attendue | src/vigie/traitements/comparaison.py (comparaison.json)
-comparaison_c1_v2 | C1 : lignes lues par Silver v2 (doivent égaler comparaison_c1_v1) | src/vigie/traitements/comparaison.py (comparaison.json)
+comparaison_c1_v1 | C1 : messages comptés dans Kafka (fin moins début, par partition) jusqu'aux positions finales du rejeu de Silver v2 depuis Kafka, valeur attendue | src/vigie/traitements/comparaison.py (comparaison.json)
+comparaison_c1_v2 | C1 : lignes lues par le rejeu de Silver v2 depuis Kafka, d'après ses seuls bilans (doivent égaler comparaison_c1_v1) | src/vigie/traitements/comparaison.py (comparaison.json)
 comparaison_c3_v1 | C3 : identifiants présents seulement en v1 | src/vigie/traitements/comparaison.py (comparaison.json)
 comparaison_c3_v2 | C3 : identifiants présents seulement en v2 | src/vigie/traitements/comparaison.py (comparaison.json)
 comparaison_c4_v2 | C4 : empreintes différentes pour un même identifiant (attendu : 0) | src/vigie/traitements/comparaison.py (comparaison.json)
@@ -68,8 +68,8 @@ comparaison_c9_disparues_v1 | C9 : journées en alerte en v1 seulement | src/vig
 comparaison_c9_nouvelles_v2 | C9 : journées en alerte en v2 seulement | src/vigie/traitements/comparaison.py (comparaison.json)
 comparaison_nb_bloquants_faux | contrôles bloquants faux dans la dernière comparaison | src/vigie/traitements/comparaison.py (comparaison.json)
 comparaison_nb_controles | contrôles écrits par la dernière comparaison | src/vigie/traitements/comparaison.py (comparaison.json)
-cube_requete_cube_ms | médiane de cinq passages, après un passage de chauffe, de la question « part des employés signalés par département » posée à public.cube_activite (PostgreSQL), en ms (nombre seul) | src/vigie/traitements/temps_cube.py (temps_cube.json), travail temps_cube écrit en parallèle : absent de origin/realisation au moment de cette vérification
-cube_requete_detail_ms | médiane de cinq passages, après un passage de chauffe, de la même question recalculée par Spark sur les faits rejoués de gold.fait_activites joints à gold.dim_employe, en ms (nombre seul) | src/vigie/traitements/temps_cube.py (temps_cube.json), travail temps_cube écrit en parallèle : absent de origin/realisation au moment de cette vérification
+cube_requete_cube_ms | médiane de cinq passages, après un passage de chauffe, de la question « part des employés signalés par département » posée à public.cube_activite (PostgreSQL), en ms (nombre seul) | src/vigie/traitements/temps_cube.py (temps_cube.json), travail temps_cube lancé par tests/integration/chaine.sh à l'étape 6, juste après vigie_evaluation
+cube_requete_detail_ms | médiane de cinq passages, après un passage de chauffe, de la même question recalculée par Spark sur les faits rejoués de gold.fait_activites joints à gold.dim_employe, en ms (nombre seul) | src/vigie/traitements/temps_cube.py (temps_cube.json), travail temps_cube lancé par tests/integration/chaine.sh à l'étape 6, juste après vigie_evaluation
 donnees_corrige_part_ecartes | part des événements malveillants du corrigé portés par le Web et les courriels | outils/mesures_donnees.py
 donnees_nb_employes | employés fictifs du jeu CERT r4.2 | outils/mesures_donnees.py
 donnees_nb_etiquettes | événements malveillants du corrigé | outils/mesures_donnees.py

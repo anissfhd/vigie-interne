@@ -49,7 +49,8 @@ def signaux(notees: DataFrame, en_service: EnService, reglage: str, jours_observ
     """Événements notés (variables, contexte RH à la date, score) -> seulement ceux qui ont au moins un motif.
 
     Colonnes ajoutées : motifs, id_alerte, version_modele, explication (JSON de vigie.regles.expliquer).
-    Une valeur nulle de seuil (infini) pour la règle simple : le motif score_modele n'apparaît jamais.
+    Un seuil infini (la règle simple avant toute décision de mise en service) : le motif score_modele n'apparaît
+    jamais. Après une décision, la règle simple en service a les seuils de sa session (service.seuils_regle).
     """
     avec = notees.withColumn("motifs", motifs(F.col("score"), en_service.seuil, jours_observation)).where(F.size("motifs") > 0)
     return (avec

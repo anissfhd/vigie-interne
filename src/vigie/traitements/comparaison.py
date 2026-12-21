@@ -231,13 +231,16 @@ def enregistrer(lignes: list[tuple], compare_le: datetime) -> None:
 
 
 def mesures_de(lignes: list[tuple]) -> dict:
-    """Mesures du rapport : une valeur absente n'est pas écrite (outils/mesures_latex.py n'accepte que des nombres)."""
+    """Mesures du rapport : une valeur absente n'est pas écrite (outils/mesures_latex.py n'accepte que des nombres).
+    Les contrôles comptent des lignes, sauf C8 (parts) et C10 (mesures des modèles) : un compte est écrit en entier,
+    pour que le rapport l'affiche sans décimales."""
     mesures = {}
     for code, _libelle, v1, v2, bloquant, conforme in lignes:
         cle = "comparaison_" + code.lower().replace("-", "_")
         for cote, valeur in (("_v1", v1), ("_v2", v2)):
             if valeur is not None:
-                mesures[cle + cote] = valeur
+                compte = not code.startswith(("C8_", "C10_")) and float(valeur).is_integer()
+                mesures[cle + cote] = int(valeur) if compte else valeur
         if conforme is not None:
             mesures[cle + "_conforme"] = int(conforme)
     faux = [l[0] for l in lignes if l[4] and not l[5]]
