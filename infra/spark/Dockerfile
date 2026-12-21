@@ -22,12 +22,16 @@ RUN mkdir -p /usr/share/man/man1 \
  && ln -s "$(dirname "$(dirname "$(readlink -f /usr/bin/java)")")" /opt/java
 COPY exigences-spark.txt /tmp/
 RUN pip install -r /tmp/exigences-spark.txt
-# Connecteurs Kafka, Delta et S3, contrôlés par la somme publiée sur Maven Central.
+# Connecteurs Kafka, Delta et S3, contrôlés par la somme publiée sur Maven Central. Le miroir de Maven Central tenu par
+# Google d'abord : Maven Central refuse les téléchargements répétés des machines de GitHub (HTTP 429).
 COPY jars.sha1 /tmp/
 RUN cd /usr/local/lib/python3.12/site-packages/pyspark/jars \
  && while read -r somme chemin || [ -n "$somme" ]; do \
-      curl -fsSLO --retry 5 "https://repo1.maven.org/maven2/$chemin" || exit 1; \
-      echo "$somme  ${chemin##*/}" | sha1sum -c - || exit 1; \
+      fichier=${chemin##*/}; \
+      for depot in https://maven-central.storage-download.googleapis.com/maven2 https://repo1.maven.org/maven2; do \
+        curl -fsSL --retry 5 --retry-delay 10 -o "$fichier" "$depot/$chemin" && break; \
+      done; \
+      echo "$somme  $fichier" | sha1sum -c - || exit 1; \
     done < /tmp/jars.sha1
 ENV JAVA_HOME=/opt/java SPARK_HOME=/usr/local/lib/python3.12/site-packages/pyspark SPARK_CONF_DIR=/opt/vigie/conf PYSPARK_PYTHON=/usr/local/bin/python3
 COPY conf/ /opt/vigie/conf/

@@ -27,6 +27,9 @@ from vigie.sources.contrat import relation_poste  # noqa: E402
 
 ETAT = "spark.sql.streaming.stateStore."
 PAQUETS = "io.delta:delta-spark_2.13:4.0.1,org.apache.spark:spark-sql-kafka-0-10_2.13:4.0.1"
+# Dépôt où Spark (Ivy) cherche ces paquets : le miroir de Maven Central tenu par Google, car Maven Central refuse les
+# téléchargements répétés des machines de GitHub (HTTP 429).
+os.environ.setdefault("DEFAULT_ARTIFACT_REPOSITORY", "https://maven-central.storage-download.googleapis.com/maven2/")
 os.environ.setdefault("VIGIE_CLE_POSTES", fabrique.CLE_POSTES.hex())
 os.environ.setdefault("VIGIE_CLE_REGISTRE", fabrique.CLE_REGISTRE.hex())
 
