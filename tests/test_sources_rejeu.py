@@ -205,9 +205,6 @@ class TestEffacement(Rejeux):
         self.assertEqual(len(postes), len(fabrique.postes()))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class Troncons(unittest.TestCase):
     """Un rejeu au plus vite fait en plusieurs tronçons (--jusqu-au, puis la suite) dépose la somme de leurs chiffres."""
@@ -258,3 +255,76 @@ class Troncons(unittest.TestCase):
         from vigie.sources.rejeu import cumuler
         cumuler(self.chemin, {}, {"2010-01": (5, False)}, self.troncon(5))
         self.assertEqual(len(cumuler(self.chemin, {}, {"2010-01": (8, True)}, self.troncon(8))), 1)
+
+    def test_passage_a_vide_sans_effet(self):
+        """Une relance qui n'a plus rien à envoyer (historique déjà rejoué) ne compte pas comme un tronçon de plus."""
+        from vigie.sources.rejeu import cumuler, mesures_rejeu
+        milieu, fin = {"2010-01": (900, False)}, {"2010-01": (975, True)}
+        cumuler(self.chemin, {}, milieu, self.troncon(900))
+        deux = cumuler(self.chemin, milieu, fin, self.troncon(75))
+        note = self.chemin.read_text(encoding="utf-8")
+        vide = dict(self.troncon(0, duree=0.2), ignores=0, lignes_rh=0, postes=0)
+        self.assertEqual(cumuler(self.chemin, fin, fin, vide), deux)
+        self.assertEqual(self.chemin.read_text(encoding="utf-8"), note, "fichier inchangé")
+        self.assertEqual(mesures_rejeu(deux)["sources_rejeu_nb_troncons"], 2)
+
+
+class TronconsParMain(Rejeux):
+    """Toute la colle de rejeu.main sur le jeu d'essai : avancement relevé au départ et à la fin, tronçon noté, dépôt
+    seulement quand l'historique est complet, passage à vide sans effet. VIGIE_JEU vaut cert le temps du test, pour que
+    deposer_mesures écrive, dans un dossier de preuves temporaire."""
+
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        dossier = tempfile.TemporaryDirectory()
+        self.addCleanup(dossier.cleanup)
+        self.preuves = Path(dossier.name)
+        self.base = self.nouvelle_base()
+        self.base.fermer = self.base.verrous.clear  # comme la vraie base, la fermeture libère le verrou des sources
+        for patron in (mock.patch.dict(os.environ, {"VIGIE_JEU": "cert", "VIGIE_PREUVES": dossier.name}),
+                       mock.patch("vigie.sources.rejeu.BaseRh", return_value=self.base),
+                       mock.patch("vigie.sources.topics.etat_compacte", side_effect=lambda topic: dict(self.postes))):
+            patron.start()
+            self.addCleanup(patron.stop)
+        self.postes = {}
+        self.jeu = copie_du_jeu()
+
+    def lancer(self, *options):
+        from vigie.sources import rejeu
+        emetteur = FauxEmetteur()
+        with contextlib.redirect_stdout(io.StringIO()) as sortie:
+            code = rejeu.main(["--dossier", str(self.jeu), *options], topics=TOPICS, emetteur=emetteur,
+                              barriere=FausseBarriere(emetteur, TOPICS.activites))
+        self.postes.update({c.decode(): v for c, v in emetteur.du_topic(TOPICS.postes)})
+        return code, sortie.getvalue(), emetteur
+
+    def depot(self):
+        chemin = self.preuves / "mesures" / "sources_rejeu.json"
+        return json.loads(chemin.read_text(encoding="utf-8")) if chemin.exists() else None
+
+    def test_deux_troncons_puis_un_passage_a_vide(self):
+        code, sortie, premier = self.lancer("--jusqu-au", "2010-03-17T10:00:00")
+        self.assertEqual(code, 0, sortie)
+        self.assertIn("tronçon 1 du rejeu noté", sortie)
+        self.assertIsNone(self.depot(), "rien n'est déposé avant la fin de l'historique")
+
+        code, sortie, second = self.lancer()
+        self.assertEqual(code, 0)
+        self.assertIn("historique complet envoyé", sortie)
+        depot = self.depot()
+        envoyes = len(premier.du_topic(TOPICS.activites)) + len(second.du_topic(TOPICS.activites))
+        self.assertEqual(envoyes, len(self.messages))
+        self.assertEqual(depot["sources_rejeu_nb_messages"], len(self.messages))
+        self.assertEqual(depot["sources_rejeu_nb_troncons"], 2)
+        self.assertEqual(depot["sources_rejeu_nb_postes"], len(fabrique.postes()))
+
+        code, sortie, troisieme = self.lancer()
+        self.assertEqual((code, troisieme.du_topic(TOPICS.activites)), (0, []))
+        self.assertEqual(self.depot(), depot, "le passage à vide redépose les mêmes chiffres")
+        self.assertEqual(len(json.loads((self.preuves / "rejeu" / "troncons.json").read_text(encoding="utf-8"))["troncons"]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

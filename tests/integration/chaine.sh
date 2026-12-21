@@ -221,13 +221,15 @@ panne_provoquee() { # spark-flux tué en plein micro-lot pendant que le généra
   # activité. Un générateur neuf repart au prochain 9 h métier, pour que des messages arrivent pendant toute la panne.
   outil vigie.sources.generateur --arreter > /dev/null 2>&1 || true
   generateur_arrete || echouer "le générateur de la menace ne s'arrête pas"
+  # Total du topic avant le générateur neuf : tout ce qu'il envoie ensuite, échauffement compris, est compté à la fin de
+  # l'étape (chaine_<jeu>_panne_generateur_nb_messages), pour que le tableau des comptes se recalcule exactement.
+  PANNE_DEPART=$(outil vigie.chaine positions-kafka | somme_activites)
   ./vigie.sh compose exec -d outils python -m vigie.sources.generateur --debut prochain:09:00 --facteur 60 \
     || echouer "lancement du générateur pour la panne provoquée"
-  local depart envoyes=0 essai=0
-  depart=$(outil vigie.chaine positions-kafka | somme_activites)
+  local envoyes=0 essai=0
   while [ "$essai" -lt 24 ] && [ "$envoyes" -lt 200 ]; do
     sleep 5; essai=$((essai + 1))
-    envoyes=$(( $(outil vigie.chaine positions-kafka | somme_activites) - depart ))
+    envoyes=$(( $(outil vigie.chaine positions-kafka | somme_activites) - PANNE_DEPART ))
   done
   [ "$envoyes" -gt 0 ] || echouer "le générateur n'envoie rien : pas de panne provoquée sans activité"
   info "générateur en marche : $envoyes messages d'activité en $((essai * 5)) s ; le flux les traite"
@@ -322,7 +324,7 @@ latences_prometheus
 # Lot de messages défectueux (chapitre 6), envoyé avant la panne, hors de sa fenêtre : le travail anomalies vérifie à
 # l'étape 6 que chacun a fini à sa place dans Silver. Le journal d'Actions ne reçoit que des totaux.
 outil vigie.sources.anomalies > /tmp/vigie_anomalies.log 2>&1 \
-  || { grep -E "^ERREUR" /tmp/vigie_anomalies.log | tail -n 5; echouer "envoi du lot d'anomalies"; }
+  || { c=$?; grep -E "^ERREUR" /tmp/vigie_anomalies.log | tail -n 5 || true; echouer "envoi du lot d'anomalies (code $c)"; }
 grep -E "^attendu" /tmp/vigie_anomalies.log | sed -E 's/ ; journal.*//' || true
 # Panne provoquée (chapitre 13) : le générateur envoie toujours ; le flux doit repartir de ses points de reprise sans
 # rien perdre ni doubler. « travail panne » compte les pertes et les doublons à l'étape 6, quand spark-lots est là.
@@ -333,7 +335,10 @@ generateur_arrete || echouer "le générateur ne s'arrête pas après la panne p
 outil vigie.chaine attendre-flux --minutes 30 || echouer "le flux n'a pas rattrapé la panne et la journée simulée"
 fin_de_panne
 # Plus aucune activité n'arrive ensuite : rejeu, générateurs et lot d'anomalies, tout ce que Bronze doit avoir copié.
-noter kafka_nb_activites "$(outil vigie.chaine positions-kafka | somme_activites)"
+# apres.json vient d'être relevé, après l'arrêt confirmé du générateur et le rattrapage du flux : c'est ce total.
+total=$(somme_activites < preuves/panne/apres.json) || echouer "total des activités de Kafka"
+noter kafka_nb_activites "$total"
+noter panne_generateur_nb_messages "$((total - PANNE_DEPART))"
 if [ -f outils/captures.py ] && python3 -c 'import playwright' 2> /dev/null; then
   python3 outils/captures.py --sortie preuves/captures --seulement grafana,simples || info "captures du temps réel incomplètes"
 fi

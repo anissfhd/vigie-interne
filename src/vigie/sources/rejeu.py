@@ -184,6 +184,8 @@ def cumuler(chemin: Path, depart: dict, fin: dict, troncon: dict) -> list[dict] 
                 troncons = list(note["troncons"])
         except (OSError, ValueError, KeyError, TypeError):
             troncons = None
+    if troncons and fin == depart and not any(troncon[c] for c in ("messages", "ignores", "lignes_rh", "postes")):
+        return troncons  # relance sans rien à envoyer (historique déjà rejoué) : la suite et le fichier restent tels quels
     if troncons is None or troncon["facteur"] != 0:
         oublier_troncons(chemin)
         return None
