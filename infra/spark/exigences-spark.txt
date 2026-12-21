@@ -1,6 +1,8 @@
 pyspark==4.0.1
 delta-spark==4.0.1
 mlflow==3.1.4
+# MLflow 3.1.4 importe FallbackAsyncAdaptedQueuePool, retiré par SQLAlchemy 2.1 : sans cette ligne, pip prend 2.1.x
+SQLAlchemy==2.0.59
 numpy==2.2.6
 pandas==2.2.3
 pyarrow==18.1.0
