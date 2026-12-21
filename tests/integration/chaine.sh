@@ -159,6 +159,7 @@ else
   [ -d donnees/cert/brut ] || echouer "donnees/cert/brut absent : lancer d'abord scripts/extraire_donnees.sh"
   PYTHONPATH=src python3 -m vigie.sources.preparer --brut donnees/cert/brut --sortie donnees/cert/prepare --conf conf/cert.json
 fi
+python3 outils/mesures_donnees.py --jeu "$JEU"
 chmod -R a+rwX donnees preuves # les conteneurs tournent sous un autre utilisateur
 
 etape 2 images "construction des images"
