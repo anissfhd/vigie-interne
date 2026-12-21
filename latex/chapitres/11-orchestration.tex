@@ -229,14 +229,16 @@ les agrégats, tirés du cube masqué (\cref{sec-r2-cube}) ; les graphiques de l
 rôle \code{vigie_analyste}, pour l'analyste et le délégué à la protection des données, lit aussi la table des alertes, qui
 porte des pseudonymes. Superset ne fait que lire : l'analyste inscrit sa décision dans le schéma \code{enquete} de la base,
 avec son motif, et la publication suivante reporte le statut de chaque alerte dans la file d'examen. La levée d'un
-pseudonyme demande deux personnes différentes (\cref{sec-decision-humaine}). Les captures d'écran du jeu CERT, publiées
-avec les preuves de l'exécution complète, passent par un compte \code{pilotage} qui n'a que le rôle
-\code{vigie_pilotage} : aucun pseudonyme n'y apparaît.
+pseudonyme demande deux personnes différentes (\cref{sec-decision-humaine}). Un compte \code{pilotage}, qui n'a que le
+rôle \code{vigie_pilotage}, voit les agrégats mais pas la partie d'examen : les tests de la plateforme vérifient que
+Superset lui refuse les graphiques de la table des alertes. Sur CERT, aucune capture de Superset ne quitte la machine
+d'exécution, car les graphiques citent les départements et les fonctions de l'annuaire du jeu : la capture ci-dessous
+vient de l'exécution complète sur le jeu fictif, avec des employés et des pseudonymes inventés.
 
-% TODO capture : preuves/captures/superset-vigieinterne.png (outils/captures.py --seulement superset ; le nom vient du
-% titre du tableau de bord, «~VigieInterne~»).
-\capturereelle{superset-vigieinterne.png}{Capture réelle : tableau de bord «~VigieInterne~» dans Superset, vu par le
-  compte \texttt{pilotage} : la partie d'examen, qui porte des pseudonymes, y reste vide.}{fig-r2-capture-superset}
+% Capture : preuves/captures/superset-vigieinterne.png, prise à l'étape 9 de l'exécution sur le jeu fictif (artefact
+% preuves-essai ; le nom vient du titre du tableau de bord, «~VigieInterne~»).
+\capturereelle{superset-vigieinterne.png}{Capture réelle sur le jeu fictif : tableau de bord «~VigieInterne~» dans
+  Superset, vu par l'administrateur (employés et pseudonymes inventés).}{fig-r2-capture-superset}
 
 \begin{aretenir}
 Airflow enchaîne les travaux sans jamais toucher à Docker : un lanceur HTTP n'exécute qu'une liste fermée de travaux, un
