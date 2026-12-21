@@ -4,6 +4,9 @@ Aucune règle n'est écrite ici : le score vient de service.charger et service.n
 signaux.signaux et signaux.alertes, comme dans le flux. Les trois tables sont remplacées en entier, à partir d'une
 version figée de gold.variables : relancer la notation redonne les mêmes tables, à la colonne calcule_le près.
 
+Un réglage qui n'est pas en service (rejeu Kappa : la v1 reste en service jusqu'à la bascule) est noté avec le modèle
+que la bascule mettrait en service avec lui (bascule.modele_pour) : le modèle de la v1 ne lit pas les variables v2.
+
     python -m vigie.traitements.notation --reglage v1
 """
 from __future__ import annotations
@@ -19,12 +22,28 @@ from pyspark.sql import functions as F
 from vigie import config
 from vigie.modele import bilan, periodes, service
 from vigie.profil import REGLAGES
-from vigie.traitements import commun, signaux
+from vigie.traitements import bascule, commun, signaux
+
+
+def modele(reglage: str) -> service.EnService:
+    """Modèle qui note ce réglage.
+
+    Réglage en service : le modèle de supervision.versions_actives. service.charger refuse un modèle appris sur d'autres
+    variables, et cette incohérence doit arrêter la notation. Autre réglage : le choix de la bascule, pour que les alertes
+    comparées avant la bascule soient celles qui seront en service ensuite.
+    """
+    reglage_en_service = commun.version_active("traitements")
+    if reglage == reglage_en_service:
+        return service.charger(reglage)
+    version, pourquoi = bascule.modele_pour(reglage, commun.version_active("modele"), bascule.variables_mlflow,
+                                            bascule.candidat_mlflow)
+    print(f"notation {reglage} : réglage hors service ({reglage_en_service} en service) ; modèle {version} : {pourquoi}")
+    return service.charger(reglage, version)
 
 
 def executer(reglage: str) -> None:
     debut, spark = time.monotonic(), commun.session(f"notation-{reglage}")
-    en_service = service.charger(reglage)
+    en_service = modele(reglage)
     version = periodes.version_gold(spark, reglage)
     calcule_le = F.lit(datetime.now(timezone.utc)).cast("timestamp")  # une seule valeur pour les trois tables
 
@@ -55,7 +74,8 @@ def executer(reglage: str) -> None:
     mesures.update({f"{r}_nb_signaux_{motif}": int(n) for motif, n in par_motif.items()})
     mesures.update({f"{r}_nb_alertes_{gravite}": int(n) for gravite, n in par_gravite.items()})
     config.ecrire_mesures(r, mesures)
-    print(f"notation {reglage} : modèle {en_service.version_modele}, {nb_scores} scores, "
+    seuils = f" (seuils {en_service.seuil:.6g} et {en_service.seuil_critique:.6g})" if en_service.modele is None else ""
+    print(f"notation {reglage} : modèle {en_service.version_modele}{seuils}, {nb_scores} scores, "
           f"{mesures[f'{r}_nb_signaux']} signaux, {mesures[f'{r}_nb_alertes']} alertes")
 
 

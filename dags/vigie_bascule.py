@@ -2,7 +2,9 @@
 
 Lancé à la main seulement : `{"vers": "v2"}` (défaut) ou `{"vers": "v1"}`. Le travail `bascule` vérifie lui-même ses
 conditions (comparaison récente sans contrôle bloquant faux, dernier verdict conforme) et rend le code 2 s'il refuse :
-pas de reprise automatique. La publication envoie ensuite à Superset les tables Gold du réglage mis en service.
+pas de reprise automatique. Il inscrit avec le réglage le modèle qui le note : celui en service s'il lit ses variables,
+sinon le candidat appris sur elles s'il bat la règle simple, sinon la règle. La publication envoie ensuite à Superset
+les tables Gold du réglage mis en service.
 """
 from datetime import timedelta
 

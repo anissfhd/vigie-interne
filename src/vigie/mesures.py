@@ -117,13 +117,24 @@ def seuil_budget(scores_journees, nb_jours_ouvres: int, budget: float) -> float:
 
 
 def rappel_par_classement(journees: Journees, budget: int) -> float:
-    """Rappel par journée si l'analyste ouvre les `budget` premières journées de chaque date. Compare sans seuil."""
-    retenues = np.zeros(journees.scores.size, dtype=bool)
-    for jour in np.unique(journees.jours):
+    """Rappel par journée si l'analyste ouvre les `budget` premières journées de chaque date. Compare sans seuil.
+
+    Les journées à égalité au rang de coupure se partagent les places qui restent : chacune compte pour
+    places restantes / journées à égalité. Le rappel ne dépend donc ni de l'ordre des lignes ni des pseudonymes.
+    """
+    poids = np.zeros(journees.scores.size, dtype=float)
+    for jour in np.unique(journees.jours) if budget > 0 else ():
         du_jour = np.flatnonzero(journees.jours == jour)
-        retenues[du_jour[np.argsort(-journees.scores[du_jour], kind="stable")[:budget]]] = True
+        scores = np.nan_to_num(journees.scores[du_jour], nan=-np.inf)  # un score manquant passe en dernier
+        if scores.size <= budget:
+            poids[du_jour] = 1.0
+            continue
+        coupure = np.sort(scores)[::-1][budget - 1]
+        au_dessus, egales = scores > coupure, scores == coupure
+        poids[du_jour[au_dessus]] = 1.0
+        poids[du_jour[egales]] = (budget - au_dessus.sum()) / egales.sum()
     positives = int(journees.etiquettes.sum())
-    return float((retenues & journees.etiquettes).sum() / positives) if positives else float("nan")
+    return float(poids[journees.etiquettes].sum() / positives) if positives else float("nan")
 
 
 @dataclass(frozen=True)

@@ -4,8 +4,12 @@ Toutes les mesures sont recalculées ici, sur les mêmes événements de validat
 ses propres variables, et la règle. On ne compare jamais avec une ancienne mesure enregistrée. vigie.promotion.decider
 ne reçoit que des mesures val_ ; le test n'est jamais ouvert.
 
-Sur une promotion, une ligne entre dans supervision.versions_actives (la notation et le flux la lisent) et l'alias
-champion passe au candidat. L'alias candidat désigne toujours le meilleur modèle de la dernière session examinée.
+Seule une décision sur le réglage en service change ce qui note (promotion.version_a_inscrire) : un candidat promu entre
+dans supervision.versions_actives (la notation et le flux la lisent) ; une règle simple gardée y entre de nouveau, avec
+les seuils de la session décidée. Une décision sur un autre réglage (rejeu Kappa) n'y écrit rien : la v1 reste en
+service pendant tout le rejeu, et la bascule inscrira le modèle de la v2 en même temps que la v2 (traitements.md 8.5).
+L'alias champion passe au candidat promu, quel que soit son réglage. L'alias candidat désigne toujours le meilleur
+modèle de la dernière session examinée ; ses étiquettes decision et motif_decision disent s'il bat la règle simple.
 
     python -m vigie.modele.mise_en_service --reglage v1 [--session <identifiant>]
 """
@@ -102,27 +106,39 @@ def decider(reglage: str, session: str) -> dict:
 
 
 def appliquer(decision: dict) -> None:
-    """Écrit la décision : versions_actives et alias si promu, puis la trace dans MLflow (decision_promotion.json)."""
-    numero, session = decision["candidat"]["version"], decision["session"]
-    if decision["promu"]:
-        motif = f"promotion, session {session} ({decision['candidat']['algorithme']}) : {decision['raison']}"
-        if config.suivi_actif():
-            commun.executer("analytics", "INSERT INTO supervision.versions_actives (domaine, version, motif) "
-                                         "VALUES ('modele', %s, %s)", (numero, motif))
-        else:
-            decision["versions_actives"] = "non écrite : suivi coupé (VIGIE_SUIVI=non)"
-        registre.poser_alias(registre.CHAMPION, numero)
-    registre.poser_alias(registre.CANDIDAT, numero)
+    """Écrit la décision : étiquettes et alias de la version, trace dans MLflow (decision_promotion.json), puis la ligne
+    de supervision.versions_actives si la décision change ce qui note. La ligne vient en dernier : le flux, qui relit le
+    modèle à chaque nouvelle ligne, trouve alors la décision dans MLflow (seuils de la règle simple)."""
+    numero, session, reglage = decision["candidat"]["version"], decision["session"], decision["reglage"]
+    reglage_en_service = commun.version_active("traitements")
+    inscrite = promotion.version_a_inscrire(decision, reglage_en_service)
+    if reglage != reglage_en_service:
+        decision["versions_actives"] = (f"non écrite : réglage {reglage} hors service ({reglage_en_service} en service) ; "
+                                        "la bascule inscrira le modèle en même temps que le réglage")
+    elif inscrite is not None:
+        decision["versions_actives"] = (f"('modele', '{inscrite}')" if config.suivi_actif()
+                                        else "non écrite : suivi coupé (VIGIE_SUIVI=non)")
+    # Étiquettes avant l'alias : l'alias candidat ne désigne jamais une version sans décision (bascule.candidat_mlflow).
     registre.etiqueter_version(numero, {"decision": decision["decision"], "motif_decision": decision["raison"],
                                         "decide_le": decision["decide_le"]})
+    if decision["promu"]:
+        registre.poser_alias(registre.CHAMPION, numero)
+    registre.poser_alias(registre.CANDIDAT, numero)
     with mlflow.start_run(experiment_id=registre.experience(), run_name=f"promotion {session}",
-                          tags={"genre": "promotion", "session": session, "reglage": decision["reglage"],
+                          tags={"genre": "promotion", "session": session, "reglage": reglage,
                                 "decision": decision["decision"], "candidat": numero,
                                 "en_service_avant": str(decision.get("en_service_avant", numero))}):
         mlflow.log_dict(decision, "decision_promotion.json")
     execution = registre.version(numero).run_id
     if execution:  # aussi à côté du modèle candidat, pour qui consulte son exécution
         registre.client().log_dict(execution, decision, "decision_promotion.json")
+    if inscrite is not None and config.suivi_actif():
+        if inscrite == service.REGLE:
+            motif = f"règle simple gardée, seuils de la session {session} : le candidat {numero} {decision['raison']}"
+        else:
+            motif = f"promotion, session {session} ({decision['candidat']['algorithme']}) : {decision['raison']}"
+        commun.executer("analytics", "INSERT INTO supervision.versions_actives (domaine, version, motif) "
+                                     "VALUES ('modele', %s, %s)", (inscrite, motif))
 
 
 def mesures_rapport(decision: dict) -> dict:
