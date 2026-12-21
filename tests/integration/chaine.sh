@@ -236,6 +236,7 @@ etape 6 evaluation "Airflow : vigie_quotidien sur toute la période, parité flu
 groupe orchestration
 dag vigie_quotidien '{}' 240 || echouer "vigie_quotidien après le flux"
 travail parite || echouer "parité entre le flux et les lots"
+travail etiquettes || echouer "étiquettes de la période de test" # leurs événements sont maintenant dans Silver
 dag vigie_evaluation '{}' 180 || echouer "vigie_evaluation"
 
 # --- 6. Rejeu Kappa ---------------------------------------------------------------------------------------------------

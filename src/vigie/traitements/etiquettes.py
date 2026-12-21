@@ -12,6 +12,8 @@ Contrôles (donnees.md 5), tous bloquants : les deux fichiers sont cohérents en
 coffre, et chaque étiquette retrouve son événement dans silver.activites avec la même date et le même compte. Les nombres
 deviennent des mesures ; au moindre écart, la table n'est pas écrite et le programme rend 2. Les étiquettes d'une
 personne inscrite au registre des effacements sont retirées sans bloquer.
+Seules les étiquettes antérieures à l'horloge de Silver (dernier événement rejoué) peuvent retrouver leur événement :
+les plus récentes, d'une période pas encore rejouée, sont comptées dans nb_apres_horloge et vérifiées au passage suivant.
 """
 from __future__ import annotations
 
@@ -138,9 +140,12 @@ def comparer(gardees: DataFrame, activites: DataFrame) -> dict[str, int]:
     evenements = activites.select("id_evenement", F.col("horodatage").alias("_h"), F.col("employe_pseudo").alias("_e"))
     trouvees = evenements.join(F.broadcast(gardees.select("id_evenement", "horodatage", "employe_pseudo")), "id_evenement")
     nb_retrouvees = trouvees.select("id_evenement").distinct().count()
+    horloge = activites.where(F.col("origine") == "rejeu").agg(F.max("horodatage")).first()[0]
+    controlables = gardees.where(F.col("horodatage") <= F.lit(horloge)) if horloge is not None else gardees.limit(0)
     return {
         "nb_retrouvees": nb_retrouvees,
-        "nb_absentes": gardees.count() - nb_retrouvees,
+        "nb_absentes": controlables.join(evenements.select("id_evenement"), "id_evenement", "left_anti").count(),
+        "nb_apres_horloge": gardees.count() - controlables.count(),
         "nb_heure_differente": trouvees.where(F.col("_h") != F.col("horodatage")).count(),
         "nb_compte_different": trouvees.where(F.col("_e") != F.col("employe_pseudo")).count(),
     }
