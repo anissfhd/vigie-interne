@@ -103,7 +103,10 @@ def panneaux_absents(page, titres: list[str], delai_s: float = 90, pas_s: float 
     """Titres de panneaux encore invisibles au bout du délai : un panneau dessiné montre au moins son titre."""
     fin = time.monotonic() + delai_s
     while True:
-        absents = [t for t in titres if not page.locator(f"text={json.dumps(t)} >> visible=true").count()]
+        # ensure_ascii=False : Playwright ne décode pas \u00e8 dans un texte entre guillemets ; un titre accentué doit
+        # rester tel quel (« Dernière porte qualité »), sinon il n'est jamais trouvé.
+        absents = [t for t in titres
+                   if not page.locator(f"text={json.dumps(t, ensure_ascii=False)} >> visible=true").count()]
         if not absents or time.monotonic() >= fin:
             return absents
         time.sleep(pas_s)

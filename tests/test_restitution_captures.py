@@ -373,19 +373,24 @@ class FauxGrafana:
         if "input[name=user]" in selecteur:
             return mock.Mock(count=lambda: 0 if self.connecte else 1)
         mode = "&kiosk" if "&kiosk" in self.visites[-1] else ""
-        return mock.Mock(count=lambda: 1 if self.connecte and mode in self.dessine_en else 0)
+        # comme Playwright : un titre entre guillemets n'est trouvé que s'il est écrit tel quel (accents compris)
+        trouve = any(f'text="{titre}"' in selecteur for titre in TITRES_GRAFANA)
+        return mock.Mock(count=lambda: 1 if trouve and self.connecte and mode in self.dessine_en else 0)
 
     def screenshot(self, path, full_page):
         self.images.append(Path(path).name)
         self.pleines_pages.append(full_page)
 
 
+TITRES_GRAFANA = ("Flux attendus", "Dernière porte qualité")  # un titre accentué, comme dans vigie-sante
+
+
 def reponse_grafana(url, **_):
     """API de Grafana : la recherche des tableaux, puis la définition du tableau (deux panneaux, bas de grille à 44)."""
     if "/api/search" in url:
         return mock.Mock(json=lambda: [{"uid": "vigie-sante", "url": "/d/vigie-sante/sante"}])
-    panneaux = [{"title": "Flux attendus", "gridPos": {"x": 0, "y": 0, "w": 4, "h": 4}},
-                {"title": "Alertes techniques actives", "gridPos": {"x": 0, "y": 36, "w": 24, "h": 8}}]
+    panneaux = [{"title": TITRES_GRAFANA[0], "gridPos": {"x": 0, "y": 0, "w": 4, "h": 4}},
+                {"title": TITRES_GRAFANA[1], "gridPos": {"x": 0, "y": 36, "w": 24, "h": 8}}]
     return mock.Mock(json=lambda: {"dashboard": {"uid": "vigie-sante", "panels": panneaux}})
 
 
