@@ -8,7 +8,12 @@ l'identifiant lui-même), la clé de l'employé est détruite (ses messages Kafk
 effacement cryptographique), ses lignes RH sont supprimées (Debezium porte les suppressions dans Kafka). Ensuite, ses
 postes repartent dans ref.postes sans titulaire. Relancer la même commande ne refait rien et termine ce qui manquait.
 
-Le lac n'est pas touché ici : le travail Spark « effacement » purge ensuite Bronze, Silver et Gold.
+Le lac n'est pas touché ici. Ensuite, dans cet ordre : « ./vigie.sh travail bronze », qui copie dans Bronze les
+suppressions portées par Debezium, puis « ./vigie.sh travail effacement », qui purge Bronze, Silver et Gold. Dans l'autre
+ordre, ces suppressions arriveraient dans bronze.cdc_rh après la purge, avec l'identifiant en clair dans leur clé : le
+travail effacement refuse donc de partir tant que Bronze n'a pas copié la fin des topics CDC.
+
+Les messages ne citent jamais l'identifiant : seulement le pseudonyme, ou le début de l'empreinte du registre.
 """
 from __future__ import annotations
 
@@ -55,6 +60,17 @@ def postes_sans_titulaire(etat: dict[str, bytes], id_employe: str) -> list[dict]
     return sorted(sortie, key=lambda p: p["id_poste"])
 
 
+def consigne(employe_pseudo: str, sans_debezium: bool = False) -> str:
+    """Suite de l'effacement, dans le lac. Bronze d'abord : sinon les suppressions des topics CDC, où l'identifiant est en
+    clair, entreraient dans bronze.cdc_rh après la purge et y resteraient (le travail effacement refuse alors de partir).
+    Un effacement immédiat demande aussi Silver à jour : son VACUUM sans délai retire ce que Silver n'a pas encore lu."""
+    attente = ", une fois Debezium relancé (il porte alors les suppressions dans Kafka)" if sans_debezium else ""
+    return (f"à faire ensuite{attente} : « ./vigie.sh travail bronze », qui copie ces suppressions dans Bronze, puis "
+            f"« ./vigie.sh travail effacement », qui purge {employe_pseudo} de Bronze, Silver et Gold (avec immediat=oui, "
+            "lancer entre les deux « ./vigie.sh travail silver reglage=v1 », et reglage=v2 si ce réglage sert ; s'il manque "
+            "une étape, le travail effacement refuse et dit laquelle)")
+
+
 def analyseur() -> argparse.ArgumentParser:
     a = argparse.ArgumentParser(prog="python -m vigie.sources.effacer", description="Efface un employé : registre, clé, lignes RH, postes")
     a.add_argument("--employe", required=True, type=identifiant, help="identifiant de l'employé, ou « - » pour le lire sur l'entrée standard")
@@ -72,8 +88,8 @@ def main(argv=None, *, topics: kafka.Topics | None = None, barriere=None) -> int
         barriere = BarriereCdc(base, topics, delai=options.attente)
     try:
         if not base.verrouiller():
-            print("ERREUR : le rejeu ou le générateur tourne : l'arrêter d'abord (sinon il recréerait l'employé), puis relancer",
-                  file=sys.stderr)
+            print("ERREUR : un autre programme des sources tient le verrou (rejeu, générateur, amorçage ou effacement) : "
+                  "attendre sa fin ou l'arrêter (sinon il recréerait l'employé), puis relancer", file=sys.stderr)
             return 2
         empreinte = pseudo.empreinte_registre(config.cle("VIGIE_CLE_REGISTRE"), options.employe)
         if barriere is not None:
@@ -116,7 +132,7 @@ def main(argv=None, *, topics: kafka.Topics | None = None, barriere=None) -> int
     for probleme in problemes:
         print(f"ERREUR : {probleme}", file=sys.stderr)
     if effacement is not None:
-        print(f"à faire ensuite : « ./vigie.sh travail effacement », qui purge {effacement.employe_pseudo} de Bronze, Silver et Gold")
+        print(consigne(effacement.employe_pseudo, sans_debezium=barriere is None))
         print(f"rappel : {config.dossier_donnees() / config.jeu()} (brut et prepare) contient encore cet employé en clair ; "
               "le rejeu ne l'envoie plus, mais ces fichiers restent hors du lac")
     return 2 if problemes else 0

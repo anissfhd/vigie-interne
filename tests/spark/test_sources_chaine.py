@@ -5,6 +5,8 @@ au nom unique. Kafka Connect ne tourne pas dans ce job : une barrière d'essai r
 chaque changement RH, la ligne dans PostgreSQL et le nombre exact d'activités déjà dans Kafka (garantie G1).
 Lancer depuis tests/spark : python test_sources_chaine.py
 """
+import contextlib
+import io
 import json
 import os
 import re
@@ -227,6 +229,15 @@ class TestChaineDesSources(unittest.TestCase):
             self.assertTrue(tenant.verrouiller())
             self.assertEqual(self.rejouer()[0], 2)
             self.assertEqual(generateur.main(["--dossier", str(self.prepare), "--facteur", "0", "--heures", "1"], topics=self.topics), 2)
+            # L'amorçage ne touche alors ni au coffre ni à l'état RH (un effacement en cours serait défait), sans échouer.
+            coffre = self.coffre()
+            sortie = io.StringIO()
+            with contextlib.redirect_stdout(sortie):
+                code = amorcer.main(["--dossier", str(self.prepare), "--attente", "60"], topics=self.topics)
+            print(sortie.getvalue(), end="")
+            self.assertEqual(code, 0)
+            self.assertIn("coffre et état RH non rechargés", sortie.getvalue())
+            self.assertEqual(self.coffre(), coffre)
         finally:
             tenant.fermer()
 

@@ -10,9 +10,9 @@ from pathlib import Path
 from unittest import mock
 
 import fabrique
-from sources_faux import FauxEmetteur
+from sources_faux import FausseBase, FauxEmetteur
 from vigie.sources import barriere, connecteur, contrat, effacer, outils
-from vigie.sources.base_rh import COLONNES, ECRITURE, Modifie
+from vigie.sources.base_rh import COLONNES, ECRITURE, BaseRh, EmployeInconnu, Modifie, debut_empreinte
 from vigie.sources.dossier import Dossier, DossierRefuse
 from vigie.sources.topics import Topics, service_present
 
@@ -138,6 +138,30 @@ class TestCdc(unittest.TestCase):
     def test_sans_changement_rien_a_attendre(self):
         barriere.BarriereCdc(None, Topics()).attendre([])
 
+    def test_barriere_non_franchie_sans_identifiant(self):
+        """La clé d'une ligne RH porte l'identifiant en clair : le message d'échec ne donne que les topics et les nombres."""
+        class Muet:
+            def assign(self, _):
+                pass
+
+            def unassign(self):
+                pass
+
+            def poll(self, _):
+                return None
+
+        b = barriere.BarriereCdc(None, Topics(), delai=0.0)
+        b.consommateur = Muet()
+        modifies = [Modifie("habilitations", ("EMP0042", "usb"), None), Modifie("habilitations", ("EMP0042", "administration"), None),
+                    Modifie("employes", ("EMP0042",), None)]
+        with mock.patch.dict(sys.modules, {"confluent_kafka": mock.MagicMock()}), \
+                self.assertRaises(barriere.BarriereNonFranchie) as echec:
+            b.attendre(modifies)
+        message = str(echec.exception)
+        self.assertFalse("EMP0042" in message, "identifiant dans le message")
+        self.assertIn("3 changement(s)", message)
+        self.assertIn("cdc.public.employes : 1, cdc.public.habilitations : 2", message)
+
 
 class FauxConnect:
     """API REST de Kafka Connect réduite à ce qu'utilise connecteur.installer."""
@@ -201,6 +225,44 @@ class TestEffacer(unittest.TestCase):
 
     def test_modifie_d_une_suppression(self):
         self.assertIsNone(Modifie("employes", ("EMP0001",), None).date_effet)
+
+    def test_employe_inconnu_sans_identifiant(self):
+        """Le message finit dans les journaux : il cite le début de l'empreinte du registre, jamais l'identifiant."""
+        class Curseur:
+            def execute(self, *_):
+                pass
+
+            def fetchone(self):
+                return None  # ni demande au registre, ni clé au coffre
+
+            def close(self):
+                pass
+
+        class Connexion:
+            def cursor(self):
+                return Curseur()
+
+            def commit(self):
+                pass
+
+            def rollback(self):
+                pass
+
+        empreinte = "0123456789ab" + "f" * 52
+        for base in (BaseRh(Connexion()), FausseBase()):
+            with self.subTest(base=type(base).__name__), self.assertRaises(EmployeInconnu) as echec:
+                base.effacer("EMP0042", "DEM-1", empreinte)
+            self.assertFalse("EMP0042" in str(echec.exception), "identifiant dans le message")
+            self.assertIn(debut_empreinte(empreinte), str(echec.exception))
+            self.assertFalse(empreinte in str(echec.exception), "empreinte entière dans le message")
+
+    def test_consigne_bronze_avant_l_effacement(self):
+        """Bronze copie d'abord les suppressions portées par Debezium, puis le travail effacement purge le lac."""
+        for sans_debezium in (False, True):
+            texte = effacer.consigne("E" + "0" * 20, sans_debezium=sans_debezium)
+            self.assertLess(texte.index("./vigie.sh travail bronze"), texte.index("./vigie.sh travail effacement"))
+            self.assertIn("travail silver reglage=v1", texte)
+            self.assertEqual("Debezium relancé" in texte, sans_debezium)
 
 
 if __name__ == "__main__":

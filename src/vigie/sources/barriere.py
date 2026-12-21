@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections import Counter
 from collections.abc import Iterable
 from datetime import datetime, timezone
 
@@ -27,6 +28,13 @@ class BarriereNonFranchie(RuntimeError):
 def date_ms(texte: str) -> int:
     """Date métier telle que Debezium l'écrit (time.precision.mode=connect) : millisecondes depuis 1970, lue en UTC."""
     return int(datetime.fromisoformat(texte).replace(tzinfo=timezone.utc).timestamp()) * 1000
+
+
+def manquants(attendus: Iterable[tuple]) -> str:
+    """« topic : nombre » pour chaque topic CDC où des changements manquent. La clé d'une ligne RH porte l'identifiant de
+    l'employé en clair : elle ne figure jamais dans un message d'erreur, qui finit dans les journaux."""
+    par_topic = Counter(topic for topic, _, _ in attendus)
+    return ", ".join(f"{topic} : {nombre}" for topic, nombre in sorted(par_topic.items()))
 
 
 class SansBarriere:
@@ -93,9 +101,8 @@ class BarriereCdc:
         try:
             while attendus:
                 if time.monotonic() > limite:
-                    exemple = sorted(map(str, attendus))[0]
                     raise BarriereNonFranchie(f"{len(attendus)} changement(s) RH absents des topics CDC après {self.delai:.0f} s "
-                                              f"(par exemple {exemple}) : Debezium tourne-t-il ?")
+                                              f"({manquants(attendus)}) : Debezium tourne-t-il ?")
                 message = c.poll(1.0)
                 if message is None:
                     continue
