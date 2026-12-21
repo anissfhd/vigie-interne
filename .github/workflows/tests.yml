@@ -21,16 +21,27 @@ jobs:
   python:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      bilan: ${{ steps.tests.outputs.bilan }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: {python-version: "3.12"}
       - run: pip install --quiet numpy==2.2.6 cryptography==45.0.5 PyYAML==6.0.2 requests==2.32.4
-      - run: PYTHONPATH=src python -m unittest discover -s tests
+      - name: Tests sans Spark
+        id: tests
+        run: |
+          set -o pipefail
+          code=0
+          PYTHONPATH=src python -m unittest discover -s tests 2>&1 | tee "$RUNNER_TEMP/sortie.txt" || code=$?
+          echo "bilan=$(python outils/bilan_tests.py lire "$RUNNER_TEMP/sortie.txt")" >> "$GITHUB_OUTPUT"
+          exit $code
 
   spark:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    outputs:
+      bilan: ${{ steps.tests.outputs.bilan }}
     env:
       VIGIE_PG_HOTE: 127.0.0.1
       VIGIE_PG_PORT: "15432"
@@ -85,15 +96,19 @@ jobs:
           docker exec postgres psql -q -h 127.0.0.1 -U vigie_admin -d analytics -c "SELECT count(*) AS versions FROM supervision.versions_actives"
           for i in $(seq 60); do (echo > /dev/tcp/127.0.0.1/9092) 2>/dev/null && break; sleep 2; done
       - name: Tests Spark
+        id: tests
         if: steps.choix.outputs.fichiers != ''
         run: |
+          set -o pipefail
           cd tests/spark
           code=0
           for essai in ${{ steps.choix.outputs.fichiers }}; do
             echo "::group::$essai"
-            /usr/bin/time -f "%e s, %M Ko au plus pour un processus" python "$essai" || { code=1; echo "::error::$essai a échoué"; }
+            /usr/bin/time -f "%e s, %M Ko au plus pour un processus" python "$essai" 2>&1 | tee "$RUNNER_TEMP/sortie_${essai%.py}.txt" \
+              || { code=1; echo "::error::$essai a échoué"; }
             echo "::endgroup::"
           done
+          echo "bilan=$(python ../../outils/bilan_tests.py lire "$RUNNER_TEMP"/sortie_*.txt)" >> "$GITHUB_OUTPUT"  # un fichier par essai
           exit $code
       - name: Journaux des conteneurs en cas d'échec
         if: failure()
@@ -102,6 +117,8 @@ jobs:
   plateforme:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    outputs:
+      bilan: ${{ steps.scripts.outputs.bilan }}
     steps:
       - uses: actions/checkout@v7
       - name: Choix des scripts
@@ -121,13 +138,39 @@ jobs:
         if: steps.choix.outputs.scripts != ''
         run: ./vigie.sh initialiser  # chaque script construit les images dont il a besoin (./vigie.sh compose build <service>)
       - name: Scripts d'intégration
+        id: scripts
         if: steps.choix.outputs.scripts != ''
         run: |
-          code=0
+          code=0 total=0 reussis=0
           for script in ${{ steps.choix.outputs.scripts }}; do
             echo "::group::$script"
-            timeout 25m bash "$script" || { code=1; echo "::error::$script a échoué"; ./vigie.sh compose --profile '*' ps -a; ./vigie.sh compose --profile '*' logs --tail 80; }
+            total=$((total + 1))
+            if timeout 25m bash "$script"; then reussis=$((reussis + 1))
+            else code=1; echo "::error::$script a échoué"; ./vigie.sh compose --profile '*' ps -a; ./vigie.sh compose --profile '*' logs --tail 80; fi
             ./vigie.sh compose --profile '*' down -v --remove-orphans >/dev/null 2>&1 || true
             echo "::endgroup::"
           done
+          echo "bilan={\"total\": $total, \"reussis\": $reussis}" >> "$GITHUB_OUTPUT"
           exit $code
+
+  # Nombres de tests pour le rapport (clés tests_*), seulement quand toute la suite a tourné : pas sur essai/<nom>.
+  bilan:
+    needs: [python, spark, plateforme]
+    if: always() && !startsWith(github.ref_name, 'essai/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Bilan des tests
+        env:
+          PYTHON: ${{ needs.python.outputs.bilan }}
+          SPARK: ${{ needs.spark.outputs.bilan }}
+          SCRIPTS: ${{ needs.plateforme.outputs.bilan }}
+        run: |
+          mkdir -p bilan
+          python3 outils/bilan_tests.py fusionner | tee bilan/tests.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mesures-tests
+          path: bilan/tests.json
+          retention-days: 90
