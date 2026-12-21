@@ -154,7 +154,7 @@ reste actif après un départ est un signal fort. Interroger la base à interval
 changement suivi d'un retour en arrière entre deux lectures passerait inaperçu, et chaque lecture chargerait la base. La
 capture des changements (CDC) lit au contraire le journal des transactions de PostgreSQL (WAL) par décodage logique :
 chaque changement validé devient un message, dans l'ordre, et le connecteur mémorise sa position pour reprendre au même
-endroit après un redémarrage \cite{debezium38postgresql}. FraudStream utilise lui aussi Debezium pour suivre une base de
+endroit après un redémarrage \cite{debezium27postgresql}. FraudStream utilise lui aussi Debezium pour suivre une base de
 référence \cite{fraudstream}.
 
 \begin{figure}[htbp]
@@ -171,21 +171,21 @@ Le connecteur (\code{infra/debezium/rh.json}) suit les tables \code{public.emplo
 (\cref{fig-r2-cdc}). Ses réglages traduisent des choix précis.
 \begin{itemize}
   \item \textbf{Un emplacement et une publication à lui} (\code{vigie_rh}, \code{vigie_pub}). La documentation demande un
-        emplacement de réplication par connecteur, sous peine de perdre des événements \cite{debezium38postgresql}.
+        emplacement de réplication par connecteur, sous peine de perdre des événements \cite{debezium27postgresql}.
   \item \textbf{Colonnes exclues.} Le nom, le courriel, l'équipe, le responsable et le mois de départ ne quittent pas la
         base : la détection n'en a pas besoin (minimisation, \cref{chap-droit}).
   \item \textbf{Pas de marque de suppression.} Par défaut, Debezium suit une suppression d'un second message vide, pour
-        que la compaction de Kafka efface la clé \cite{debezium38postgresql}. Les topics CDC du projet ne sont pas
+        que la compaction de Kafka efface la clé \cite{debezium27postgresql}. Les topics CDC du projet ne sont pas
         compactés mais limités à 7~jours : ce second message est inutile.
   \item \textbf{Pulsation régulière.} Quand les tables suivies changent peu, le journal de PostgreSQL peut grossir ; la
-        documentation conseille des messages de pulsation \cite{debezium38postgresql}. Le connecteur met à jour une
+        documentation conseille des messages de pulsation \cite{debezium27postgresql}. Le connecteur met à jour une
         petite table technique (\code{technique.battement}) à intervalle fixe.
   \item \textbf{Instantané si nécessaire} (\code{snapshot.mode=when_needed}). Au premier démarrage, ou si sa position est
         perdue, le connecteur copie d'abord l'état complet des tables, puis suit les changements.
 \end{itemize}
 
 Une limite vient du réglage \code{REPLICA IDENTITY DEFAULT} : pour une modification ou une suppression, l'ancienne
-valeur se limite à la clé primaire \cite{debezium38postgresql}. Silver n'en a pas besoin, car il reconstruit les versions
+valeur se limite à la clé primaire \cite{debezium27postgresql}. Silver n'en a pas besoin, car il reconstruit les versions
 à partir des valeurs nouvelles, dans l'ordre du journal.
 
 \subsection{Des versions datées}
@@ -199,14 +199,14 @@ versions de droits.
 \subsection{Le référentiel des postes}
 
 Le topic \code{ref.postes} donne, pour chaque poste, son type (attribué ou partagé) et son titulaire. Il est
-\emph{compacté} : Kafka garde au moins la dernière valeur de chaque clé \cite{kafka44doc}. Un lecteur qui démarre retrouve
+\emph{compacté} : Kafka garde au moins la dernière valeur de chaque clé \cite{kafka39design}. Un lecteur qui démarre retrouve
 donc l'état complet du référentiel sans relire tout l'historique.
 
 \section{Garanties de livraison}
 \label{sec-r2-garanties}
 
 La documentation de Kafka distingue trois garanties : au plus une fois (perte possible), au moins une fois (doublon
-possible) et exactement une fois \cite{kafka44doc}. Les sources de VigieInterne en donnent trois, sur lesquelles
+possible) et exactement une fois \cite{kafka39design}. Les sources de VigieInterne en donnent trois, sur lesquelles
 s'appuient tous les traitements.
 \begin{description}
   \item[G1, ordre entre sources.] Quand une activité est envoyée, tous les changements RH et les postes dont la date
@@ -217,7 +217,7 @@ s'appuient tous les traitements.
   \item[G2, ordre par employé.] Pour un même employé, les activités arrivent dans l'ordre du temps métier, grâce à la clé.
         Aucun ordre n'est garanti entre deux employés de partitions différentes.
   \item[G3, au moins une fois.] Après une coupure, des messages peuvent être renvoyés avec le même contenu. Debezium donne
-        la même garantie après une panne \cite{debezium38postgresql}. Les lecteurs dédoublonnent sur l'identifiant de
+        la même garantie après une panne \cite{debezium27postgresql}. Les lecteurs dédoublonnent sur l'identifiant de
         l'événement.
 \end{description}
 

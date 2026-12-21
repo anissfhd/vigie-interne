@@ -35,8 +35,13 @@
 \makeatother
 
 % Noms de fichiers, de tables et de valeurs : police à chasse fixe, coupure permise après un point ou un souligné.
+% Les espaces sont gardées, et une coupure y est permise : sans cela, \code{docker compose kill} s'afficherait
+% « dockercomposekill » (même réglage que les options obeyspaces et spaces de url, mais pour \code seulement).
 % Ne pas l'employer dans un titre ni dans une légende : y écrire \texttt{...} avec \_.
-\DeclareUrlCommand\code{\urlstyle{tt}}
+\makeatletter
+\begingroup\lccode`+=32 \lowercase{\endgroup\def\vigie@espaces{\Url@Edit\Url@String{ }{+}}}
+\DeclareUrlCommand\code{\urlstyle{tt}\let\Url@ObeySp\vigie@espaces\def\Url@space{\penalty\UrlBreakPenalty\ }}
+\makeatother
 
 % Renvois vers les chapitres écrits à part. Si la numérotation change, il suffit de corriger ces lignes.
 \newcommand*{\chapArchitecture}{chapitre~5}

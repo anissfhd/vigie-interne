@@ -214,7 +214,8 @@ Le programme \code{vigie.traitements.flux} fait tourner les trois groupes de req
 de démarrer un groupe, il prend un verrou PostgreSQL par point de reprise : un travail par lot qui voudrait écrire au
 même endroit le trouve pris. Une requête en échec arrête son groupe, qui repart après une attente doublée à chaque échec,
 de 5 secondes à 5 minutes. Un écouteur Spark note l'état de chaque requête et un battement toutes les 15 secondes dans
-\code{supervision.flux_etat}, et chaque micro-lot dans \code{supervision.lots_flux} : durée, lignes lues, positions Kafka
+\code{supervision.flux_etat}, avec l'heure du dernier déclenchement qui n'a trouvé aucune donnée nouvelle
+(\code{onQueryIdle}), et chaque micro-lot dans \code{supervision.lots_flux} : début, durée, lignes lues, positions Kafka
 atteintes. Ces écritures sont faites au mieux : une panne de PostgreSQL n'arrête pas le flux. À l'arrêt demandé par
 Docker, chaque requête termine son micro-lot avant de s'arrêter. Enfin, quand la version en service change
 (\cref{sec-r2-rejeu}), le programme relance Silver et le score avec le nouveau réglage.

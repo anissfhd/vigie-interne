@@ -111,7 +111,7 @@ logiciels.
     PostgreSQL 16.16 & Base RH (source), base \code{analytics} (restitution, supervision, enquêtes), bases d'Airflow,
       de MLflow et de Superset & Décodage logique pour Debezium ; une instance, des bases et des rôles séparés \\
     Debezium 2.7.4 & Capture des changements de la base RH & Lit le journal des transactions : aucun changement
-      oublié, aucune requête répétée \cite{debezium38postgresql} \\
+      oublié, aucune requête répétée \cite{debezium27postgresql} \\
     Spark 4.0.1 & Toutes les transformations, en flux et par lot ; apprentissage avec MLlib & Même API pour le flux et
       le lot \cite{armbrust2018structured} \\
     Delta Lake 4.0.1 & Format des tables du lac & Transactions, versions lisibles, suppression (\cref{sec-r2-delta}) \\
@@ -153,9 +153,10 @@ MinIO, car un renommage de fichier n'est pas atomique sur un stockage S3.
 \section{Deux modes d'exécution et budget de mémoire}
 \label{sec-r2-modes}
 
-Le PC de développement n'a que 8~Go de mémoire, et les exécutions complètes ont lieu sur une machine de GitHub Actions
-de 2 cœurs et 7,7~Go (décision D4). Une démonstration en direct peut se faire dans Codespaces, sur 4 cœurs et 16~Go. La
-plateforme a donc deux modes, décrits par deux fichiers de réglages.
+Le PC de développement n'a que 8~Go de mémoire : les exécutions complètes ont donc lieu sur une machine de GitHub
+Actions (décision D4), dont la mémoire et le nombre de cœurs sont relevés à chaque exécution (\cref{tab-r2-durees}). Une
+démonstration en direct peut se faire dans Codespaces, sur 4 cœurs et 16~Go. La plateforme a deux modes, décrits par deux
+fichiers de réglages.
 \begin{itemize}
   \item Le mode \textbf{léger} (\code{modes/leger.env}) ne démarre qu'un \emph{groupe} de services à la fois. Un groupe
         est un profil Docker Compose : \code{collecte}, \code{lots}, \code{orchestration}, \code{demo} ou
@@ -189,10 +190,13 @@ limite est réservée au tas Java, le reste servant à la mémoire hors du tas (
   \end{tabularx}
 \end{table}
 
-Une limite n'est pas une réservation : la somme du groupe le plus lourd approche la mémoire de la machine d'Actions, mais
-les services n'atteignent pas tous leur limite en même temps. Seule une exécution réelle dit si la machine suffit :
-l'exécution complète sur GitHub Actions a tourné en mode léger sur une machine qui offrait
-\mesure{chaine_cert_machine_memoire_mo}~Mo à Docker (\cref{tab-r2-durees}).
+Une limite n'est pas une réservation : la somme du groupe le plus lourd approche la mémoire d'une machine de 8~Go, mais
+les services n'atteignent pas tous leur limite en même temps. Seule une exécution réelle dit si la machine suffit.
+L'exécution complète (\code{tests/integration/chaine.sh}) tourne en mode léger ; sur une machine d'au moins 15~Go et
+4 cœurs, elle donne en plus à Spark tous les cœurs et des limites plus hautes (6~Gio pour \code{spark-lots}, 4~Gio pour
+\code{spark-flux}), avec les mêmes tas Java qu'en mode léger. Celle de GitHub Actions a tourné sur une machine
+qui offrait \mesure{chaine_cert_machine_memoire_mo}~Mo à Docker et \mesure{chaine_cert_machine_coeurs} cœurs, dont
+\mesure{chaine_cert_spark_coeurs} pour Spark (\cref{tab-r2-durees}).
 En mode complet, les limites totalisent environ 13~Go ; ce mode n'a jamais été exécuté de bout en bout (décision D4).
 Seule la dernière étape de l'exécution complète démarre tous les services ensemble, sur une machine d'au moins 15~Go, pour
 les captures : ils occupaient alors \mesure{chaine_cert_memoire_complet_mo}~Mo.
@@ -243,7 +247,7 @@ connus et ce qu'il faudrait faire pour chacun.
     \midrule
     Kafka & Un seul nœud, à la fois courtier et contrôleur ; aucune réplication & Trois contrôleurs au moins et des
       courtiers séparés : la documentation déconseille le mode combiné pour un déploiement critique
-      \cite{kafka44kraft} ; facteur de réplication 3 \\
+      \cite{kafka39kraft} ; facteur de réplication 3 \\
     Sécurité du réseau & PLAINTEXT, ports sur 127.0.0.1 & TLS et authentification SASL pour Kafka, TLS pour
       PostgreSQL et le stockage objet \\
     Secrets & Fichier \code{.env} tiré au hasard & Coffre de secrets, rotation des clés, clés des employés dans un
@@ -258,6 +262,6 @@ connus et ce qu'il faudrait faire pour chacun.
 
 \begin{aretenir}
 VigieInterne n'a qu'une chaîne de données, rejouable depuis Kafka : la même logique sert au flux, aux travaux par lot et
-au recalcul de l'historique. Le mode léger fait tenir la plateforme sur une machine de 7,7~Go en ne démarrant qu'un groupe
-de services à la fois. Aucun conteneur n'a accès à Docker, et aucun port n'est ouvert vers l'extérieur.
+au recalcul de l'historique. Le mode léger, réglé pour une machine de 8~Go, ne démarre qu'un groupe de services à la
+fois. Aucun conteneur n'a accès à Docker, et aucun port n'est ouvert vers l'extérieur.
 \end{aretenir}

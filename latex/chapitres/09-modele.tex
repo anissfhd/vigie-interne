@@ -24,13 +24,21 @@ ce qui intéresse l'entreprise. Une personne n'est comptée comme retrouvée que
 dépasse le seuil : une fausse alerte sur son compte ne compte pas (décision D7).
 
 \subsection{Les étiquettes}
+\label{sec-r2-etiquettes}
 
 Un événement est positif s'il figure dans le corrigé (\cref{sec-corrige}), négatif sinon. Le travail \code{etiquettes}
 charge le corrigé préparé dans \code{silver.etiquettes}, avec les mêmes pseudonymes que le reste du lac ; les étiquettes
-ne passent jamais par Kafka ni par Bronze, et n'entrent jamais dans l'étoile (décision D6). Le travail s'arrête si une
-étiquette ne retrouve pas son événement dans Silver, avec la même date et le même compte. Il a chargé
-\mesure{etiquettes_nb_lignes} étiquettes, soit \mesure{etiquettes_nb_incidents} incidents ;
+ne passent jamais par Kafka ni par Bronze, et n'entrent jamais dans l'étoile (décision D6). Le corrigé préparé compte
+\mesure{etiquettes_nb_lignes} étiquettes, pour \mesure{etiquettes_nb_incidents} incidents ;
 \mesure{etiquettes_nb_comptes_differents} étiquettes sont portées par le compte d'une autre personne que le responsable.
+
+Le travail ne contrôle et n'écrit que les étiquettes d'une période déjà rejouée, c'est-à-dire datées au plus tard du
+dernier événement rejoué présent dans Silver ; les suivantes sont seulement comptées, en attente. Au moindre écart
+(fichiers du corrigé incohérents, employé inconnu du coffre, ou étiquette contrôlée qui ne retrouve pas son événement
+dans Silver avec la même date et le même compte), la table n'est pas écrite et le travail rend le code 2. Les étiquettes
+d'une personne effacée sont retirées sans bloquer. Le DAG \code{vigie_evaluation} relance
+ce travail avant de lire le test : la période de test est alors rejouée, et la table contient toutes les étiquettes,
+chacune vérifiée. Au dernier passage, \mesure{etiquettes_nb_ecrites} étiquettes ont été écrites.
 
 Dans une entreprise, on n'apprend qu'un acte était malveillant qu'à la fin d'une enquête. Chaque étiquette porte donc
 une date à laquelle elle devient connue : la fin de l'incident plus un délai d'enquête de 14 jours. Ce délai est une
@@ -268,8 +276,10 @@ plus rien ne mesurerait la performance sur des données vraiment nouvelles \cite
 pour la règle et pour chaque modèle enregistré de la session, avec les seuils de la validation : rien n'y est choisi ni
 réglé. Une seconde lecture pour la même session demande l'option \code{--confirmer-test}, et toutes les lectures sont
 comptées. Le DAG \code{vigie_evaluation}, lancé à la main, exécute ce travail sans reprise automatique
-(\cref{sec-r2-dag}). Le test a été lu \mesure{evaluation_v1_nb_lectures_test} fois en tout, dont
-\mesure{evaluation_v1_nb_lectures_session} pour cette session.
+(\cref{sec-r2-dag}). L'exécution complète lit ainsi le test une seule fois par réglage : pour la session v1 après le
+traitement de toute la période, puis pour la session v2 seulement si la bascule vers la v2 est acceptée
+(\cref{sec-r2-rejeu}). À la lecture v1, le test avait été lu \mesure{evaluation_v1_nb_lectures_test} fois en tout, cette
+lecture comprise, dont \mesure{evaluation_v1_nb_lectures_session} pour cette session.
 
 \section{Résultats}
 \label{sec-r2-resultats-modele}

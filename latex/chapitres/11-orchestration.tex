@@ -36,11 +36,13 @@ de la machine hôte, et un défaut d'Airflow deviendrait un accès à toute la m
 \end{itemize}
 
 Le projet a retenu un petit service HTTP, le \emph{lanceur}, qui tourne dans \code{spark-lots} sur le port 8070 et
-n'utilise que la bibliothèque standard de Python (\cref{fig-r2-lanceur}). Il n'exécute que les 16 travaux du catalogue
-\code{conf/travaux.json}. Pour chacun, le catalogue donne le module Python, une durée maximale et l'expression qu'une
-valeur de paramètre doit respecter en entier. La commande est une liste d'arguments, jamais une ligne de shell. Le
-lanceur suit le contrat de \code{docs/CONTRAT.md} : un seul travail à la fois, et les codes de sortie 0 (réussi), 2 (échec
-ou contrôle non satisfait) et 99 (rien de nouveau, pour la porte qualité seulement).
+n'utilise que la bibliothèque standard de Python (\cref{fig-r2-lanceur}). Il n'exécute que les travaux inscrits au
+catalogue \code{conf/travaux.json}. Pour chacun, le catalogue donne le module Python, une durée maximale et
+l'expression qu'une valeur de paramètre doit respecter en entier. La commande est une liste d'arguments, jamais une
+ligne de shell. Le lanceur suit le contrat de \code{docs/CONTRAT.md} : un seul travail à la fois, et les codes de
+sortie 0 (réussi), 2 (échec ou contrôle non satisfait) et 99 (rien de nouveau, pour la porte qualité seulement). Seul
+le travail \code{panne}, lancé par l'exécution complète, rend aussi le code 3, quand il trouve une perte ou un doublon
+(\cref{sec-r2-panne}).
 
 \begin{figure}[htbp]
   \centering
@@ -84,9 +86,10 @@ planifiés ; en mode léger, tout se lance à la main, puisqu'un seul groupe de 
   \item[\code{vigie_entrainement}] charge les étiquettes, calcule les variables, vérifie la parité entre le lot et le
         flux, apprend les modèles, décide de la mise en service, puis note, construit Gold et publie avec le modèle
         retenu.
-  \item[\code{vigie_evaluation}] lit le test, puis publie. Il est lancé à la main, une fois la décision prise, et
-        n'est jamais relancé seul : une seconde lecture du test serait comptée (\cref{sec-r2-test-unique}). Aucun autre
-        DAG n'en dépend.
+  \item[\code{vigie_evaluation}] relance le travail \code{etiquettes}, pour que les étiquettes de la période de test,
+        maintenant rejouée, soient vérifiées et écrites (\cref{sec-r2-etiquettes}), puis lit le test et publie. Il est
+        lancé à la main, une fois la décision prise, et n'est jamais relancé seul : une seconde lecture du test serait
+        comptée (\cref{sec-r2-test-unique}). Aucun autre DAG n'en dépend.
   \item[\code{vigie_rejeu}] recalcule tout avec un autre réglage, de Silver relu depuis Kafka jusqu'à Gold, puis
         compare les deux versions (\cref{sec-r2-rejeu}). La version en service ne change pas.
   \item[\code{vigie_bascule}] met en service le réglage demandé, si ses conditions sont remplies, puis publie.
@@ -177,9 +180,9 @@ s'affiche (\cref{fig-r2-capture-prometheus}).
 \capturereelle{grafana-vigie-sante.png}{Capture réelle : tableau de bord de supervision dans
   Grafana.}{fig-r2-capture-grafana}
 
-% TODO capture : preuves/captures/prometheus-alertes.png, prise pendant la panne provoquée
-% (outils/captures.py --seulement simples).
-\capturereelle{prometheus-alertes.png}{Capture réelle : alertes techniques dans Prometheus pendant la panne
+% TODO capture : preuves/captures/prometheus-alertes-panne.png, prise par tests/integration/chaine.sh pendant la panne
+% provoquée, quand l'alerte VigieFluxMuet est active (outils/captures.py --seulement simples, puis renommée).
+\capturereelle{prometheus-alertes-panne.png}{Capture réelle : alertes techniques dans Prometheus pendant la panne
   provoquée.}{fig-r2-capture-prometheus}
 
 \section{Tableau de bord de décision}
