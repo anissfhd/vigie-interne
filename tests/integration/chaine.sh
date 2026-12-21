@@ -190,6 +190,48 @@ for origine in ("generateur", "rejeu"):
 json.dump(mesures, open(chemin, "w", encoding="utf-8"), ensure_ascii=False, indent=1, sort_keys=True)
 PY
 }
+panne_provoquee() { # spark-flux tué en plein micro-lot pendant que le générateur envoie ; délai de l'alerte VigieFluxMuet
+  mkdir -p preuves/panne
+  outil vigie.chaine positions-kafka > preuves/panne/avant.json
+  local debut delai
+  debut=$(date +%s.%N)
+  ./vigie.sh compose kill spark-flux > /dev/null 2>&1
+  info "panne provoquée : spark-flux tué (SIGKILL) pendant que le générateur envoie"
+  delai=$(python3 - "$debut" <<'PY'
+import json, sys, time, urllib.parse, urllib.request
+debut = float(sys.argv[1])
+requete = 'ALERTS{alertname="VigieFluxMuet",alertstate="firing"}'
+url = "http://127.0.0.1:9090/api/v1/query?" + urllib.parse.urlencode({"query": requete})
+while time.time() - debut < 900:
+    try:
+        if json.load(urllib.request.urlopen(url, timeout=10))["data"]["result"]:
+            print(round(time.time() - debut, 1))
+            break
+    except (OSError, ValueError, KeyError):
+        pass
+    time.sleep(5)
+PY
+)
+  [ -n "$delai" ] || echouer "aucune alerte VigieFluxMuet 15 minutes après l'arrêt de spark-flux"
+  info "alerte VigieFluxMuet active $delai s après l'arrêt ; relance de spark-flux"
+  ./vigie.sh compose start spark-flux > /dev/null 2>&1 || echouer "relance de spark-flux"
+  PANNE_DELAI=$delai PANNE_DUREE=$(python3 -c "import sys, time; print(round(time.time() - float(sys.argv[1])))" "$debut")
+  noter panne_delai_alerte_s "$PANNE_DELAI"
+  noter panne_duree_s "$PANNE_DUREE"
+}
+fin_de_panne() { # après l'arrêt du générateur et le rattrapage du flux : second relevé, puis le fichier lu par « travail panne »
+  outil vigie.chaine positions-kafka > preuves/panne/apres.json
+  python3 - "$PANNE_DELAI" "$PANNE_DUREE" <<'PY'
+import json, sys
+essai = {"avant": json.load(open("preuves/panne/avant.json", encoding="utf-8")),
+         "apres": json.load(open("preuves/panne/apres.json", encoding="utf-8")),
+         "delai_alerte_s": float(sys.argv[1]), "duree_panne_s": int(sys.argv[2])}
+json.dump(essai, open("preuves/panne/essai.json", "w", encoding="utf-8"), indent=1, sort_keys=True)
+envoyes = sum(int(f) - int(essai["avant"]["activites.brutes"].get(p, 0)) for p, f in essai["apres"]["activites.brutes"].items())
+print(f"panne provoquée : {envoyes} messages d'activité écrits dans Kafka pendant l'essai")
+PY
+  chmod -R a+rwX preuves/panne 2>/dev/null || true
+}
 periode() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["periodes"][sys.argv[2]][sys.argv[3] == "fin" and 1 or 0])' "conf/$JEU.json" "$1" "$2"; }
 DEBUT_TEST=$(periode test debut)
 
@@ -230,8 +272,13 @@ outil vigie.chaine attendre-flux --minutes 90 || echouer "le flux n'a pas rattra
 python3 outils/demo.py menace --attente 900 || echouer "aucune alerte pour la menace simulée"
 sleep 30 # dernier relevé de Prometheus
 latences_prometheus
+# Panne provoquée (chapitre 13) : le générateur envoie toujours ; le flux doit repartir de ses points de reprise sans
+# rien perdre ni doubler. « travail panne » compte les pertes et les doublons à l'étape 6, quand spark-lots est là.
+panne_provoquee
+sleep 60 # le flux rattrape ce qui s'est accumulé pendant la panne, le générateur envoie encore
 outil vigie.sources.generateur --arreter || true
-outil vigie.chaine attendre-flux --minutes 20 || echouer "le flux n'a pas traité la journée simulée"
+outil vigie.chaine attendre-flux --minutes 30 || echouer "le flux n'a pas rattrapé la panne et la journée simulée"
+fin_de_panne
 if [ -f outils/captures.py ] && python3 -c 'import playwright' 2> /dev/null; then
   python3 outils/captures.py --sortie preuves/captures --seulement grafana,simples || info "captures du temps réel incomplètes"
 fi
@@ -239,6 +286,7 @@ fi
 # --- 5. Lots sur toute la période et évaluation ------------------------------------------------------------------------
 etape 6 evaluation "Airflow : vigie_quotidien sur toute la période, parité flux/lots, vigie_evaluation"
 groupe orchestration
+travail panne || echouer "pertes ou doublons après la panne provoquée"
 dag vigie_quotidien '{}' 240 || echouer "vigie_quotidien après le flux"
 travail parite || echouer "parité entre le flux et les lots"
 dag vigie_evaluation '{}' 180 || echouer "vigie_evaluation"

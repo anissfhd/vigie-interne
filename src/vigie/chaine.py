@@ -2,6 +2,7 @@
 
     python -m vigie.chaine attendre-flux [--minutes 60] [--calme 30] [--silence-max 1200]
     python -m vigie.chaine choisir-efface
+    python -m vigie.chaine positions-kafka
 
 attendre-flux rend 0 quand le flux a tout traité : Bronze a lu le topic des activités jusqu'à sa fin actuelle, Silver a
 fait un micro-lot commencé après la fin du dernier lot de Bronze, score en a fait un commencé après la fin du dernier lot
@@ -9,6 +10,9 @@ de Silver, puis aucun lot n'a rien lu pendant --calme secondes. Un lot n'est not
 fin : comparer les débuts aux fins évite de conclure pendant un long micro-lot encore en cours. Si Silver n'écrit rien
 de nouveau (derniers messages en quarantaine), score ne repart pas : après --silence-max secondes sans aucun lot, Bronze
 étant à jour, la commande conclut quand même. Elle rend 2 si le délai est dépassé ou si une requête est en erreur.
+
+positions-kafka écrit en JSON la position de fin de chaque partition des topics des activités et des alertes : la panne
+provoquée de l'étape 5 les relève avant et après l'essai (vigie.traitements.panne compte ensuite les pertes).
 
 choisir-efface écrit sur sa sortie standard, et nulle part ailleurs, l'identifiant d'un employé parti qui n'est dans
 aucune étiquette du corrigé : la chaîne le passe directement à « vigie.sources.effacer --employe - ». Le choix est
@@ -29,17 +33,23 @@ TOPIC = "activites.brutes"
 BRONZE, SILVER, SCORE = "bronze_activites", "silver_activites", "score"  # silver_activites_v2 pour le réglage v2
 
 
-def fins_kafka() -> dict[int, int]:
-    """Position de fin de chaque partition du topic des activités."""
+def fins_kafka(topic: str = TOPIC) -> dict[int, int]:
+    """Position de fin de chaque partition d'un topic (celui des activités par défaut)."""
     from confluent_kafka import Consumer, TopicPartition
 
     consommateur = Consumer({"bootstrap.servers": config.kafka(), "group.id": "vigie-chaine-attente",
                              "enable.auto.commit": False})
     try:
-        meta = consommateur.list_topics(TOPIC, timeout=30).topics[TOPIC]
-        return {p: consommateur.get_watermark_offsets(TopicPartition(TOPIC, p), timeout=30)[1] for p in meta.partitions}
+        meta = consommateur.list_topics(topic, timeout=30).topics[topic]
+        return {p: consommateur.get_watermark_offsets(TopicPartition(topic, p), timeout=30)[1] for p in meta.partitions}
     finally:
         consommateur.close()
+
+
+def positions_kafka() -> int:
+    print(json.dumps({topic: {str(p): fin for p, fin in sorted(fins_kafka(topic).items())}
+                      for topic in (TOPIC, "alertes.menaces")}, sort_keys=True))
+    return 0
 
 
 def famille(flux: str) -> str:
@@ -146,9 +156,12 @@ def main(argv=None) -> int:
     attente.add_argument("--silence-max", type=float, default=1200,
                          help="secondes sans aucun micro-lot après lesquelles, Bronze étant à jour, l'attente s'arrête")
     commandes.add_parser("choisir-efface")
+    commandes.add_parser("positions-kafka")
     options = parametres.parse_args(argv)
     if options.commande == "attendre-flux":
         return attendre_flux(options.minutes, options.calme, options.silence_max)
+    if options.commande == "positions-kafka":
+        return positions_kafka()
     return choisir_efface()
 
 

@@ -107,7 +107,8 @@ class Structure(unittest.TestCase):
     def test_tous_les_travaux_servent_sauf_l_effacement(self):
         """L'effacement ne passe jamais par Airflow : l'identifiant finirait dans les journaux."""
         utilises = {t.travail for dag in self.dags.values() for t in travaux(dag)}
-        self.assertEqual(utilises, set(CATALOGUE) - {"effacement"})
+        # panne : bilan de la panne provoquée, lancé seulement par tests/integration/chaine.sh
+        self.assertEqual(utilises, set(CATALOGUE) - {"effacement", "panne"})
 
     def test_evaluation_a_part_et_sans_reprise(self):
         for dag_id, dag in self.dags.items():

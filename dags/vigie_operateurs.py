@@ -42,7 +42,7 @@ except ModuleNotFoundError:  # PYTHONPATH absent : compose.yaml monte le code du
 MINUTES = {
     "bronze": 30, "silver": 60, "porte": 5, "etiquettes": 15, "variables": 60, "apprentissage": 150, "promotion": 20,
     "evaluation": 40, "notation": 40, "gold": 40, "publication": 15, "comparaison": 30, "bascule": 5, "parite": 20,
-    "effacement": 40, "maintenance": 40,
+    "effacement": 40, "maintenance": 40, "panne": 20,
 }
 MARGE = timedelta(minutes=5)  # le lanceur arrête un travail trop long le premier ; Airflow n'expire qu'après
 ATTENTE_PLACE_S = 180         # lanceur occupé (travail lancé à la main) : attendre sa place, puis reprise d'Airflow
