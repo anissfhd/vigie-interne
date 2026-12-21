@@ -3,7 +3,9 @@
 Lancement : python -m vigie.traitements.gold --reglage v1   (sans --reglage : le réglage en service)
 
 - Gold lit silver.activites à la version jugée par la porte qualité (dernier verdict « conforme » ou « derogation » du
-  réglage) : un lot arrivé après le jugement n'entre pas dans Gold. Sans suivi (tests sans PostgreSQL) : la dernière version.
+  réglage) : un lot arrivé après le jugement n'entre pas dans Gold. Si les commits suivants ne font que retirer des
+  lignes (effacement, purge) ou regrouper des fichiers, la dernière version est lue : elle ne contient rien de non jugé.
+  Sans suivi (tests sans PostgreSQL) : la dernière version.
 - Les lignes des personnes inscrites au registre des effacements sont ignorées partout.
 - Toutes les tables sont calculées puis contrôlées (G1 à G6 de la conception) AVANT la première écriture. Si un contrôle
   échoue, rien n'est écrit, l'ancienne étoile reste en place et le programme rend 2.
@@ -49,6 +51,7 @@ MESURES_CUBE = ("nb_employes", "nb_employes_signales", "nb_evenements", "nb_hors
 ETIQUETTE = "spark.databricks.delta.commitInfo.userMetadata"
 TABLES_DU_REGLAGE = ("dim_temps", "fait_activites", "fait_alertes", "cube_activite", "indicateurs_jour")
 GARDER = StorageLevel.MEMORY_AND_DISK
+RETRAITS = {"DELETE", "OPTIMIZE", "VACUUM START", "VACUUM END"}  # opérations Delta qui n'ajoutent aucune ligne
 
 
 class Refus(RuntimeError):
@@ -68,6 +71,30 @@ def version_jugee(reglage: str) -> int | None:
     if not lignes:
         raise Refus(f"aucun verdict favorable de la porte qualité pour {reglage} : Gold n'est pas recalculé")
     return int(lignes[0][0])
+
+
+def retrait_seulement(operation: str, metriques: dict | None) -> bool:
+    """Vrai pour un commit Delta qui n'apporte aucune ligne : suppression (effacement, purge de conservation), MERGE qui
+    ne fait que supprimer, OPTIMIZE ou VACUUM. Sans les nombres du MERGE, on ne sait pas : réponse prudente, faux."""
+    if operation in RETRAITS:
+        return True
+    if operation == "MERGE":
+        m = metriques or {}
+        return all(m.get(cle) == "0" for cle in ("numTargetRowsInserted", "numTargetRowsUpdated"))
+    return False
+
+
+def version_a_lire(spark: SparkSession, reglage: str, jugee: int) -> int:
+    """La version jugée, ou la dernière si tous les commits qui la suivent sont des retraits (retrait_seulement).
+
+    Ces commits n'ajoutent aucune ligne non jugée. Après un effacement immédiat, la version jugée n'est même plus
+    lisible (VACUUM a retiré ses fichiers) : sans cette règle, Gold attendrait un nouveau lot pour être recalculé.
+    """
+    suivants = (spark.sql(f"DESCRIBE HISTORY delta.`{c.chemin('silver', 'activites', reglage)}`")
+                .where(F.col("version") > jugee).select("version", "operation", "operationMetrics").collect())
+    if all(retrait_seulement(ligne["operation"], ligne["operationMetrics"]) for ligne in suivants):
+        return max([jugee] + [ligne["version"] for ligne in suivants])
+    return jugee
 
 
 def effaces(spark: SparkSession) -> DataFrame:
@@ -361,9 +388,11 @@ def construire(spark: SparkSession, reglage: str) -> int:
     for table in ("activites", "employes"):
         if not c.existe(spark, "silver", table, reglage):
             raise Refus(f"silver.{table} n'existe pas encore : lancer d'abord Silver")
-    version = version_jugee(reglage)
-    if version is None:
-        version = c.version_actuelle(spark, "silver", "activites", reglage)
+    jugee = version_jugee(reglage)
+    if jugee is None:
+        jugee = version = c.version_actuelle(spark, "silver", "activites", reglage)
+    else:
+        version = version_a_lire(spark, reglage, jugee)
     registre = effaces(spark).persist(GARDER)
     lues = c.lire(spark, "silver", "activites", reglage, version)
     activites = sans_effaces(lues, registre)
@@ -389,7 +418,7 @@ def construire(spark: SparkSession, reglage: str) -> int:
         inconnus = enrichis.where(F.col("employe_sk") == INCONNU).count()
         prefixe = f"gold_{reglage}_"
         mesures = {
-            "version_silver": int(version), "nb_silver": nb_silver, "nb_effaces_ignores": nb_lues - nb_silver,
+            "version_silver": int(version), "version_jugee": int(jugee), "nb_silver": nb_silver, "nb_effaces_ignores": nb_lues - nb_silver,
             "nb_faits_activites": nb_faits, "nb_faits_alertes": faits_alertes.count(),
             "nb_faits_rejeu": enrichis.where(F.col("origine") == "rejeu").count(),
             "nb_faits_signales": enrichis.where(F.col("est_signale")).count(),

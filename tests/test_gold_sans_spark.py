@@ -133,6 +133,16 @@ class TestDimensions(unittest.TestCase):
         self.assertEqual(len({a[0] for a in gold.ACTIVITES}), len(gold.ACTIVITES))
         self.assertEqual({a[1] for a in gold.ACTIVITES if a[4]}, {"deconnexion", "retrait_usb"})
 
+    def test_commits_qui_ne_font_que_retirer(self):
+        self.assertTrue(all(gold.retrait_seulement(op, None) for op in ("DELETE", "OPTIMIZE", "VACUUM START", "VACUUM END")))
+        suppression = {"numTargetRowsInserted": "0", "numTargetRowsUpdated": "0", "numTargetRowsDeleted": "12"}
+        self.assertTrue(gold.retrait_seulement("MERGE", suppression))
+        self.assertFalse(gold.retrait_seulement("MERGE", {**suppression, "numTargetRowsInserted": "1"}))
+        self.assertFalse(gold.retrait_seulement("MERGE", {**suppression, "numTargetRowsUpdated": "3"}))
+        self.assertFalse(gold.retrait_seulement("MERGE", None))  # nombres inconnus : prudence
+        for operation in ("WRITE", "STREAMING UPDATE", "UPDATE", "CREATE OR REPLACE TABLE"):
+            self.assertFalse(gold.retrait_seulement(operation, {}), operation)
+
     def test_jours_et_tables_du_reglage(self):
         self.assertEqual(len(gold.JOURS), 7)
         for table in gold.TABLES_DU_REGLAGE:

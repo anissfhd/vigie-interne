@@ -421,6 +421,21 @@ class TestGoldEtPublication(unittest.TestCase):
         gold.ecrire_tout(self.spark, {"indicateurs_jour": copie}, "v1", etiquette)
         self.assertEqual(publication.verifier_meme_calcul(self.spark, "v1"), etiquette)
 
+    def test_y_apres_un_simple_retrait_la_derniere_version_est_lue(self):
+        from delta.tables import DeltaTable
+
+        chemin = c.chemin("silver", "activites")
+        jugee = c.version_actuelle(self.spark, "silver", "activites", "v1")
+        self.assertEqual(gold.version_a_lire(self.spark, "v1", jugee), jugee)
+        DeltaTable.forPath(self.spark, chemin).delete("origine = 'generateur'")  # comme une purge ou un effacement
+        self.spark.sql(f"OPTIMIZE delta.`{chemin}`").collect()
+        derniere = c.version_actuelle(self.spark, "silver", "activites", "v1")
+        self.assertGreater(derniere, jugee)
+        self.assertEqual(gold.version_a_lire(self.spark, "v1", jugee), derniere)
+        c.ecrire(self.spark.createDataFrame(self.generees[:1], TABLES[("silver", "activites")][0]), "silver", "activites",
+                 "v1", mode="append")  # un lot non jugé : retour à la version jugée
+        self.assertEqual(gold.version_a_lire(self.spark, "v1", jugee), jugee)
+
     def test_z_un_controle_faux_n_ecrit_rien(self):
         tables = ("dim_employe", "fait_activites", "cube_activite", "indicateurs_jour")
         avant = {t: c.version_actuelle(self.spark, "gold", t, "v1") for t in tables}
