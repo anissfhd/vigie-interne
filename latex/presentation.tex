@@ -1,0 +1,427 @@
+% VigieInterne : présentation de soutenance (15 à 20 minutes, 17 diapositives après le titre, et des diapositives de
+% secours après \appendix).
+% Compiler dans ce dossier : latexmk -pdf presentation.tex
+% Les chiffres mesurés viennent de commun/mesures.tex (python outils/mesures_latex.py) ; une valeur absente reste en rouge.
+% Les captures réelles sont lues dans ../preuves/captures ; une capture absente laisse un cadre « TODO ».
+\documentclass[aspectratio=169, 11pt]{beamer}
+\input{commun/theme-presentation}
+\input{commun/infos}
+\usepackage{url}
+
+% Noms de fichiers, de tables et de valeurs, en police à chasse fixe.
+\DeclareUrlCommand\code{\urlstyle{tt}}
+
+% Une mesure absente reste en rouge. Sur une diapositive, sa clé, souvent longue, déborderait : seule la marque
+% « [à mesurer] » s'affiche, et la clé est écrite dans le journal (presentation.log, lignes « Mesure absente »).
+\makeatletter
+\renewcommand{\mesure}[1]{\ifcsname mesure@#1\endcsname\csname mesure@#1\endcsname
+  \else\typeout{Mesure absente : \detokenize{#1}}\textcolor{brique}{\textbf{[à mesurer]}}\fi}
+\makeatother
+
+% Un schéma du rapport, réduit pour tenir à la fois dans la largeur et dans la hauteur donnée.
+\newsavebox{\vigieboite}
+\newcommand{\schema}[2][0.66\textheight]{%
+  \sbox{\vigieboite}{\input{figures/#2}}%
+  \ifdim\dimexpr(\ht\vigieboite+\dp\vigieboite)*\linewidth/\wd\vigieboite\relax>#1\relax
+    \resizebox*{!}{#1}{\usebox{\vigieboite}}%
+  \else
+    \resizebox{\linewidth}{!}{\usebox{\vigieboite}}%
+  \fi}
+
+% Une capture réelle de l'interface ; tant qu'elle manque, un cadre visible nomme le fichier attendu.
+\newcommand{\capture}[2][0.62\textheight]{%
+  \IfFileExists{../preuves/captures/#2}%
+    {\includegraphics[width=\linewidth, height=#1, keepaspectratio]{../preuves/captures/#2}}%
+    {\fbox{\parbox[c][#1][c]{0.9\linewidth}{\centering\color{brique}\bfseries TODO : capture réelle attendue\\[3pt]
+      \normalfont\scriptsize\ttfamily preuves/captures/\\\detokenize{#2}}}}}
+
+% Source citée en bas d'une diapositive.
+\newcommand{\source}[1]{\par\vfill{\scriptsize\color{ardoise}Source : #1\par}}
+
+\title{VigieInterne}
+\subtitle{Repérer les menaces internes avec une plateforme Big Data}
+\author{\infosAuteurs}
+\institute{\infosEcole{} -- \infosFiliere\\Module «~\infosModule~» -- encadrant : \infosEncadrant}
+\date{\infosDate}
+
+\begin{document}
+
+\maketitle
+
+% ------------------------------------------------------------------------------------------------ 1. Problème
+\begin{frame}{Un initié ne force aucune porte : il se sert de ses propres droits}
+  \textbf{Menace interne} : une personne qui a, ou a eu, un accès autorisé s'en sert d'une façon qui peut nuire à
+  l'organisation.
+
+  \medskip
+  Trois difficultés :
+  \begin{itemize}
+    \item \textbf{Rare.} Dans les données du projet, \mesure{donnees_part_positifs} des événements sont malveillants.
+    \item \textbf{Permis.} Brancher une clé USB ou copier un fichier fait partie du travail : seul l'écart aux habitudes
+          de la personne, ou à ses droits, attire l'attention.
+    \item \textbf{Sensible.} Observer l'activité des employés touche à leur vie privée : la loi encadre ce que
+          l'employeur peut faire.
+  \end{itemize}
+  \source{CERT National Insider Threat Center, \emph{Common Sense Guide to Mitigating Insider Threats}, septième
+    édition, SEI, 2022.}
+\end{frame}
+
+% ------------------------------------------------------------------------------------------------ 2. Question
+\begin{frame}{La question : quelles journées de quels comptes examiner en premier ?}
+  \begin{itemize}
+    \item \textbf{Une alerte = une journée de compte.} Tous les signaux d'un compte pour un même jour forment une seule
+          alerte : l'analyste examine une personne et sa journée, pas une ligne de journal.
+    \item \textbf{Un budget d'alertes.} Le nombre d'alertes par jour ouvré est fixé à l'avance (5 par défaut) ; le seuil
+          s'y adapte. La plateforme classe, elle ne tranche pas.
+    \item \textbf{Une décision humaine.} L'analyste écarte, examine ou confirme. Seule sa décision, validée par une
+          seconde personne, peut conduire à l'identité réelle.
+  \end{itemize}
+  \begin{alertblock}{Ce que la plateforme ne fait jamais}
+    Bloquer un compte, transmettre un dossier ou désigner une personne à sanctionner.
+  \end{alertblock}
+\end{frame}
+
+% ------------------------------------------------------------------------------------------------ 3. Données
+\begin{frame}{Les données CERT r4.2 : synthétiques, volumineuses et très déséquilibrées}
+  \begin{center}
+    \chiffre{\mesure{donnees_nb_messages}}{événements de connexion, de clé USB et de fichier}\hfill
+    \chiffre{\mesure{donnees_nb_employes}}{employés fictifs}\hfill
+    \chiffre{\mesure{donnees_nb_incidents}}{personnes malveillantes}
+  \end{center}
+  \medskip
+  \begin{itemize}
+    \item Un corrigé officiel : \mesure{donnees_nb_etiquettes} événements malveillants, en trois scénarios.
+    \item Web et courriels écartés : ils portent \mesure{donnees_corrige_part_ecartes} des événements malveillants.
+    \item Données RH tirées d'annuaires mensuels ; droits USB simulés par le projet.
+    \item Aucune ligne du jeu n'est reproduite ; les tests utilisent un jeu fictif.
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------------------------------------ 4. Architecture
+\begin{frame}{Une seule chaîne de données, du journal au tableau de bord}
+  \centering
+  \schema[0.72\textheight]{r2-architecture}
+\end{frame}
+
+% ------------------------------------------------------------------------------------------------ 5. Kappa
+\begin{frame}{Kappa : le même code sert au flux, au lot et au recalcul de l'historique}
+  \centering
+  \schema[0.52\textheight]{r2-kappa}
+  \begin{itemize}
+    \item Recalculer, c'est rejouer Kafka vers des tables \code{_v2}, puis comparer : \mesure{comparaison_nb_bloquants_faux}
+          contrôle bloquant faux sur \mesure{comparaison_nb_controles}.
+    \item Flux et lot comparés événement par événement : \mesure{parite_v1_nb_ecarts} écart sur
+          \mesure{parite_v1_nb_evenements_compares} événements.
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------------------------------------ 6. CDC
+\begin{frame}{Debezium capture les changements RH sans toucher à l'application}
+  \centering
+  \schema[0.51\textheight]{r2-cdc}
+  \begin{itemize}
+    \item Chaque modification d'un employé ou d'un droit devient un message Kafka ; le nom, le courriel, l'équipe et le
+          responsable ne quittent jamais la base RH.
+    \item Pendant un rejeu, une barrière attend que les changements RH du jour soient arrivés (garantie G1).
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------------------------------------ 7. Qualité
+\begin{frame}{Une porte qualité refuse de publier ce qui n'a pas été contrôlé}
+  \begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+      \begin{itemize}
+        \item 33 règles en trois niveaux : bloquante, majeure, mineure.
+        \item Chaque ligne a un seul destin : valide, quarantaine, doublon ou effacée ; le bilan doit tomber juste.
+        \item Un contrôle qui n'a rien vu est un échec : la porte rend le code 2 et rien n'est publié.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \small
+      \begin{tabular}{@{}l>{\raggedleft\arraybackslash}p{2.2cm}@{}}
+        \toprule
+        Silver v1 & Lignes \\
+        \midrule
+        Copiées dans Bronze & \mesure{bronze_nb_activites} \\
+        Valides & \mesure{silver_v1_nb_lignes} \\
+        Quarantaine & \mesure{silver_v1_nb_quarantaine} \\
+        Doublons & \mesure{silver_v1_nb_doublons} \\
+        \midrule
+        Verdict & \mesure{porte_v1_verdict} \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------------------------------------ 8. Étoile et cube
+\begin{frame}{Un schéma en étoile répond aux questions de pilotage}
+  \begin{columns}[T]
+    \begin{column}{0.64\textwidth}
+      \centering
+      \schema[0.72\textheight]{r2-etoile}
+    \end{column}
+    \begin{column}{0.34\textwidth}
+      \begin{itemize}
+        \item L'employé est vu tel qu'il était à la date de chaque fait (historique de type 2).
+        \item Un cube précalculé, masqué sous cinq personnes.
+        \item Même question posée au cube : \mesure{cube_requete_cube_ms}~ms ; recalculée sur les faits :
+              \mesure{cube_requete_detail_ms}~ms.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------------------------------------ 9. Méthode du modèle
+\begin{frame}{Le modèle est jugé sur l'avenir, et le test n'est lu qu'une fois}
+  \centering
+  \schema[0.40\textheight]{r2-decoupage}
+  \begin{itemize}
+    \item Découpage dans le temps : le hasard mêlerait le passé et l'avenir d'un même employé.
+    \item Mesure principale : l'aire sous la courbe précision-rappel (AUC-PR), faite pour les cas rares.
+    \item Une règle simple sert de référence : un modèle plus faible n'est jamais mis en service.
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------------------------------------ 10. Résultats du modèle
+\begin{frame}{Sur le test, chaque score est comparé à la règle simple, au même budget}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedleft\arraybackslash}X
+      >{\raggedleft\arraybackslash}X>{\raggedleft\arraybackslash}X@{}}
+    \toprule
+    Score & AUC-PR journée & Personnes retrouvées (budget 5) & Alertes par jour ouvré \\
+    \midrule
+    Hasard & \mesure{evaluation_v1_regle_simple_test_taux_positifs_journee} & & \\
+    Règle simple & \mesure{evaluation_v1_regle_simple_test_aucpr_journee}
+      & \mesure{evaluation_v1_regle_simple_test_personnes_detectees}
+      & \mesure{evaluation_v1_regle_simple_test_alertes_par_jour_ouvre} \\
+    Régression logistique & \mesure{evaluation_v1_regression_logistique_test_aucpr_journee}
+      & \mesure{evaluation_v1_regression_logistique_test_personnes_detectees}
+      & \mesure{evaluation_v1_regression_logistique_test_alertes_par_jour_ouvre} \\
+    Forêt aléatoire & \mesure{evaluation_v1_foret_aleatoire_test_aucpr_journee}
+      & \mesure{evaluation_v1_foret_aleatoire_test_personnes_detectees}
+      & \mesure{evaluation_v1_foret_aleatoire_test_alertes_par_jour_ouvre} \\
+    Gradient boosting & \mesure{evaluation_v1_gradient_boosting_test_aucpr_journee}
+      & \mesure{evaluation_v1_gradient_boosting_test_personnes_detectees}
+      & \mesure{evaluation_v1_gradient_boosting_test_alertes_par_jour_ouvre} \\
+    \bottomrule
+  \end{tabularx}
+
+  \medskip
+  Personnes malveillantes présentes dans le test : \mesure{evaluation_v1_regle_simple_test_personnes}. Candidat de la
+  session : \mesure{promotion_v1_candidat_algorithme} ; décision : \mesure{promotion_v1_decision}.
+\end{frame}
+
+% ------------------------------------------------------------------------------------------------ 11. Temps réel et démonstration
+\begin{frame}{Une alerte part en quelques secondes, avec ses raisons : démonstration}
+  \begin{columns}[T]
+    \begin{column}{0.47\textwidth}
+      \begin{itemize}
+        \item Un état par employé dans Spark : le profil avance sans relire l'historique.
+        \item Au plus trois explications par alerte.
+        \item Latence, activité simulée : médiane \mesure{chaine_cert_latence_generateur_p50_s},
+              {95\textsuperscript{e}} centile \mesure{chaine_cert_latence_generateur_p95_s}.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \begin{block}{En direct}
+        \begin{enumerate}
+          \item Journées ordinaires, puis une fuite par clé USB, la nuit, sur un compte sans droit USB.
+          \item Spark note, regroupe la journée et publie l'alerte.
+          \item L'alerte arrive dans Superset, avec ses explications.
+          \item L'analyste inscrit sa décision et son motif.
+        \end{enumerate}
+      \end{block}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------------------------------------ 13. Supervision
+\begin{frame}{La supervision dit si la plateforme fonctionne, et la panne a été provoquée}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \begin{itemize}
+        \item Prometheus relève l'état de chaque service et de chaque travail ; Grafana l'affiche.
+        \item Quatre alertes techniques : flux muet, retard qui grandit, latence trop haute, quarantaine anormale.
+        \item Panne provoquée : \code{spark-flux} tué en plein micro-lot, puis redémarré.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \small
+      \begin{tabular}{@{}l>{\raggedleft\arraybackslash}p{2.1cm}@{}}
+        \toprule
+        Panne provoquée & Valeur \\
+        \midrule
+        Alerte \code{VigieFluxMuet} (s) & \mesure{panne_flux_delai_alerte_s} \\
+        Événements perdus & \mesure{panne_nb_perdus} \\
+        Événements en double & \mesure{panne_nb_doublons} \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------------------------------------ 14. Tableau de bord
+\begin{frame}{Le tableau de bord classe les alertes pour l'analyste}
+  \centering
+  \capture[0.64\textheight]{superset-vigieinterne.png}
+
+  \smallskip
+  {\small Une partie « Pilotage », en agrégats, et une partie « Examen des alertes », en pseudonymes, réservée à
+  l'analyste. Superset ne fait que lire la base \code{analytics}.}
+\end{frame}
+
+% ------------------------------------------------------------------------------------------------ 15. Droit et éthique
+\begin{frame}{Une alerte désigne un compte à vérifier, jamais une personne à sanctionner}
+  \begin{itemize}
+    \item \textbf{Cadre.} Loi 09-08 et CNDP au Maroc ; le RGPD sert de point de comparaison.
+    \item \textbf{Minimisation.} Pas de courriel, pas de navigation Web ; des pseudonymes calculés par HMAC, et aucun
+          identifiant en clair après Silver.
+    \item \textbf{Décision humaine.} Chaque décision porte un motif écrit ; lever l'anonymat demande un valideur distinct
+          du demandeur, imposé par la base elle-même.
+    \item \textbf{Effacement.} Détruire la clé d'un employé rend ses messages illisibles, même dans Kafka. Essai : il
+          restait \mesure{effacement_nb_restantes} ligne portant son pseudonyme.
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------------------------------------ 16. Résultats
+\begin{frame}{Chaque exigence a une preuve mesurée}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X>{\raggedleft\arraybackslash}p{4.4cm}@{}}
+    \toprule
+    Preuve & Valeur mesurée \\
+    \midrule
+    Événements rejoués dans Kafka & \mesure{sources_rejeu_nb_messages} \\
+    Faits d'activité dans Gold & \mesure{gold_v1_nb_faits_activites} \\
+    Contrôles de Gold faux & \mesure{gold_v1_nb_controles_faux} \\
+    Tests réussis & \mesure{tests_nb_reussis} / \mesure{tests_nb_total} \\
+    Chaîne complète sur GitHub Actions, durée totale (s) & \mesure{chaine_cert_duree_totale_s} \\
+    Bascule vers le réglage v2 & \texttt{\mesure{chaine_cert_bascule_v2}} \\
+    \bottomrule
+  \end{tabularx}
+\end{frame}
+
+% ------------------------------------------------------------------------------------------------ 17. Limites
+\begin{frame}{Limites et suites}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{Limites}
+      \begin{itemize}
+        \item Des données synthétiques, bien plus riches en initiés qu'une entreprise réelle.
+        \item Peu de personnes malveillantes par période : des intervalles larges.
+        \item Une seule machine ; Kafka sans réplication ni chiffrement.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Suites}
+      \begin{itemize}
+        \item Ablation des variables USB ; un scénario retiré de l'apprentissage.
+        \item Test sur des employés jamais vus ; jeu CERT r6.2.
+        \item Fausses alertes mesurées par groupe d'employés.
+        \item Kafka répliqué et chiffré, Spark sur une grappe, Airflow 3.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------------------------------------ Conclusion
+\begin{frame}{Conclusion}
+  \begin{itemize}
+    \item Une plateforme Big Data complète : CDC, Kafka, Spark, lac Delta, entrepôt, modèle, flux, supervision.
+    \item Une seule chaîne Kappa, contrôlée de bout en bout, qui se recalcule par rejeu.
+    \item Des chiffres tous mesurés, une règle simple comme référence, un test lu une seule fois.
+    \item Une alerte reste une question posée à un humain.
+  \end{itemize}
+  \medskip
+  {\small\color{ardoise} Réalisé avec l'aide de l'assistant Claude Code (Anthropic), sous le contrôle de tests
+    automatiques et d'exécutions réelles.}
+\end{frame}
+
+\appendix
+
+% ================================================================================================ Secours
+\begin{frame}{Secours : ce que vérifie la comparaison du rejeu Kappa}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X c>{\raggedleft\arraybackslash}p{3.3cm}@{}}
+    \toprule
+    Code & Contrôle & Bloquant & Mesure \\
+    \midrule
+    C1 & Messages de Kafka = lignes lues par Silver & oui & \mesure{comparaison_c1_v1} / \mesure{comparaison_c1_v2} \\
+    C3 & Identifiants présents d'un seul côté : 0 & oui & \mesure{comparaison_c3_v1} / \mesure{comparaison_c3_v2} \\
+    C4 & Contenus différents pour un même identifiant : 0 & oui & \mesure{comparaison_c4_v2} \\
+    C5 & \code{hors_horaires} changé hors des heures modifiées : 0 & oui & \mesure{comparaison_c5_v2} \\
+    C7 & Au moins une ligne a changé & oui & \mesure{comparaison_c7_v2} \\
+    C9 & Journées en alerte disparues, nouvelles & non & \mesure{comparaison_c9_disparues_v1},
+      \mesure{comparaison_c9_nouvelles_v2} \\
+    \bottomrule
+  \end{tabularx}
+
+  \medskip
+  La bascule ne se fait que si tous les contrôles bloquants sont vrais ; l'ancienne version reste lisible.
+\end{frame}
+
+\begin{frame}{Secours : un micro-lot du score, dans l'ordre qui rend une panne sans effet}
+  \centering
+  \schema[0.78\textheight]{r2-microlot}
+\end{frame}
+
+\begin{frame}{Secours : pourquoi l'AUC-PR, et pourquoi un budget d'alertes}
+  \begin{itemize}
+    \item Avec très peu de cas positifs, l'AUC-ROC reste élevée même quand la plupart des alertes sont fausses ;
+          l'AUC-PR suit la précision, ce que l'analyste subit.
+    \item Le hasard a une AUC-PR égale à la part des positifs : \mesure{evaluation_v1_regle_simple_test_taux_positifs_journee}
+          des journées du test.
+    \item Le seuil n'est pas choisi pour maximiser un score : il découle du budget d'alertes fixé sur la validation.
+    \item Les intervalles viennent d'un rééchantillonnage par employé, pas par journée.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Secours : questions probables du jury}
+  \small
+  \begin{description}[Pourquoi pas Great Expectations ?]
+    \item[Pourquoi Kappa ?] Une seule logique à maintenir ; Kafka garde l'historique et le rejeu le recalcule.
+    \item[Pourquoi Delta Lake ?] Transactions, versions lisibles et écritures de flux sans doublon, sur MinIO.
+    \item[Pourquoi pas Great Expectations ?] La quarantaine trie chaque ligne : les règles devaient de toute façon être
+          écrites en Spark, et deux listes de règles finiraient par diverger.
+    \item[Pourquoi pas docker.sock ?] Donner la socket Docker à Airflow lui donnerait la machine : un petit lanceur HTTP
+          n'accepte que les travaux du catalogue.
+    \item[Pourquoi des poids ?] Les positifs sont très rares : sans poids, leurs erreurs ne pèseraient presque rien dans
+          l'apprentissage.
+  \end{description}
+\end{frame}
+
+\begin{frame}{Secours : captures de la démonstration}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \centering
+      \capture[0.55\textheight]{grafana-vigie-sante.png}\\[2pt]
+      {\scriptsize Grafana : santé de la plateforme}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \centering
+      \capture[0.55\textheight]{airflow-vigie_quotidien-graph.png}\\[2pt]
+      {\scriptsize Airflow : chaîne quotidienne}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Secours : une exécution tient dans la mémoire d'une petite machine}
+  \small
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X r@{}}
+    \toprule
+    Groupe & Services démarrés ensemble & Limites (Mio) \\
+    \midrule
+    \code{collecte} & Kafka, PostgreSQL, Connect, MinIO, spark-lots, outils & 6\,692 \\
+    \code{demo} & Kafka, PostgreSQL, Connect, MinIO, spark-flux, Prometheus, Grafana, outils & 6\,180 \\
+    \code{lots} & PostgreSQL, MinIO, spark-lots, MLflow, outils & 5\,632 \\
+    \code{orchestration} & Kafka, PostgreSQL, MinIO, spark-lots, Airflow, outils & 7\,172 \\
+    \code{restitution} & PostgreSQL, MLflow, Superset, Prometheus, Grafana, outils & 2\,944 \\
+    \bottomrule
+  \end{tabularx}
+
+  \medskip
+  Machine de l'exécution complète : \mesure{chaine_cert_machine_memoire_mo}~Mo offerts à Docker ; tous les services
+  ensemble, à la dernière étape : \mesure{chaine_cert_memoire_complet_mo}~Mo.
+\end{frame}
+
+\end{document}

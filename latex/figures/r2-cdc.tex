@@ -1,0 +1,23 @@
+% Figure (rapport2) : chemin d'un changement RH, de la base PostgreSQL jusqu'aux versions datées de Silver, avec la
+% barrière qui retient les activités du rejeu tant que le changement n'est pas lu dans Kafka. Chapitre 6.
+\begin{tikzpicture}[font=\small]
+  \node[bloc, text width=2.0cm] (rejeu) at (1.2, 0) {Rejeu\\[-1pt]{\scriptsize temps métier}};
+  \node[stock, text width=2.1cm] (base) at (4.3, 0) {Base rh\\[-1pt]{\scriptsize employes, habilitations}};
+  \node[bloc, text width=2.0cm] (wal) at (7.3, 0) {WAL\\[-1pt]{\scriptsize emplacement vigie\_rh}};
+  \node[bloc, text width=2.1cm] (debezium) at (10.4, 0) {Debezium\\[-1pt]{\scriptsize publication vigie\_pub}};
+  \node[bloc fort, text width=2.1cm] (topic) at (13.5, 0) {cdc.public.*\\[-1pt]{\scriptsize clé = identifiant}};
+  \node[stock, text width=2.1cm] (bronze) at (13.5, -2.3) {bronze.cdc\_rh};
+  \node[stock, text width=3.1cm] (silver) at (9.4, -2.3) {silver.employes et silver.habilitations\\[-1pt]{\scriptsize
+    valide\_du, valide\_au}};
+  \node[bloc alerte, text width=4.6cm] (barriere) at (7.3, 2.0) {Barrière : une activité datée après le changement attend que
+    celui-ci soit lu dans Kafka};
+  \draw[flux] (rejeu) -- node[note, font=\scriptsize, above] {écrit} (base);
+  \draw[flux] (base) -- node[note, font=\scriptsize, above] {valide} (wal);
+  \draw[flux] (wal) -- node[note, font=\scriptsize, above] {décode} (debezium);
+  \draw[flux] (debezium) -- (topic);
+  \draw[flux] (topic) -- (bronze);
+  \draw[flux] (bronze) -- (silver);
+  \draw[flux, dashed, draw=ambre] (topic.north) |- node[note, font=\scriptsize, above, pos=0.75, text=ambre] {lu} (barriere.east);
+  \draw[flux, dashed, draw=ambre] (barriere.west) -| node[note, font=\scriptsize, above, pos=0.25, text=ambre] {libère}
+    (rejeu.north);
+\end{tikzpicture}

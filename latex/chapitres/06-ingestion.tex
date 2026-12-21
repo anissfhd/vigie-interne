@@ -1,0 +1,228 @@
+% Chapitre 6 (rapport2) : ingestion. Les réglages (partitions, rétentions, tailles de lot) viennent de docs/CONTRAT.md et du
+% code des sources ; les volumes et les durées relevés pendant le rejeu passent par \mesure (fichier sources_rejeu.json).
+\chapter{Ingestion des données}
+\label{chap-ingestion}
+
+L'ingestion fait entrer trois sources dans Kafka : les activités des employés, les changements de la base RH et le
+référentiel des postes. Ce chapitre présente le contrat commun des messages, le rejeu de l'historique et le générateur
+d'activité, la capture des changements RH, puis les garanties de livraison que la suite de la chaîne peut supposer.
+
+\section{Un contrat écrit une seule fois}
+\label{sec-r2-contrat}
+
+Le fichier \code{docs/CONTRAT.md} fixe pour tout le projet le nom des topics, leur clé, le format des messages et leur
+durée de conservation (\cref{tab-r2-topics}). Les programmes des sources, les traitements Spark et les tests s'y
+réfèrent ; les fonctions qui produisent et contrôlent un message d'activité sont écrites une seule fois, dans
+\code{vigie/sources/contrat.py}. Kafka est réglé pour ne créer aucun topic tout seul : un nom mal écrit produit une
+erreur au lieu d'un topic vide et silencieux. Les topics sont créés par le programme d'amorçage, qui refuse aussi un
+nombre de partitions différent de celui du contrat, car ce nombre fixe la place de chaque employé.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Topics Kafka du contrat (\texttt{docs/CONTRAT.md}).}
+  \label{tab-r2-topics}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.7cm}c>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Topic & Partitions & Clé & Contenu et conservation \\
+    \midrule
+    \code{activites.brutes} & 3 & pseudonyme de l'employé & Une activité, chiffrée avec la clé de l'employé ;
+      365~jours \\
+    \code{cdc.public.employes} & 1 & identifiant de l'employé & Changement de la table \code{employes}, enveloppe
+      Debezium ; 7~jours \\
+    \code{cdc.public.habilitations} & 1 & employé et type de droit & Changement d'un droit (administration, USB) ;
+      7~jours \\
+    \code{ref.postes} & 1 & identifiant du poste & Dernier état de chaque poste ; topic compacté \\
+    \code{alertes.menaces} & 1 & pseudonyme de l'employé & Ouverture ou aggravation d'une alerte ; 30~jours, date du
+      courtier \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Le message d'activité}
+
+Un message d'activité est un objet JSON de neuf champs : version du format, identifiant de l'événement, journal
+d'origine, type d'événement, horodatage, employé, poste, description du fichier pour une copie, et origine
+(\code{rejeu} pour l'historique CERT, \code{generateur} pour l'activité simulée). Huit champs sont obligatoires ; la
+description du fichier n'existe que pour une copie et se limite à l'extension, au type réel lu dans les premiers octets et
+au nombre de mots. Ni le nom ni le contenu des fichiers ne sont transmis (\cref{chap-donnees}).
+
+Deux horloges coexistent. Le \emph{temps métier} est l'horodatage de l'événement, entre 2010 et 2011 ; il sert à toutes
+les règles et à toutes les variables. Le \emph{temps réel} est la date d'arrivée du message dans Kafka ; il sert à mesurer
+la latence. Le temps métier n'est jamais donné comme horodatage Kafka : la rétention se calcule sur cet horodatage, et
+des messages datés de 2010 seraient effacés aussitôt.
+
+\subsection{Clé, partition et ordre}
+\label{sec-r2-cle}
+
+Kafka garantit l'ordre des messages à l'intérieur d'une partition seulement. La clé d'un message d'activité est le
+pseudonyme de l'employé : tous les événements d'un employé tombent donc dans la même partition, dans l'ordre d'envoi.
+C'est l'ordre dont a besoin le profil de l'employé, qui avance événement par événement (\cref{chap-modele}). Les trois
+partitions permettent à trois lecteurs de travailler en parallèle. Deux événements d'un employé datés de la même seconde
+sont rangés par type (connexion, branchement USB, copie, retrait, déconnexion), puis par identifiant : une copie ne
+précède jamais le branchement de la clé qui la permet.
+
+Le producteur est réglé pour ne rien perdre ni doubler pendant une session : envoi idempotent et accusé de réception de
+toutes les répliques (\code{acks=all}). La répartition des clés utilise le même calcul que les clients Java de Spark
+(\code{murmur2_random}), et les messages ne sont pas compressés, car un contenu chiffré ne se compresse pas.
+
+\subsection{Une clé de chiffrement par employé}
+\label{sec-r2-chiffrement}
+
+Chaque employé reçoit, à l'amorçage, une clé de 32 octets tirée au hasard et rangée dans le coffre de la base RH
+(\code{coffre.identites}). Cette clé sert à deux choses.
+\begin{itemize}
+  \item \textbf{Le pseudonyme.} Le pseudonyme de l'employé est une empreinte HMAC-SHA256 de son identifiant, calculée avec
+        sa clé : la lettre E suivie de 20 chiffres hexadécimaux. HMAC est une empreinte calculée avec une clé secrète
+        \cite{rfc2104} ; sans la clé, on ne peut pas retrouver l'identifiant.
+  \item \textbf{Le chiffrement.} Le message JSON est chiffré en AES-256-GCM avant Kafka. Le pseudonyme est authentifié
+        avec le message : un message rattaché à un autre employé ne se déchiffre pas.
+\end{itemize}
+Détruire la clé d'un employé rend illisibles tous ses messages, y compris ceux que Kafka garde pour le rejeu : c'est
+l'effacement par destruction de clé, dont la portée juridique est discutée au \cref{chap-droit}. Le message d'un employé
+absent du coffre est scellé avec une clé technique (pseudonyme E suivi de 20 zéros) : il n'est pas perdu, il finit en
+quarantaine dans Silver (\cref{chap-traitements}).
+
+\section{Le rejeu de l'historique et le générateur}
+\label{sec-r2-rejeu-sources}
+
+\subsection{Le rejeu}
+
+Le programme \code{vigie.sources.rejeu} envoie l'historique préparé dans \code{activites.brutes}, mois par mois, dans
+l'ordre du temps métier. Avec le facteur 0, il envoie aussi vite que possible ; avec un facteur positif, il imite le
+rythme réel. Il tient en même temps le calendrier des autres sources : quand le temps métier atteint la date d'effet d'un
+changement RH, il l'écrit dans la base \code{rh} ; quand il atteint celle d'un poste, il le publie dans \code{ref.postes}.
+
+Le rejeu peut reprendre après un arrêt. La table \code{technique.avancement} garde, pour chaque mois, le nombre de lignes
+confirmées par Kafka ; une confirmation a lieu toutes les 20\,000 lignes, ou au plus toutes les 10 secondes. Après un
+arrêt propre (fin, \code{Ctrl-C} ou \code{docker stop}), la reprise n'envoie aucun doublon. Après une coupure brutale, au
+plus les 20\,000 dernières lignes repartent, avec exactement le même contenu : Silver les reconnaît à leur identifiant. Un
+employé inscrit au registre des effacements n'est jamais renvoyé.
+
+Le \cref{tab-r2-rejeu} donne les chiffres du rejeu complet des données CERT. Ils ne sont déposés que pour un rejeu fait
+d'une traite, au plus vite et sans reprise, afin de rester comparables.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Rejeu complet de l'historique CERT (fichier de mesures \texttt{sources\_rejeu.json}).}
+  \label{tab-r2-rejeu}
+  \begin{tabular}{@{}l>{\raggedleft\arraybackslash}p{3.6cm}@{}}
+    \toprule
+    Mesure & Valeur \\
+    \midrule
+    Messages envoyés dans \code{activites.brutes} & \mesure{sources_rejeu_nb_messages} \\
+    Lignes ignorées (employés effacés) & \mesure{sources_rejeu_nb_ignores_effaces} \\
+    Changements RH écrits dans la base \code{rh} & \mesure{sources_rejeu_nb_lignes_rh} \\
+    Postes publiés dans \code{ref.postes} & \mesure{sources_rejeu_nb_postes} \\
+    Durée totale & \mesure{sources_rejeu_duree_s} \\
+    dont attente des changements RH & \mesure{sources_rejeu_attente_rh_s} \\
+    Débit d'envoi (messages par seconde) & \mesure{sources_rejeu_debit} \\
+    Taille moyenne d'un message chiffré (octets) & \mesure{sources_rejeu_octets_moyens} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Le nombre de messages envoyés doit égaler le nombre d'événements des trois journaux retenus, \mesure{donnees_nb_messages}
+(\cref{chap-donnees}), moins les lignes d'employés effacés. Cette égalité est le premier maillon du contrôle de bout en
+bout repris au \cref{chap-tests}.
+
+\subsection{Le générateur d'activité}
+
+Les données CERT s'arrêtent en mai 2011. Pour une démonstration en direct, le programme \code{vigie.sources.generateur}
+prolonge l'activité : chaque employé encore présent rejoue une de ses vraies journées, avec l'origine
+\code{generateur}. Une horloge commune fait avancer le temps métier de 60 secondes par seconde réelle par défaut. L'option
+\code{--menace} ajoute un scénario, par exemple une fuite par clé USB, sur un compte de démonstration encore actif, sans
+droit USB et jamais utilisé auparavant. La vérité de ce scénario est écrite dans un fichier local
+(\code{verite_demo.csv}), jamais dans Kafka : comme les étiquettes du jeu CERT, elle reste hors du flux (décision D6).
+Pendant la dernière exécution de démonstration, le générateur a envoyé \mesure{sources_generateur_nb_messages} messages,
+dont \mesure{sources_generateur_nb_menace} pour le scénario de menace.
+
+Le programme \code{vigie.sources.anomalies} envoie enfin un lot de messages défectueux et étiquetés : JSON cassé, champ
+absent, doublon, date hors période, et sur demande des défauts de chiffrement. Chaque envoi est noté avec sa partition et
+sa position Kafka ; on vérifie ensuite que chacun finit en quarantaine avec le bon motif (\cref{sec-r2-qualite}). Le
+dernier lot comptait \mesure{sources_anomalies_nb_messages} messages, dont
+\mesure{sources_anomalies_nb_quarantaine_attendus} devaient finir en quarantaine.
+
+\section{La capture des changements RH}
+\label{sec-r2-cdc}
+
+\subsection{Pourquoi la capture de changements}
+
+Les données RH (statut, fonction, département, droits) changent rarement, mais chaque changement compte : un compte qui
+reste actif après un départ est un signal fort. Interroger la base à intervalles réguliers aurait deux défauts : un
+changement suivi d'un retour en arrière entre deux lectures passerait inaperçu, et chaque lecture chargerait la base. La
+capture des changements (CDC) lit au contraire le journal des transactions de PostgreSQL (WAL) par décodage logique :
+chaque changement validé devient un message, dans l'ordre, et le connecteur mémorise sa position pour reprendre au même
+endroit après un redémarrage \cite{debezium38postgresql}. FraudStream utilise lui aussi Debezium pour suivre une base de
+référence \cite{fraudstream}.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/r2-cdc}
+  \caption{Chemin d'un changement RH. La barrière garantit qu'une activité ne précède jamais, dans Kafka, le changement
+    RH dont elle dépend.}
+  \label{fig-r2-cdc}
+\end{figure}
+
+\subsection{Réglage du connecteur}
+
+Le connecteur (\code{infra/debezium/rh.json}) suit les tables \code{public.employes} et \code{public.habilitations}
+(\cref{fig-r2-cdc}). Ses réglages traduisent des choix précis.
+\begin{itemize}
+  \item \textbf{Un emplacement et une publication à lui} (\code{vigie_rh}, \code{vigie_pub}). La documentation demande un
+        emplacement de réplication par connecteur, sous peine de perdre des événements \cite{debezium38postgresql}.
+  \item \textbf{Colonnes exclues.} Le nom, le courriel, l'équipe, le responsable et le mois de départ ne quittent pas la
+        base : la détection n'en a pas besoin (minimisation, \cref{chap-droit}).
+  \item \textbf{Pas de marque de suppression.} Par défaut, Debezium suit une suppression d'un second message vide, pour
+        que la compaction de Kafka efface la clé \cite{debezium38postgresql}. Les topics CDC du projet ne sont pas
+        compactés mais limités à 7~jours : ce second message est inutile.
+  \item \textbf{Pulsation régulière.} Quand les tables suivies changent peu, le journal de PostgreSQL peut grossir ; la
+        documentation conseille des messages de pulsation \cite{debezium38postgresql}. Le connecteur met à jour une
+        petite table technique (\code{technique.battement}) à intervalle fixe.
+  \item \textbf{Instantané si nécessaire} (\code{snapshot.mode=when_needed}). Au premier démarrage, ou si sa position est
+        perdue, le connecteur copie d'abord l'état complet des tables, puis suit les changements.
+\end{itemize}
+
+Une limite vient du réglage \code{REPLICA IDENTITY DEFAULT} : pour une modification ou une suppression, l'ancienne
+valeur se limite à la clé primaire \cite{debezium38postgresql}. Silver n'en a pas besoin, car il reconstruit les versions
+à partir des valeurs nouvelles, dans l'ordre du journal.
+
+\subsection{Des versions datées}
+
+Silver transforme ces messages en versions datées (\cref{chap-traitements}) : pour chaque employé et chaque droit, une
+ligne par période de validité, avec \code{valide_du} et \code{valide_au}. L'ordre est celui du journal de PostgreSQL
+(la position \code{lsn}), jamais l'heure du message, qui peut être la même pour deux changements. Le dernier rejeu complet
+a produit \mesure{silver_nb_versions_employes} versions d'employés et \mesure{silver_nb_versions_habilitations}
+versions de droits.
+
+\subsection{Le référentiel des postes}
+
+Le topic \code{ref.postes} donne, pour chaque poste, son type (attribué ou partagé) et son titulaire. Il est
+\emph{compacté} : Kafka garde au moins la dernière valeur de chaque clé \cite{kafka44doc}. Un lecteur qui démarre retrouve
+donc l'état complet du référentiel sans relire tout l'historique.
+
+\section{Garanties de livraison}
+\label{sec-r2-garanties}
+
+La documentation de Kafka distingue trois garanties : au plus une fois (perte possible), au moins une fois (doublon
+possible) et exactement une fois \cite{kafka44doc}. Les sources de VigieInterne en donnent trois, sur lesquelles
+s'appuient tous les traitements.
+\begin{description}
+  \item[G1, ordre entre sources.] Quand une activité est envoyée, tous les changements RH et les postes dont la date
+        d'effet la précède sont déjà dans leur topic. La barrière de la \cref{fig-r2-cdc} l'assure : après chaque
+        transaction RH, le rejeu attend de lire le changement dans son topic CDC, au plus 120 secondes, sinon il s'arrête
+        plutôt que de casser l'ordre promis. Au départ d'un rejeu, il attend en plus que Debezium ait confirmé la
+        position actuelle du journal de PostgreSQL.
+  \item[G2, ordre par employé.] Pour un même employé, les activités arrivent dans l'ordre du temps métier, grâce à la clé.
+        Aucun ordre n'est garanti entre deux employés de partitions différentes.
+  \item[G3, au moins une fois.] Après une coupure, des messages peuvent être renvoyés avec le même contenu. Debezium donne
+        la même garantie après une panne \cite{debezium38postgresql}. Les lecteurs dédoublonnent sur l'identifiant de
+        l'événement.
+\end{description}
+
+\begin{aretenir}
+Toutes les sources passent par Kafka, selon un contrat unique. Les activités sont chiffrées avec une clé par employé et
+rangées par employé ; les changements RH arrivent par capture du journal de PostgreSQL, avant les activités qui en
+dépendent. Les traitements peuvent recevoir un doublon, jamais un trou ni un désordre chez un même employé.
+\end{aretenir}

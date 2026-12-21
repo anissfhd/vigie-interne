@@ -1,0 +1,317 @@
+% Chapitre 7 (rapport2) : traitements du lac. Les règles et les seuils décrits sont ceux du code (vigie/traitements/qualite.py
+% et porte.py) ; les comptes de lignes passent par \mesure (fichiers bronze.json, silver_v1.json, porte_v1.json,
+% comparaison.json, effacement.json).
+\chapter{Traitements : Bronze, Silver et Gold}
+\label{chap-traitements}
+
+Ce chapitre suit les données dans le lac, de la copie brute des messages jusqu'aux tables prêtes pour la décision. Il
+présente les trois couches, les contrôles de qualité et la quarantaine, la porte qui autorise la publication, la
+pseudonymisation, le rejeu Kappa qui recalcule l'historique, et enfin l'effacement d'une personne dans le lac.
+
+\section{Trois couches}
+\label{sec-r2-couches}
+
+Le lac suit l'organisation dite \emph{en médaillon} : des couches successives dont la qualité augmente, de Bronze à
+Silver puis à Gold. C'est une pratique recommandée par Databricks, pas une norme \cite{databricks2026medallion}. Bronze
+reçoit les données dans leur état d'origine et garde tout l'historique, ce qui permet de les retraiter et de les
+auditer ; Silver porte le nettoyage : schéma, doublons, données en retard, conversions et jointures ; Gold contient des
+données organisées selon les besoins de la décision \cite{databricks2026medallion}. La \cref{fig-r2-medaillon} montre ce
+que chaque couche contient dans VigieInterne.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/r2-medaillon}
+  \caption{Les trois couches du lac, leurs tables et leurs contrôles.}
+  \label{fig-r2-medaillon}
+\end{figure}
+
+Chaque table est une table Delta dans MinIO, sous \code{s3a://lac/<couche>/<table>}. Les tables qui dépendent de la
+définition des heures ouvrées existent en deux versions, la seconde suffixée \code{_v2} (\cref{sec-r2-rejeu}).
+
+\section{Bronze : tout garder, tel quel}
+\label{sec-r2-bronze}
+
+Trois requêtes continues du conteneur \code{spark-flux} (\code{bronze_activites}, \code{bronze_cdc},
+\code{bronze_postes}) copient les topics dans Bronze sans rien interpréter. Chaque ligne garde la valeur du message, sa
+clé, son topic, sa partition, sa position et sa date d'arrivée dans Kafka ; les tables sont partitionnées par jour
+d'ingestion. Les activités y restent chiffrées. Aucune règle de qualité ne s'applique : Databricks conseille de réduire
+les contrôles de Bronze au minimum \cite{databricks2026medallion}, et une copie fidèle permet de rejouer Silver sans
+relire Kafka.
+
+Le travail par lot \code{bronze} fait la même copie : il lit tout ce que Kafka contient au moment où il démarre, puis
+s'arrête. Il note ensuite, dans la table \code{supervision.cibles}, la position atteinte dans chaque partition : la porte
+qualité vérifiera que Silver a bien traité tout ce qui était arrivé (\cref{sec-r2-porte}). Après le rejeu complet,
+Bronze contient \mesure{bronze_nb_activites} activités, \mesure{bronze_nb_cdc_rh} messages RH et
+\mesure{bronze_nb_postes} messages de postes.
+
+\section{Silver : déchiffrer, contrôler, pseudonymiser}
+\label{sec-r2-silver}
+
+\subsection{Le micro-lot des activités}
+
+La requête \code{silver_activites} traite les activités par micro-lots d'au plus 32~Mo en mode léger (64~Mo en mode
+complet). Chaque micro-lot passe par les étapes suivantes, écrites en fonctions natives de Spark, sans fonction Python
+ligne par ligne.
+\begin{enumerate}
+  \item \textbf{Clé.} La clé de l'employé est cherchée dans le coffre à partir de la clé Kafka, qui est son pseudonyme.
+  \item \textbf{Déchiffrement.} Le message est déchiffré par \code{try_aes_decrypt}. Spark 4 applique par défaut le mode
+        ANSI, où une conversion impossible arrête tout le traitement ; les fonctions \code{try_} rendent au contraire
+        une valeur nulle, qu'une règle de qualité attrape ensuite.
+  \item \textbf{Lecture.} Le JSON est lu entièrement en texte, puis converti avec \code{try_cast} : une erreur de type ne
+        se confond pas avec un JSON cassé.
+  \item \textbf{Contrôles.} Les règles de qualité marquent chaque ligne (\cref{sec-r2-qualite}).
+  \item \textbf{Destin.} Chaque ligne reçoit un seul destin : effacée (employé inscrit au registre des effacements), en
+        quarantaine, doublon (même identifiant et même contenu qu'une ligne déjà écrite), déjà écrite (lot rejoué après
+        une panne) ou nouvelle.
+  \item \textbf{Enrichissement.} Le poste est remplacé par son pseudonyme, la colonne \code{hors_horaires} est calculée
+        selon le réglage, et l'état RH valable à la date de l'événement est ajouté (\cref{sec-r2-pseudo}).
+  \item \textbf{Écriture.} La quarantaine, puis \code{silver.activites}, puis, dans une transaction PostgreSQL, le bilan
+        du lot et un contrôle par règle (\code{supervision.bilans_lots} et \code{supervision.controles_qualite}).
+\end{enumerate}
+
+L'ordre des écritures a une raison. Spark peut rejouer un micro-lot après une panne (\code{foreachBatch} garantit au
+moins une fois) ; chaque écriture est donc répétable : une anti-jointure sur l'identifiant précède chaque ajout, et le
+bilan s'écrit avec \code{ON CONFLICT DO UPDATE}. Un verrou PostgreSQL garantit qu'un seul programme écrit dans une
+table : le flux continu et le travail par lot ne peuvent pas écrire en même temps. Un bilan présent prouve donc que le
+lot est complet. Chaque bilan respecte l'égalité
+\[ \text{lues} = \text{valides} + \text{quarantaine} + \text{doublons} + \text{effacées}, \]
+que la porte qualité vérifie.
+
+\subsection{Données en retard, sans filigrane}
+
+Spark propose un \emph{filigrane} (watermark) : le plus grand temps d'événement déjà vu, moins un délai fixé. Il sert à
+borner la mémoire et à savoir quand un résultat est définitif \cite{armbrust2018structured} ; les lignes plus anciennes
+sont ignorées. VigieInterne n'en utilise pas. Les trois partitions avancent à des vitesses différentes pendant le rejeu,
+et un filigrane commun écarterait des lignes valides. Le retard est donc mesuré au lieu d'être puni : un événement qui a
+plus d'une heure métier de retard sur sa partition est marqué \emph{tardif} par une règle mineure, gardé et compté. La
+porte qualité signale un lot dont plus de 5~\% des événements sont tardifs, car l'état du flux continu peut alors avoir
+divergé.
+
+\subsection{RH et postes}
+
+La requête \code{silver_rh} reconstruit à chaque lot les versions datées des employés et des droits, dans l'ordre du
+journal de PostgreSQL (\cref{sec-r2-cdc}). Chaque version a une date de début (\code{valide_du}) et une date de fin
+(\code{valide_au}) ; la version courante se termine au 1\textsuperscript{er} janvier 2200, ce qui évite les valeurs
+nulles dans les jointures. La requête \code{silver_postes} garde la dernière valeur de chaque poste.
+
+\section{Qualité des données et quarantaine}
+\label{sec-r2-qualite}
+
+\subsection{Une seule liste de règles}
+
+Toutes les règles sont dans une seule liste, \code{vigie/traitements/qualite.py}. Une règle a une source, un code, une
+criticité, une condition d'application et une condition de rejet, toutes deux écrites en SQL de Spark. Une réponse
+inconnue (valeur nulle) compte comme un défaut : un contrôle qui ne sait pas répondre n'est jamais réussi. Les règles
+« toujours » s'appliquent à chaque ligne non effacée ; la porte vérifie qu'elles ont vu exactement toutes les lignes du
+lot, preuve que le contrôle a porté sur tout le lot. Le \cref{tab-r2-regles} résume la liste ; la commande
+\code{python -m vigie.traitements.qualite} en affiche la fiche complète.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Règles de qualité de Silver par source et par criticité (code de \texttt{qualite.py}).}
+  \label{tab-r2-regles}
+  \begin{tabularx}{\linewidth}{@{}l c c c >{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Source & Bloquantes & Majeures & Mineures & Exemples \\
+    \midrule
+    Activités & 2 & 12 & 4 & clé absente du coffre, déchiffrement impossible, champ absent, date hors période, type
+      incohérent avec le journal, identifiant réutilisé avec un autre contenu ; poste inconnu, événement tardif \\
+    Employés & 3 & 1 & 2 & opération Debezium inconnue, date d'effet absente ; statut inconnu \\
+    Droits & 3 & 1 & 1 & employé absent du coffre ; type ou statut de droit inconnu \\
+    Postes & 0 & 4 & 0 & JSON cassé, poste partagé avec un titulaire \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+La criticité décide du sort de la ligne :
+\begin{itemize}
+  \item \textbf{bloquante} : un défaut de notre propre chaîne (clé, chiffrement, Debezium). La ligne part en quarantaine,
+        et la porte qualité n'en tolère aucune ;
+  \item \textbf{majeure} : un défaut de la source. La ligne part en quarantaine, avec le code de la règle ;
+  \item \textbf{mineure} : la ligne est gardée, et le code s'ajoute à sa colonne \code{avertissements}.
+\end{itemize}
+
+Certains faits ne sont pas des défauts de qualité : une activité après un départ, une connexion sans déconnexion, un
+usage de clé USB sans droit. Ce sont des comportements à signaler. Les mettre en quarantaine les cacherait au modèle et
+aux règles d'alerte, qui en ont justement besoin.
+
+\subsection{Pourquoi pas Great Expectations}
+
+Great Expectations est une bibliothèque répandue de contrôle de la qualité des données. Elle n'a pas été retenue, pour
+quatre raisons. D'abord, la quarantaine demande de trier chaque ligne : il aurait fallu réécrire les règles en Spark de
+toute façon. Ensuite, deux listes de règles, l'une pour le tri et l'autre pour le contrôle, finiraient par diverger.
+Puis, un seul passage de Spark évalue ici toutes les règles, au lieu d'un passage par groupe de règles. Enfin, le projet
+de référence, seule source disponible sur les attentes du module, ne la présente pas comme exigée \cite{fraudstream}. Ce que la bibliothèque apporterait surtout,
+une page de documentation des règles, est produit à partir de la liste elle-même. C'est un choix, et sa contrepartie
+est de devoir maintenir un code de contrôle propre au projet.
+
+\subsection{Ce que la quarantaine a reçu}
+
+Le \cref{tab-r2-bilan-silver} donne le bilan de Silver après le traitement de tout l'historique. Les lignes envoyées
+exprès par le programme d'anomalies (\cref{chap-ingestion}) permettent de vérifier que chaque défaut finit avec le bon
+motif.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Bilan de Silver, réglage v1 (fichier de mesures \texttt{silver\_v1.json}).}
+  \label{tab-r2-bilan-silver}
+  \begin{tabular}{@{}l>{\raggedleft\arraybackslash}p{3.6cm}@{}}
+    \toprule
+    Mesure & Valeur \\
+    \midrule
+    Activités copiées dans Bronze & \mesure{bronze_nb_activites} \\
+    Activités valides dans \code{silver.activites} & \mesure{silver_v1_nb_lignes} \\
+    Lignes en quarantaine & \mesure{silver_v1_nb_quarantaine} \\
+    Doublons écartés & \mesure{silver_v1_nb_doublons} \\
+    Lignes d'employés effacés & \mesure{silver_v1_nb_effaces} \\
+    Événements marqués tardifs (gardés) & \mesure{silver_v1_nb_tardifs} \\
+    Employés présents & \mesure{silver_v1_nb_employes} \\
+    Part des activités hors des heures ouvrées (8~h-18~h) & \mesure{silver_v1_part_hors_horaires} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{La porte qualité}
+\label{sec-r2-porte}
+
+La porte qualité décide si Silver peut être publié vers Gold. Sa décision est une fonction Python pure, sans Spark ni
+base de données, ce qui permet de la tester seule. Le programme \code{vigie.traitements.porte} l'applique dans une
+transaction de la base \code{analytics} : il lit les lots écrits depuis le dernier verdict favorable, enregistre son
+verdict dans \code{supervision.verdicts_qualite}, et ne ferme les lots que si le verdict est favorable. Le verdict est
+enregistré même en cas d'échec, pour qu'une alerte puisse porter sur une publication trop ancienne. Le
+\cref{tab-r2-porte} donne les conditions dans leur ordre : la première vraie l'emporte.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Décision de la porte qualité (\texttt{porte.py}).}
+  \label{tab-r2-porte}
+  \begin{tabularx}{\linewidth}{@{}c>{\raggedright\arraybackslash}X l c@{}}
+    \toprule
+    Ordre & Condition & Verdict & Code \\
+    \midrule
+    1 & Positions à atteindre inconnues (aucune ligne dans \code{supervision.cibles}) & \code{rien_controle} & 2 \\
+    2 & Silver n'a pas encore atteint ces positions & \code{incomplet} & 2 \\
+    3 & Aucun bilan ouvert : Silver n'a pas tourné & \code{rien_controle} & 2 \\
+    4 & Aucune ligne lue, alors qu'un verdict favorable existe déjà (sinon : \code{rien_controle}) &
+      \code{aucune_nouveaute} & 99 \\
+    5 & Une règle attendue manque, ou une règle « toujours » n'a pas vu toutes les lignes & \code{rien_controle} & 2 \\
+    6 & Bilan déséquilibré & \code{bilan_faux} & 2 \\
+    7 & Seuil dépassé ; avec une justification écrite : dérogation & \code{non_conforme} & 2 \\
+    8 & Sinon & \code{conforme} & 0 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Les seuils sont les suivants : aucun défaut bloquant ; au plus 1~\% de lignes en défaut pour une règle majeure et 5~\%
+pour une mineure, avec au moins 5 lignes tolérées pour qu'un petit lot ne soit pas bloqué par un défaut isolé ; au plus
+1~\% de quarantaine par source ; jamais une source sans aucune ligne valide. Une dérogation n'est acceptée qu'avec une
+justification d'au moins dix caractères, enregistrée avec le verdict ; le verdict de dérogation rend alors le code 0.
+Deux principes guident cette porte. « Rien n'a été contrôlé » est un échec, jamais un succès silencieux. Et les lots
+contestés la veille sont jugés à part, pour qu'une anomalie ne se dilue pas dans le volume du jour.
+
+Le dernier passage de la porte sur le réglage v1 a rendu le verdict \mesure{porte_v1_verdict}, après avoir jugé
+\mesure{porte_v1_nb_lus} lignes lues.
+
+\section{Pseudonymisation et état RH à la date}
+\label{sec-r2-pseudo}
+
+Silver ne garde jamais l'identifiant d'un employé : chaque ligne porte son pseudonyme, calculé par les sources
+(\cref{sec-r2-chiffrement}). Le poste est remplacé par un pseudonyme calculé avec une clé commune aux postes : la lettre P
+suivie de 16 chiffres hexadécimaux. Spark n'a pas de fonction HMAC ; le calcul est donc écrit avec deux appels à
+\code{sha2}, sur les deux blocs dérivés de la clé, comme le définit la RFC~2104 \cite{rfc2104}. Ces blocs sont diffusés
+aux exécuteurs : la clé n'apparaît jamais comme une constante dans le plan de calcul que Spark affiche ou journalise. Le
+pseudonyme est une empreinte à clé, pas un simple hachage : sans la clé, on ne peut pas tester des identifiants
+candidats. Les lignes directrices européennes citent HMAC parmi les techniques adaptées à la pseudonymisation, en
+rappelant que des données pseudonymisées restent des données personnelles \cite{edpb2025pseudonymisation}.
+
+Chaque activité reçoit ensuite l'état RH valable à sa date : statut de l'employé, fonction, département, droit
+d'administration et droit USB, par la jointure \code{valide_du <= horodatage < valide_au}. Une règle
+qui dépend du statut doit voir le statut du jour de l'événement, pas celui d'aujourd'hui : un compte utilisé après un
+départ n'est suspect qu'à partir de la date du départ. Le droit USB vaut « inconnu » tant qu'aucune décision n'existe
+pour l'employé ; la règle sur l'usage USB sans droit ne s'applique pas encore.
+
+\section{Le rejeu Kappa : de v1 à v2}
+\label{sec-r2-rejeu}
+
+\subsection{Ce qui change}
+
+Une activité est hors des heures ouvrées si elle a lieu le week-end, avant l'heure de début ou à partir de l'heure de
+fin. La version v1 retient 8~h-18~h, la version v2 7~h-20~h. Seules les heures 7, 18 et 19 des jours de semaine changent
+de statut, soit 15 cases sur les 168 heures d'une semaine, et toute ligne hors horaires en v2 l'est aussi en v1. Sur les
+données, la part des activités hors horaires passe de \mesure{silver_v1_part_hors_horaires} à
+\mesure{silver_v2_part_hors_horaires}.
+
+\subsection{Le rejeu}
+
+Le travail \code{silver} relancé avec \code{--reglage v2 --depuis kafka} relit Kafka depuis le début, avec le même
+code, et écrit les tables \code{_v2} ; les variables, le modèle et Gold suivent avec le même réglage. Bronze, l'historique
+RH, les postes et les étiquettes ne sont pas rejoués : ils ne dépendent pas des heures ouvrées. Un modèle appris sur les
+variables v1 ne vaut rien sur les variables v2 : il est réappris. Pendant tout le rejeu, la version v1 reste en service.
+
+\subsection{La comparaison et la bascule}
+
+Le travail \code{comparaison} vérifie que le rejeu n'a changé que ce qu'il devait changer (\cref{tab-r2-comparaison}).
+Ses contrôles bloquants portent sur la plage de positions Kafka lue par les deux versions.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Contrôles du rejeu Kappa (\texttt{comparaison.py}) et valeurs mesurées.}
+  \label{tab-r2-comparaison}
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X c>{\raggedleft\arraybackslash}p{3.0cm}@{}}
+    \toprule
+    Code & Contrôle & Bloquant & Mesure \\
+    \midrule
+    C1 & Messages de Kafka sous les positions finales de v2 = lignes lues par Silver v2 & oui &
+      \mesure{comparaison_c1_v1} / \mesure{comparaison_c1_v2} \\
+    C2 & Mêmes nombres de lignes par journal en v1 et en v2 & oui & par journal \\
+    C3 & Identifiants présents d'un seul côté : 0 & oui & \mesure{comparaison_c3_v1} / \mesure{comparaison_c3_v2} \\
+    C4 & Contenus différents pour un même identifiant : 0 & oui & \mesure{comparaison_c4_v2} \\
+    C5 & \code{hors_horaires} changé hors des heures 7, 18 et 19 de semaine : 0 & oui & \mesure{comparaison_c5_v2} \\
+    C6 & Lignes hors horaires en v2 mais pas en v1 : 0 & oui & \mesure{comparaison_c6_v2} \\
+    C7 & Au moins une ligne a changé & oui & \mesure{comparaison_c7_v2} \\
+    C8 & Part des lignes hors horaires, par mois & non & par mois \\
+    C9 & Journées en alerte communes, disparues, nouvelles & non & \mesure{comparaison_c9_disparues_v1},
+      \mesure{comparaison_c9_nouvelles_v2} \\
+    C10 & Mesures de validation des modèles v1 et v2, jamais celles du test & non & par modèle \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Sur la dernière comparaison, \mesure{comparaison_nb_bloquants_faux} contrôle bloquant sur
+\mesure{comparaison_nb_controles} était faux. Le travail \code{bascule} ne met la v2 en service que si trois conditions
+sont réunies : une comparaison de moins de 24~heures sans contrôle bloquant faux, un dernier verdict qualité de la v2
+conforme ou accordé par dérogation, et un modèle appris sur les variables v2 ; à défaut de modèle, la règle simple prend
+le relais. La bascule ajoute une ligne dans \code{supervision.versions_actives}. Le flux continu suit cette table : il
+relance ses requêtes Silver et score avec le nouveau réglage, et le nouveau score reste muet jusqu'à la dernière position
+traitée par l'ancien, si bien qu'aucune alerte n'est envoyée deux fois. Rien n'est renommé ni écrasé : pendant 7~jours,
+un retour arrière se fait par une nouvelle ligne dans la même table. Lors de l'exécution complète, la bascule vers la
+v2 a eu pour issue \texttt{\mesure{chaine_cert_bascule_v2}}.
+
+\section{Effacer une personne dans le lac}
+\label{sec-r2-effacement}
+
+La \cref{sec-effacement} explique pourquoi l'effacement repose sur la destruction d'une clé. Sa mise en œuvre a deux temps.
+\begin{enumerate}
+  \item \textbf{Côté sources} (\code{vigie.sources.effacer}), en une transaction PostgreSQL : la demande entre au
+        registre des effacements sous la forme d'une empreinte HMAC de l'identifiant, jamais l'identifiant lui-même ;
+        la clé de l'employé est détruite, ce qui rend ses messages Kafka illisibles ; ses lignes RH sont supprimées, et
+        Debezium porte ces suppressions dans Kafka. Ses postes repartent ensuite dans \code{ref.postes} sans titulaire.
+  \item \textbf{Côté lac} (travail \code{effacement}) : suppression des faits de l'étoile rattachés à ses versions
+        d'employé, puis de toutes les lignes qui portent son pseudonyme dans Bronze, Silver et Gold, tables \code{_v2} et
+        \code{_flux} comprises ; retrait de ses alertes déjà publiées dans la base \code{analytics} ; enfin VACUUM de
+        chaque table, puis vérification qu'il ne reste plus aucune ligne, sinon le code 2.
+\end{enumerate}
+Chaque suppression passe par un MERGE dont la source est construite en mémoire : le journal Delta ne garde que la
+condition, faite de noms de colonnes, jamais un pseudonyme. Relancer le travail ne supprime rien de plus. Le cube et les
+indicateurs, où la personne n'est qu'un compte parmi d'autres, sont recalculés au passage suivant de Gold. L'essai de cette
+procédure est rapporté au \cref{chap-tests}.
+
+\begin{aretenir}
+Bronze garde tout, Silver contrôle tout. Chaque ligne a un seul destin, et le bilan de chaque lot doit tomber juste
+avant que la porte qualité autorise la publication. Le rejeu Kappa recalcule l'historique avec le même code, et une
+comparaison bloquante vérifie qu'il n'a changé que ce qu'il devait changer.
+\end{aretenir}

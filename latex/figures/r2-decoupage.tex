@@ -1,0 +1,34 @@
+% Figure (rapport2) : découpage temporel des données CERT (conf/cert.json), à l'échelle : 1 jour = 0,0291 cm.
+% Les bornes de début sont incluses, celles de fin exclues. Chapitre 9 et présentation.
+\begin{tikzpicture}[font=\small, x=0.0291cm]
+  \tikzset{periode/.style={draw=white, line width=0.6pt, minimum height=9mm, inner sep=0pt}}
+  % jours depuis le 1er janvier 2010 : 59 (1er mars), 304 (1er novembre), 353 (20 décembre), 388 (24 janvier 2011), 502 (18 mai 2011)
+  \fill[ardoise!35] (0, 0) rectangle (59, 0.9);
+  \fill[nuit] (59, 0) rectangle (304, 0.9);
+  \fill[sauge] (304, 0) rectangle (353, 0.9);
+  \fill[ardoise!15] (353, 0) rectangle (388, 0.9);
+  \fill[ambre] (388, 0) rectangle (502, 0.9);
+  \node[font=\scriptsize, align=center] at (29.5, 0.45) {chauffe};
+  \node[font=\footnotesize, text=white, align=center] at (181.5, 0.45) {apprentissage};
+  \node[font=\scriptsize, text=white, align=center] at (328.5, 0.45) {valid.};
+  \node[font=\scriptsize, align=center] at (370.5, 0.45) {att.};
+  \node[font=\footnotesize, text=white, align=center] at (445, 0.45) {test};
+  % « 1\textsuperscript{er} » est mis entre accolades : le \textsuperscript de LaTeX laisse parfois un réglage de police
+  % (\aftergroup) juste après le texte du nœud, que TikZ prend pour une commande de chemin.
+  \draw[ardoise] (0, 0) -- (0, -0.15);
+  \node[font=\scriptsize, text=ardoise, anchor=north west, inner xsep=0pt] at (0, -0.15) {{1\textsuperscript{er}} janv. 2010};
+  \draw[ardoise] (304, 0) -- (304, -0.15);
+  \node[font=\scriptsize, text=ardoise, anchor=north, inner xsep=0pt] at (304, -0.15) {{1\textsuperscript{er}} nov.};
+  \draw[ardoise] (388, 0) -- (388, -0.15);
+  \node[font=\scriptsize, text=ardoise, anchor=north, inner xsep=0pt] at (388, -0.15) {24 janv. 2011};
+  \draw[ardoise] (502, 0) -- (502, -0.15);
+  \node[font=\scriptsize, text=ardoise, anchor=north east, inner xsep=0pt] at (502, -0.15) {18 mai 2011};
+  \draw[ardoise] (59, 0.9) -- (59, 1.05);
+  \node[font=\scriptsize, text=ardoise, above] at (59, 1.05) {{1\textsuperscript{er}} mars};
+  \draw[ardoise] (353, 0.9) -- (353, 1.05);
+  \node[font=\scriptsize, text=ardoise, above] at (353, 1.05) {20 déc.};
+  \node[note, text width=4.6cm, anchor=north west] at (0, -0.75) {\textbf{chauffe} : premiers profils, aucune étiquette lue ;
+    \textbf{attente} : enquêtes de la validation closes avant la mise en service};
+  \node[note, text width=4.3cm, anchor=north east] at (502, -0.75) {\textbf{test} : lu une seule fois, après la décision de
+    mise en service, avec les seuils fixés sur la validation};
+\end{tikzpicture}

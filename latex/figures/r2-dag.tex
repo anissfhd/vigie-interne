@@ -1,0 +1,67 @@
+% Figure (rapport2) : les cinq DAG Airflow de dags/ (vigie_quotidien, vigie_entrainement, vigie_rejeu, vigie_evaluation,
+% vigie_bascule). Chaque tâche lance le travail de même nom de conf/travaux.json par le lanceur. Chapitre 11.
+\begin{tikzpicture}[font=\scriptsize]
+  \tikzset{tache/.style={bloc, font=\scriptsize, inner sep=3pt, minimum height=6mm},
+           verdict/.style={tache, fill=nuit, text=white},
+           toujours/.style={tache, draw=ambre, fill=ambre!15},
+           titre/.style={anchor=west, font=\small\bfseries, text=nuit, inner sep=0pt},
+           quand/.style={anchor=west, font=\scriptsize, text=ardoise, inner sep=0pt},
+           suite/.style={-{Stealth[length=1.6mm]}, draw=ardoise}}
+  % vigie_quotidien
+  \node[titre] (tq) at (0, 0) {vigie\_quotidien};
+  \node[quand] at ([xshift=3mm]tq.east) {chaque jour à 2 h en mode complet ; à la main en mode léger};
+  \node[tache, anchor=west] (q1) at (0, -0.7) {bronze};
+  \node[tache, right=4mm of q1] (q2) {silver};
+  \node[verdict, right=4mm of q2] (q3) {porte};
+  \node[tache, right=4mm of q3] (q4) {variables};
+  \node[tache, right=4mm of q4] (q5) {notation};
+  \node[tache, right=4mm of q5] (q6) {gold};
+  \node[tache, right=4mm of q6] (q7) {publication};
+  \node[toujours, right=4mm of q7] (q8) {maintenance};
+  \path (q1) edge[suite] (q2) (q2) edge[suite] (q3) (q3) edge[suite] (q4) (q4) edge[suite] (q5)
+        (q5) edge[suite] (q6) (q6) edge[suite] (q7) (q7) edge[suite] (q8);
+  % vigie_entrainement
+  \node[titre] (te) at (0, -1.6) {vigie\_entrainement};
+  \node[quand] at ([xshift=3mm]te.east) {le dimanche à midi en mode complet ; à la main en mode léger};
+  \node[tache, anchor=west] (e1) at (0, -2.3) {etiquettes};
+  \node[tache, right=4mm of e1] (e2) {variables};
+  \node[verdict, right=4mm of e2] (e3) {parite};
+  \node[tache, right=4mm of e3] (e4) {apprentissage};
+  \node[verdict, right=4mm of e4] (e5) {promotion};
+  \node[tache, right=4mm of e5] (e6) {notation};
+  \node[tache, right=4mm of e6] (e7) {gold};
+  \node[tache, right=4mm of e7] (e8) {publication};
+  \path (e1) edge[suite] (e2) (e2) edge[suite] (e3) (e3) edge[suite] (e4) (e4) edge[suite] (e5)
+        (e5) edge[suite] (e6) (e6) edge[suite] (e7) (e7) edge[suite] (e8);
+  % vigie_rejeu
+  \node[titre] (tr) at (0, -3.2) {vigie\_rejeu};
+  \node[quand] at ([xshift=3mm]tr.east) {à la main, avec un autre réglage : Silver est relu depuis Kafka};
+  \node[tache, anchor=west] (r1) at (0, -3.9) {silver};
+  \node[verdict, right=4mm of r1] (r2) {porte};
+  \node[tache, right=4mm of r2] (r3) {variables};
+  \node[tache, right=4mm of r3] (r4) {apprentissage};
+  \node[verdict, right=4mm of r4] (r5) {promotion};
+  \node[tache, right=4mm of r5] (r6) {notation};
+  \node[tache, right=4mm of r6] (r7) {gold};
+  \node[verdict, right=4mm of r7] (r8) {comparaison};
+  \path (r1) edge[suite] (r2) (r2) edge[suite] (r3) (r3) edge[suite] (r4) (r4) edge[suite] (r5)
+        (r5) edge[suite] (r6) (r6) edge[suite] (r7) (r7) edge[suite] (r8);
+  % vigie_evaluation et vigie_bascule
+  \node[titre] (tv) at (0, -4.8) {vigie\_evaluation};
+  \node[quand] at ([xshift=3mm]tv.east) {à la main, sans reprise};
+  \node[verdict, anchor=west] (v1) at (0, -5.5) {evaluation};
+  \node[tache, right=4mm of v1] (v2) {publication};
+  \path (v1) edge[suite] (v2);
+  \node[titre] (tb) at (8.2, -4.8) {vigie\_bascule};
+  \node[quand] at ([xshift=3mm]tb.east) {à la main};
+  \node[verdict, anchor=west] (b1) at (8.2, -5.5) {bascule};
+  \node[tache, right=4mm of b1] (b2) {publication};
+  \path (b1) edge[suite] (b2);
+  % Légende
+  \node[verdict, minimum height=4mm, minimum width=6mm, inner sep=1pt] (l1) at (0.3, -6.45) {};
+  \node[quand] at ([xshift=2mm]l1.east) {verdict : le code 2 arrête le DAG, sans nouvelle tentative};
+  \node[toujours, minimum height=4mm, minimum width=6mm, inner sep=1pt] (l2) at (8.5, -6.45) {};
+  \node[quand] at ([xshift=2mm]l2.east) {lancée même si une étape précédente a échoué};
+  \node[quand] at (0, -7.05) {Chaque DAG commence par \texttt{verifier\_prealables} et finit par \texttt{gardien}, qui
+    échoue si une tâche a échoué.};
+\end{tikzpicture}

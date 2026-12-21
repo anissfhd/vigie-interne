@@ -1,0 +1,233 @@
+% Chapitre 13 (rapport2) : tests et résultats. Tous les chiffres passent par \mesure. Les clés viennent des fichiers de
+% mesures des travaux (sources_*, bronze, silver_v1, gold_v1, effacement, ...) et de chaine_cert.json, écrit par
+% tests/integration/chaine.sh. Les clés panne_* et tests_* n'ont pas encore de programme (voir mesures_attendues-r2.txt).
+\chapter{Tests et résultats}
+\label{chap-tests}
+
+Ce chapitre rassemble les preuves. Il présente d'abord la façon dont le code est testé, puis reprend la matrice des
+exigences du \cref{tab-matrice} avec la preuve obtenue pour chacune. Viennent ensuite trois essais de bout en bout : le
+contrôle des comptes à chaque étape, la panne provoquée et l'effacement d'une personne. Le chapitre se termine par les
+durées et la mémoire relevées pendant l'exécution complète.
+
+\section{Stratégie de test}
+\label{sec-r2-strategie}
+
+Les tests n'utilisent jamais les données CERT. Ils s'appuient sur un jeu fictif, produit par
+\code{vigie.sources.jeu_essai} et fourni aux tests par \code{tests/fabrique.py} : 90 employés inventés, au format exact
+de CERT~r4.2, avec des incidents placés dans chaque période du découpage et les pièges du vrai jeu, comme les connexions
+manquantes ou les comptes usurpés. Les tests se répartissent en trois niveaux, qui correspondent aux trois tâches du
+flux de travail \code{tests.yml} de GitHub Actions, lancées en parallèle.
+\begin{description}
+  \item[Tests sans Spark.] Ils portent sur les modules en Python pur : profil et variables, règles d'alerte, mesures,
+        règle de promotion, pseudonymes, contrat des messages, décision de la porte qualité, conditions de la bascule.
+        Ils tournent en quelques secondes, sans conteneur.
+  \item[Tests Spark.] Ils lancent Spark en mode local, avec un vrai PostgreSQL, qui porte les bases et les rôles du
+        projet, et un vrai Kafka à côté : Silver et ses défauts, la porte qualité en base, l'étoile de Gold, l'effacement,
+        le cycle du modèle, la requête score et la parité entre le lot et le flux.
+  \item[Scripts d'intégration.] Les scripts \code{tests/integration/*.sh} démarrent eux-mêmes les conteneurs du projet
+        et vérifient un parcours réel. Celui des sources, par exemple, amorce deux fois la plateforme, vérifie que
+        Debezium porte une modification sans les colonnes exclues, rejoue le jeu jusqu'à une date avec la vraie barrière
+        de la garantie G1, puis efface un employé.
+\end{description}
+Sur une branche de travail, seuls les tests Spark et les scripts du module concerné sont lancés, pour garder un retour
+rapide ; sur la branche commune, tout est lancé. Lors de la dernière exécution de \code{tests.yml} sur la branche
+commune, \mesure{tests_nb_reussis} tests ont réussi sur \mesure{tests_nb_total}.
+
+Un quatrième niveau, la \emph{chaîne complète}, rejoue toute la démonstration sur une machine de GitHub. Le flux de
+travail \code{chaine.yml}, lancé à la main, exécute \code{tests/integration/chaine.sh} en neuf étapes : préparation des
+données, construction des images, collecte et rejeu de l'historique, DAG du lot et de l'entraînement, flux continu sur la
+période de test et menace simulée, évaluation, rejeu Kappa et bascule, effacement d'un employé, puis tableaux de bord et
+captures d'écran. Il tourne sur le jeu fictif ou sur CERT~r4.2. Seuls les fichiers de mesures et les captures quittent la
+machine : les données CERT ne vont ni dans un cache ni dans un artefact, et le journal ne cite aucune valeur du jeu. Les
+chiffres de ce rapport viennent de l'exécution sur CERT~r4.2.
+
+Trois principes guident ces tests. Un contrôle qui n'a rien vu échoue : la porte qualité, la parité et la comparaison du
+rejeu rendent le code 2 si rien n'a pu être comparé. Une règle de décision est une fonction pure, testable sans Spark
+(\code{porte.decider}, \code{promotion.decider}, \code{regles.gravite}). Enfin, chaque programme qui produit un chiffre du
+rapport l'écrit dans un fichier de mesures, que \code{outils/mesures_latex.py} transmet au rapport : aucun chiffre n'est
+recopié à la main (décision D11).
+
+\section{Des exigences aux preuves}
+\label{sec-r2-preuves}
+
+Le \cref{tab-r2-preuves} reprend la matrice du \cref{chap-besoins} et indique, pour chaque groupe d'exigences, où se
+trouve la preuve obtenue.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Matrice des exigences et des preuves obtenues.}
+  \label{tab-r2-preuves}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3.0cm}@{}}
+    \toprule
+    Exigences & Preuve obtenue & Où \\
+    \midrule
+    EF1, M1 & Comptes égaux de la préparation à Gold (\cref{tab-r2-comptes}) & \cref{sec-r2-comptes} \\
+    EF2, EF3, M1 & Versions RH reconstruites dans Silver ; attente de la barrière pendant le rejeu &
+      \cref{tab-r2-rejeu}, \cref{sec-r2-cdc} \\
+    EF4, M2 & Règles, quarantaine et verdict de la porte ; lot d'anomalies retrouvé & \cref{tab-r2-bilan-silver},
+      \cref{sec-r2-porte} \\
+    EF5, EF12, ENF7, M9 & Aucun identifiant en clair après Silver ; essai d'effacement & \cref{tab-r2-effacement} \\
+    EF6, EF13 & Parité entre le lot et le flux ; comparaison du rejeu v2 & \cref{tab-r2-parite},
+      \cref{tab-r2-comparaison} \\
+    EF7, EF8, M4 & AUC-PR sur la validation et le test, avec intervalles ; personnes retrouvées dans le budget &
+      \cref{tab-r2-validation,tab-r2-test} \\
+    M3 & Étoile, cube masqué, indicateurs ; temps de réponse & \cref{tab-r2-gold-chiffres},
+      \cref{tab-r2-temps-reponse} \\
+    M5, ENF8 & Latence de bout en bout & \cref{tab-r2-latence} \\
+    EF9, EF10, ENF5 & Contraintes de la base \code{enquete} ; explications jointes à chaque alerte &
+      \cref{sec-r2-alertes}, \cref{sec-decision-humaine} \\
+    EF11, M6, M7, M8 & Captures réelles d'Airflow, de MLflow, de Grafana et de Superset & \cref{chap-orchestration} \\
+    ENF1 & Panne provoquée : événements perdus et en double & \cref{tab-r2-panne} \\
+    ENF2, ENF3, ENF4, ENF6 & Mémoire relevée, durées, images fixées et configuration revue & \cref{tab-r2-durees},
+      \cref{sec-r2-securite} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Pour les exigences EF9 et EF10, la base \code{enquete} impose un motif écrit d'au moins dix caractères pour chaque
+décision, et un valideur différent du demandeur pour chaque levée d'anonymat (\code{infra/postgres/30-analytics.sql}).
+Aucun test automatique ne vérifie encore que ces contraintes refusent une saisie fautive : c'est une limite de cette
+version.
+
+\section{Les comptes à chaque étape}
+\label{sec-r2-comptes}
+
+Le premier objectif est une chaîne complète, sans perte ni doublon (objectif O1, \cref{tab-objectifs}). Le
+\cref{tab-r2-comptes} suit les activités de la préparation des fichiers jusqu'aux faits de Gold. À chaque étape, le compte
+doit égaler celui de l'étape précédente, aux écarts expliqués près : lignes d'employés effacés, doublons écartés, lignes
+mises en quarantaine.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Activités comptées à chaque étape de la chaîne, réglage v1.}
+  \label{tab-r2-comptes}
+  \begin{tabular}{@{}ll>{\raggedleft\arraybackslash}p{3.6cm}@{}}
+    \toprule
+    Étape & Fichier de mesures & Activités \\
+    \midrule
+    Fichiers préparés & \texttt{donnees} & \mesure{donnees_nb_messages} \\
+    Envoyées dans Kafka par le rejeu & \texttt{sources\_rejeu} & \mesure{sources_rejeu_nb_messages} \\
+    Copiées dans Bronze & \texttt{bronze} & \mesure{bronze_nb_activites} \\
+    Valides dans Silver & \texttt{silver\_v1} & \mesure{silver_v1_nb_lignes} \\
+    \quad en quarantaine & \texttt{silver\_v1} & \mesure{silver_v1_nb_quarantaine} \\
+    \quad doublons écartés & \texttt{silver\_v1} & \mesure{silver_v1_nb_doublons} \\
+    \quad employés effacés & \texttt{silver\_v1} & \mesure{silver_v1_nb_effaces} \\
+    Lignes lues par Gold & \texttt{gold\_v1} & \mesure{gold_v1_nb_silver} \\
+    Faits d'activité dans Gold & \texttt{gold\_v1} & \mesure{gold_v1_nb_faits_activites} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{La panne provoquée}
+\label{sec-r2-panne}
+% Aucun programme ne produit encore panne_* : le protocole est fixé, le relevé reste à écrire (mesures_attendues-r2.txt).
+
+Une plateforme fiable doit survivre à l'arrêt brutal d'un de ses composants (objectif O5). L'essai se déroule pendant la
+démonstration, alors que le générateur envoie de l'activité en continu.
+\begin{enumerate}
+  \item Le conteneur \code{spark-flux} est tué sans préavis (\code{docker kill}), en plein micro-lot.
+  \item On note le délai avant que l'alerte \code{VigieFluxMuet} apparaisse dans Prometheus.
+  \item Après quelques minutes, le conteneur est redémarré ; le flux repart de ses points de reprise.
+  \item Une fois le retard rattrapé, on compare les identifiants envoyés par le générateur pendant l'essai à ceux de
+        \code{silver.activites} et de \code{gold.scores_flux} : un identifiant absent est une perte, un identifiant
+        présent deux fois est un doublon.
+\end{enumerate}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Résultats de la panne provoquée.}
+  \label{tab-r2-panne}
+  \begin{tabular}{@{}l>{\raggedleft\arraybackslash}p{3.6cm}@{}}
+    \toprule
+    Mesure & Valeur \\
+    \midrule
+    Délai avant l'alerte \code{VigieFluxMuet} (s) & \mesure{panne_flux_delai_alerte_s} \\
+    Événements perdus & \mesure{panne_nb_perdus} \\
+    Événements en double & \mesure{panne_nb_doublons} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Le délai attendu se déduit des réglages : l'alerte suppose 120 secondes sans battement, puis une minute de confirmation,
+avec une évaluation toutes les 15 secondes. Un message d'alerte métier peut partir deux fois si la panne tombe entre son
+envoi et l'écriture de sa gravité publiée (\cref{sec-r2-ordre}) ; ce doublon est attendu et reconnu par son identifiant.
+
+\section{L'effacement d'une personne}
+\label{sec-r2-essai-effacement}
+
+L'essai efface un employé du jeu, puis vérifie qu'il ne reste plus aucune ligne qui porte son pseudonyme
+(\cref{sec-r2-effacement}). Le \cref{tab-r2-effacement} donne le résultat du travail \code{effacement}.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Essai d'effacement (fichier \texttt{effacement.json}).}
+  \label{tab-r2-effacement}
+  \begin{tabular}{@{}l>{\raggedleft\arraybackslash}p{3.6cm}@{}}
+    \toprule
+    Mesure & Valeur \\
+    \midrule
+    Personnes effacées & \mesure{effacement_nb_personnes} \\
+    Lignes supprimées dans Bronze & \mesure{effacement_nb_lignes_bronze} \\
+    Lignes supprimées dans Silver & \mesure{effacement_nb_lignes_silver} \\
+    Lignes supprimées dans Gold & \mesure{effacement_nb_lignes_gold} \\
+    Alertes publiées retirées & \mesure{effacement_nb_alertes_publiees} \\
+    Tables traitées & \mesure{effacement_nb_tables} \\
+    Fichiers retirés par VACUUM & \mesure{effacement_nb_fichiers_retires} \\
+    Lignes restantes (doit être nul) & \mesure{effacement_nb_restantes} \\
+    Durée & \mesure{effacement_duree_s} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Durées et mémoire}
+\label{sec-r2-durees}
+
+Le \cref{tab-r2-durees} donne les durées relevées pendant l'exécution complète sur GitHub Actions, en mode léger. Une
+exécution d'Actions dure au plus six heures, et \code{chaine.yml} s'arrête de lui-même après 355 minutes : la chaîne
+complète doit y tenir. Sur une machine d'au moins 15~Go et quatre cœurs, la dernière étape démarre tous les services
+ensemble et relève leur mémoire totale.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption[Durées et mémoire de l'exécution complète]{Durées et mémoire relevées pendant l'exécution complète (fichiers
+    des travaux et \texttt{chaine\_cert.json}).}
+  \label{tab-r2-durees}
+  \begin{tabular}{@{}l>{\raggedleft\arraybackslash}p{3.6cm}@{}}
+    \toprule
+    Étape & Valeur \\
+    \midrule
+    \multicolumn{2}{@{}l}{\emph{Travaux du réglage v1}} \\
+    Rejeu de l'historique vers Kafka & \mesure{sources_rejeu_duree_s} \\
+    Variables par lot (s) & \mesure{variables_v1_duree_s} \\
+    Apprentissage, toute la grille & \mesure{apprentissage_v1_duree_s} \\
+    Évaluation sur le test & \mesure{evaluation_v1_duree_s} \\
+    Gold & \mesure{gold_v1_duree_s} \\
+    Publication vers PostgreSQL & \mesure{publication_v1_duree_s} \\
+    \midrule
+    \multicolumn{2}{@{}l}{\emph{DAG de la chaîne complète (s)}} \\
+    \code{vigie_quotidien}, historique jusqu'au test & \mesure{chaine_cert_dag_vigie_quotidien_lots_v1_s} \\
+    \code{vigie_entrainement} & \mesure{chaine_cert_dag_vigie_entrainement_lots_v1_s} \\
+    \code{vigie_quotidien}, toute la période & \mesure{chaine_cert_dag_vigie_quotidien_evaluation_s} \\
+    \code{vigie_evaluation} & \mesure{chaine_cert_dag_vigie_evaluation_evaluation_s} \\
+    \code{vigie_rejeu}, réglage v2 & \mesure{chaine_cert_dag_vigie_rejeu_kappa_s} \\
+    \code{vigie_bascule} & \mesure{chaine_cert_dag_vigie_bascule_kappa_s} \\
+    \midrule
+    \multicolumn{2}{@{}l}{\emph{Chaîne complète}} \\
+    Durée totale (s) & \mesure{chaine_cert_duree_totale_s} \\
+    Mémoire de la machine offerte à Docker (Mo) & \mesure{chaine_cert_machine_memoire_mo} \\
+    Cœurs de la machine & \mesure{chaine_cert_machine_coeurs} \\
+    Tous les services ensemble, dernière étape (Mo) & \mesure{chaine_cert_memoire_complet_mo} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{aretenir}
+Chaque exigence a une preuve désignée : un compte, une comparaison, une mesure ou une capture réelle. Les tests ne lisent
+jamais les données CERT, et un contrôle qui n'a rien vu est un échec. Les chiffres de ce chapitre viennent tous des
+fichiers de mesures de l'exécution réelle ; une valeur absente reste affichée en rouge.
+\end{aretenir}

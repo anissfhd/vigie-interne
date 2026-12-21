@@ -1,0 +1,34 @@
+% Figure (rapport2) : Lambda (deux chaînes) et Kappa (une chaîne, recalcul par rejeu) d'après Kreps (2014).
+% Utilisée dans le chapitre 5 et dans la présentation (annexe sur le rejeu).
+\begin{tikzpicture}[font=\small]
+  % Lambda, à gauche
+  \node[font=\bfseries, text=nuit] at (2.5, 3.4) {Lambda};
+  \node[bloc, text width=1.5cm] (donnees) at (0.85, 1.4) {Données};
+  \node[bloc, text width=2.2cm] (lot) at (3.9, 2.4) {Chaîne par lot\\[-1pt]{\scriptsize recalcul complet}};
+  \node[bloc, text width=2.2cm] (rapide) at (3.9, 0.4) {Chaîne temps réel\\[-1pt]{\scriptsize résultats récents}};
+  \node[bloc, text width=1.9cm] (vue) at (3.9, -1.4) {Vue fusionnée};
+  \draw[flux] (donnees) -- (lot);
+  \draw[flux] (donnees) -- (rapide);
+  \draw[flux] (lot.east) to[bend left=45] (vue.east);
+  \draw[flux] (rapide) -- (vue);
+  \node[note, text=brique, text width=2.4cm] at (1.1, -1.4) {même logique programmée deux fois};
+
+  \draw[ardoise!50, dashed] (6.0, 3.6) -- (6.0, -2.4);
+
+  % Kappa, à droite
+  \node[font=\bfseries, text=nuit] at (10.8, 3.4) {Kappa (VigieInterne)};
+  \node[bloc fort, text width=2.0cm] (journal) at (7.5, 1.4) {Journal Kafka\\[-1pt]{\scriptsize rejouable, 365 jours}};
+  \node[bloc, text width=2.3cm] (v1) at (10.5, 2.4) {Traitement v1\\[-1pt]{\scriptsize heures ouvrées 8 h-18 h}};
+  \node[stock, text width=1.6cm] (t1) at (13.9, 2.4) {Tables v1\\[-1pt]{\scriptsize en service}};
+  \node[bloc alerte, text width=2.3cm] (v2) at (10.5, 0.4) {Traitement v2\\[-1pt]{\scriptsize même code, 7 h-20 h}};
+  \node[stock, text width=1.6cm] (t2) at (13.9, 0.4) {Tables \_v2\\[-1pt]{\scriptsize en attente}};
+  \draw[flux] (journal) -- (v1);
+  \draw[flux, dashed] (journal) -- (v2);
+  \draw[flux] (v1) -- (t1);
+  \draw[flux] (v2) -- (t2);
+  \draw[flux, {Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}] (t1) -- (t2);
+  \node[note, font=\scriptsize, text width=2.0cm, anchor=north] at (13.9, -0.25) {comparaison C1 à C10, puis bascule};
+  \node[note, font=\scriptsize, text width=1.6cm] at (8.3, -0.2) {rejeu depuis le début};
+  \node[note, text=sauge, text width=5.6cm] at (9.6, -1.55) {une seule logique ; la version en service continue pendant le rejeu,
+    puis la bascule change la version active et le flux relance ses requêtes avec le nouveau réglage};
+\end{tikzpicture}

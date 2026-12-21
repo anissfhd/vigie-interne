@@ -1,0 +1,238 @@
+% Chapitre 11 (rapport2) : orchestration, supervision et restitution.
+% Relu contre le code de la branche realisation : src/vigie/lanceur.py, src/vigie/travail.py, dags/, conf/travaux.json,
+% src/vigie/restitution/exportateur.py, infra/{prometheus,grafana,superset}/, outils/captures.py.
+% Les captures sont produites par : python outils/captures.py --sortie preuves/captures
+\providecommand{\capturereelle}[3]{%
+  \begin{figure}[htbp]
+    \centering
+    \IfFileExists{../preuves/captures/#1}%
+      {\includegraphics[width=\linewidth, height=0.42\textheight, keepaspectratio]{../preuves/captures/#1}}%
+      {\fbox{\parbox[c][3.2cm][c]{0.9\linewidth}{\centering\color{brique}\bfseries TODO : capture réelle attendue\\[3pt]
+        \normalfont\ttfamily preuves/captures/\detokenize{#1}}}}%
+    \caption{#2}
+    \label{#3}
+  \end{figure}}
+\chapter{Orchestration, supervision et restitution}
+\label{chap-orchestration}
+
+Les traitements des chapitres précédents doivent être lancés dans le bon ordre, surveillés, puis montrés à ceux qui
+décident. Ce chapitre présente la façon dont Airflow lance les travaux Spark sans accès à Docker, les cinq enchaînements
+de travaux, le suivi des modèles dans MLflow, la supervision technique avec Prometheus et Grafana, et le tableau de bord
+de Superset.
+
+\section{Lancer un travail Spark sans docker.sock}
+\label{sec-r2-lanceur}
+
+Airflow tourne dans son propre conteneur, et les travaux Spark doivent s'exécuter dans le conteneur \code{spark-lots},
+qui a Java, Spark et les clés du lac. La solution la plus courante consiste à monter dans Airflow le fichier
+\code{docker.sock}, qui permet de commander Docker. Elle est écartée (décision D10) : ce fichier donne le contrôle complet
+de la machine hôte, et un défaut d'Airflow deviendrait un accès à toute la machine. Deux autres voies ont été étudiées.
+\begin{itemize}
+  \item \textbf{L'opérateur \code{SparkSubmitOperator}.} Le pilote de Spark tournerait dans le conteneur d'Airflow, qui
+        devrait recevoir Java, Spark, les connecteurs et les clés du lac. Sa limite de mémoire devrait contenir celle du
+        pilote, et un manque de mémoire de Spark arrêterait le planificateur.
+  \item \textbf{Spark Connect.} Un serveur Spark tournerait en permanence et occuperait sa mémoire même sans travail. Son
+        port n'a pas d'authentification intégrée : tout conteneur du réseau pourrait y exécuter du code.
+\end{itemize}
+
+Le projet a retenu un petit service HTTP, le \emph{lanceur}, qui tourne dans \code{spark-lots} sur le port 8070 et
+n'utilise que la bibliothèque standard de Python (\cref{fig-r2-lanceur}). Il n'exécute que les 16 travaux du catalogue
+\code{conf/travaux.json}. Pour chacun, le catalogue donne le module Python, une durée maximale et l'expression qu'une
+valeur de paramètre doit respecter en entier. La commande est une liste d'arguments, jamais une ligne de shell. Le
+lanceur suit le contrat de \code{docs/CONTRAT.md} : un seul travail à la fois, et les codes de sortie 0 (réussi), 2 (échec
+ou contrôle non satisfait) et 99 (rien de nouveau, pour la porte qualité seulement).
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/r2-lanceur}
+  \caption{Airflow lance un travail Spark par le lanceur HTTP du conteneur \texttt{spark-lots}.}
+  \label{fig-r2-lanceur}
+\end{figure}
+
+Une demande porte un jeton secret d'au moins 32 caractères, tiré au hasard par \code{./vigie.sh initialiser} ; sans
+lui, le lanceur répond 401. Il répond 201 quand il lance le travail, 409 si un autre travail tourne, 400 pour un
+paramètre refusé, 404 pour un nom inconnu, 413 pour une demande de plus de 8\,192 octets. Chaque demande porte aussi une
+clé d'idempotence faite du nom du DAG, de la tâche et de l'exécution, sans le numéro d'essai : une tâche relancée par
+Airflow retrouve son travail en cours au lieu d'en lancer un second, et le lanceur répond alors 200. Airflow lit l'état
+du travail toutes les cinq secondes et recopie son journal dans celui de la tâche ; s'il arrête une tâche, il demande
+l'arrêt du travail (\code{DELETE}). L'état et le journal de chaque travail sont gardés sur un volume : après un
+redémarrage de \code{spark-lots}, un travail qui tournait est marqué « interrompu » au lieu de disparaître.
+
+\begin{limite}
+Le lanceur est un programme de plus à maintenir et à sécuriser. Son port n'est ouvert que sur le réseau Docker et sur
+127.0.0.1, mais son jeton circule en clair entre les conteneurs, comme les messages de Kafka.
+\end{limite}
+
+\section{Cinq enchaînements de travaux}
+\label{sec-r2-dag}
+
+Un DAG (graphe orienté sans cycle) est, dans Airflow, un ensemble de tâches et l'ordre dans lequel elles s'exécutent.
+VigieInterne en a cinq, dans le dossier \code{dags/} (\cref{fig-r2-dag}) ; chaque tâche y lance le travail de même nom
+par le lanceur. Airflow~2.10.5 tourne avec son exécuteur local, dans un seul conteneur. En mode complet, deux DAG sont
+planifiés ; en mode léger, tout se lance à la main, puisqu'un seul groupe de services tourne à la fois.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/r2-dag}
+  \caption{Les cinq DAG de VigieInterne. Les tâches foncées rendent un verdict ; la maintenance s'exécute toujours.}
+  \label{fig-r2-dag}
+\end{figure}
+
+\begin{description}
+  \item[\code{vigie_quotidien}] rattrape Bronze et Silver avec le déclencheur \code{availableNow}, passe la porte
+        qualité, calcule les variables, note les événements, construit Gold, le publie, puis lance la maintenance.
+  \item[\code{vigie_entrainement}] charge les étiquettes, calcule les variables, vérifie la parité entre le lot et le
+        flux, apprend les modèles, décide de la mise en service, puis note, construit Gold et publie avec le modèle
+        retenu.
+  \item[\code{vigie_evaluation}] lit le test, puis publie. Il est lancé à la main, une fois la décision prise, et
+        n'est jamais relancé seul : une seconde lecture du test serait comptée (\cref{sec-r2-test-unique}). Aucun autre
+        DAG n'en dépend.
+  \item[\code{vigie_rejeu}] recalcule tout avec un autre réglage, de Silver relu depuis Kafka jusqu'à Gold, puis
+        compare les deux versions (\cref{sec-r2-rejeu}). La version en service ne change pas.
+  \item[\code{vigie_bascule}] met en service le réglage demandé, si ses conditions sont remplies, puis publie.
+\end{description}
+
+Quatre règles, écrites dans \code{dags/vigie_operateurs.py}, fixent le comportement de toutes les tâches.
+\begin{itemize}
+  \item \textbf{Un verdict ne se relance pas.} Le code 2 d'une tâche qui juge (porte, parité, promotion, évaluation,
+        comparaison, bascule) donne la même réponse à chaque essai : il arrête le DAG sans nouvelle tentative, et
+        l'ancienne publication reste en service. Le code 99, « rien de nouveau », fait sauter les tâches suivantes sans
+        échec ; rendu trois fois de suite par la porte du DAG quotidien, il devient un échec « source muette », car la
+        collecte s'est sans doute arrêtée.
+  \item \textbf{La maintenance s'exécute toujours.} Elle regroupe les petits fichiers des micro-lots, retire les fichiers
+        qu'aucune version récente n'utilise plus, dont ceux des lignes effacées, et compte les lignes qui dépassent leur
+        durée de conservation. Elle ne les supprime que sur demande, car le rejeu Kappa a besoin de tout l'historique.
+        Ce travail doit avoir lieu chaque jour, même si Gold n'a pas été reconstruit.
+  \item \textbf{Un gardien rend l'échec visible.} Airflow juge une exécution sur ses dernières tâches. Sans la tâche
+        \code{gardien}, qui échoue si une tâche a échoué, une exécution dont la maintenance a réussi paraîtrait réussie
+        même si Gold avait échoué.
+  \item \textbf{Un seul travail Spark à la fois.} Toutes les tâches partagent une réserve Airflow d'une seule place,
+        tous DAG confondus, et le lanceur refuse de toute façon un second travail. La première tâche,
+        \code{verifier_prealables}, vérifie que le lanceur répond, accepte le jeton et connaît tous les travaux du DAG.
+\end{itemize}
+Une dérogation à la porte qualité se donne au déclenchement du DAG, avec sa justification écrite
+(\cref{sec-r2-porte}).
+
+% TODO capture : preuves/captures/airflow-vigie_quotidien-graph.png (outils/captures.py --seulement airflow)
+\capturereelle{airflow-vigie_quotidien-graph.png}{Capture réelle : graphe d'une exécution du DAG
+  \texttt{vigie\_quotidien} dans Airflow.}{fig-r2-capture-airflow}
+
+\section{Suivi des modèles avec MLflow}
+\label{sec-r2-mlflow}
+
+MLflow garde la trace de chaque apprentissage \cite{zaharia2018mlflow}. Dans l'expérience \code{vigie-menaces}, une
+session d'apprentissage est une exécution, et chaque essai de la grille une exécution fille, avec ses réglages, ses
+mesures de validation et sa durée. Le meilleur essai de chaque algorithme entre au registre sous le nom
+\code{vigie-detecteur}, avec des étiquettes qui suffisent à le remettre en service : seuils, budget, version des
+variables, schéma de poids, session. Quatre fichiers l'accompagnent : le découpage et ses effectifs
+(\code{decoupage.json}), la courbe précision-rappel de la validation, l'importance des variables et la décision de mise
+en service. L'alias \code{champion} désigne le modèle en service. Les lectures du test sont des exécutions à part, qui
+reçoivent l'étiquette \code{test_lu_le} : on peut compter les lectures (\cref{sec-r2-test-unique}). MLflow~3.1.4 range
+ces fichiers directement dans MinIO, sans les faire transiter par son serveur.
+
+% TODO capture : preuves/captures/mlflow-modele.png (outils/captures.py --seulement simples)
+\capturereelle{mlflow-modele.png}{Capture réelle : versions du modèle \texttt{vigie-detecteur} dans le registre de
+  MLflow.}{fig-r2-capture-mlflow}
+
+\section{Supervision technique}
+\label{sec-r2-supervision}
+
+La supervision technique répond à une question différente de celle des tableaux de bord métier : la plateforme
+fonctionne-t-elle ? Un petit service du conteneur \code{outils}, l'\emph{exportateur}, lit quatre sources : le schéma
+\code{supervision} de la base \code{analytics}, le retard des slots de réplication de Debezium, les positions des topics
+de Kafka et le topic des alertes. Il présente le tout au format de Prometheus sur le port 9108.
+Prometheus les relève toutes les 15 secondes et évalue quatre règles d'alerte (\cref{tab-r2-alertes-techniques}) ;
+\code{promtool} vérifie, pour chacune, un cas qui la déclenche et un cas qui doit la laisser muette.
+Chaque règle est conçue pour ne pas sonner à tort : un gros retard qui diminue est un rattrapage normal, et une mesure sur
+trop peu de données n'est pas jugée. Une source que l'exportateur ne peut plus lire fait disparaître ses métriques au
+lieu de les mettre à zéro : une valeur inconnue n'est jamais publiée comme nulle.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Alertes techniques de Prometheus.}
+  \label{tab-r2-alertes-techniques}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Alerte & Ce qu'elle voit \\
+    \midrule
+    \code{VigieFluxMuet} & Un flux actif sans battement depuis 120 secondes, ou une supervision qui ne voit plus rien :
+      une supervision en panne compte comme une panne \\
+    \code{VigieRetardCroissant} & Plus de 5\,000 messages de retard, et un retard qui augmente encore \\
+    \code{VigieLatenceElevee} & 95~\% des alertes métier sortent en plus de 30 secondes ; jamais jugé sur moins de 20
+      alertes en 10 minutes \\
+    \code{VigieQuarantaineAnormale} & Plus de 1~\% de lignes en quarantaine en 15 minutes, le seuil de la porte ; jamais
+      jugé sur moins de 100 lignes \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Grafana présente ces métriques sur le tableau de bord « VigieInterne : santé de la plateforme » : flux attendus,
+retard de chaque flux, durée des lots, latence des alertes, lignes en quarantaine et rejets par règle, dernier verdict de
+la porte, âge des données publiées, retard de la capture RH, alertes métier par gravité et alertes techniques actives
+(\cref{fig-r2-capture-grafana}). La panne provoquée du \cref{chap-tests} vérifie que l'alerte \code{VigieFluxMuet}
+s'affiche (\cref{fig-r2-capture-prometheus}).
+
+% TODO capture : preuves/captures/grafana-vigie-sante.png (outils/captures.py --seulement grafana, uid vigie-sante).
+\capturereelle{grafana-vigie-sante.png}{Capture réelle : tableau de bord de supervision dans
+  Grafana.}{fig-r2-capture-grafana}
+
+% TODO capture : preuves/captures/prometheus-alertes.png, prise pendant la panne provoquée
+% (outils/captures.py --seulement simples).
+\capturereelle{prometheus-alertes.png}{Capture réelle : alertes techniques dans Prometheus pendant la panne
+  provoquée.}{fig-r2-capture-prometheus}
+
+\section{Tableau de bord de décision}
+\label{sec-r2-superset}
+
+Superset~4.1.2 lit la base \code{analytics} avec le rôle \code{vigie_lecture}, qui n'a que le droit de lecture. Il
+présente un seul tableau de bord, « VigieInterne », en deux parties. Chaque graphique répond à une question posée par un
+utilisateur (\cref{tab-utilisateurs}) ; le \cref{tab-r2-graphiques} en donne la liste. Les graphiques sont décrits dans
+\code{infra/superset/graphiques.yml}, importés au démarrage, puis contrôlés : chaque graphique est rejoué par l'API de
+Superset et comparé à la même requête SQL lancée directement, en nombre de lignes et en somme de chaque mesure. Comme les
+données datent de 2010 et 2011, aucun filtre de date relatif n'est appliqué : « la dernière semaine » serait vide.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Graphiques de Superset et question à laquelle chacun répond.}
+  \label{tab-r2-graphiques}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Graphique & Question \\
+    \midrule
+    \multicolumn{2}{@{}l}{\emph{Partie « Pilotage » : agrégats seulement}} \\
+    Alertes par semaine et par gravité & La charge de l'équipe augmente-t-elle ? \\
+    Part des employés avec un signal, par département & Où concentrer la prévention ? \\
+    Activité par jour et par heure & Quand l'activité sort-elle des horaires habituels ? \\
+    Motifs principaux des alertes & Quels comportements déclenchent les alertes ? \\
+    Personnes retrouvées et manquées, par scénario & Quel type de menace nous échappe ? \\
+    Personnes retrouvées selon la charge acceptée & Combien d'alertes faut-il examiner par jour ? \\
+    Alertes avant un départ & Les semaines avant un départ demandent-elles plus d'attention ? \\
+    Taux de rejet par règle & Peut-on croire les chiffres affichés ? \\
+    \midrule
+    \multicolumn{2}{@{}l}{\emph{Partie « Examen des alertes » : pseudonymes, pour l'analyste et le délégué}} \\
+    Dossiers à examiner & Combien d'employés attendent une décision humaine ? \\
+    File d'examen & Par quel dossier commencer, et pourquoi ? \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Deux rôles de Superset séparent les lecteurs. Le rôle \code{vigie_pilotage}, pour le RSSI et la direction, ne lit que
+les agrégats, tirés du cube masqué (\cref{sec-r2-cube}) ; les graphiques de la partie d'examen restent vides pour lui. Le
+rôle \code{vigie_analyste}, pour l'analyste et le délégué à la protection des données, lit aussi la table des alertes, qui
+porte des pseudonymes. Superset ne fait que lire : l'analyste inscrit sa décision dans le schéma \code{enquete} de la base,
+avec son motif, et la publication suivante reporte le statut de chaque alerte dans la file d'examen. La levée d'un
+pseudonyme demande deux personnes différentes (\cref{sec-decision-humaine}).
+
+% TODO capture : preuves/captures/superset-vigieinterne.png (outils/captures.py --seulement superset ; le nom vient du
+% titre du tableau de bord, « VigieInterne »).
+\capturereelle{superset-vigieinterne.png}{Capture réelle : tableau de bord « VigieInterne » dans Superset, parties de
+  pilotage et d'examen (pseudonymes seulement).}{fig-r2-capture-superset}
+
+\begin{aretenir}
+Airflow enchaîne les travaux sans jamais toucher à Docker : un lanceur HTTP n'exécute qu'une liste fermée de travaux, un
+à la fois, et une tâche relancée ne double jamais son travail. MLflow garde chaque essai et chaque lecture du test.
+Prometheus et Grafana disent si la plateforme fonctionne ; Superset répond aux questions de ceux qui décident, avec des
+agrégats pour les uns et des pseudonymes pour les seuls analystes, sans jamais écrire dans la base.
+\end{aretenir}
