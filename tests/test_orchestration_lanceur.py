@@ -2,6 +2,8 @@
 
 Un vrai serveur tourne dans un fil ; les travaux sont de vrais processus Python (tests/orchestration_faux_travail.py).
 """
+import contextlib
+import io
 import json
 import os
 import re
@@ -59,8 +61,10 @@ class Lanceur(unittest.TestCase):
     def test_jeton_trop_court_refuse_au_demarrage(self):
         with self.assertRaises(ValueError):
             lanceur.creer_serveur(self.essai.lanceur, "court", 0, "127.0.0.1")
-        with mock.patch.dict(os.environ, {"JETON_LANCEUR": "court"}):
+        with mock.patch.dict(os.environ, {"JETON_LANCEUR": "court"}), \
+                contextlib.redirect_stderr(io.StringIO()) as erreurs:
             self.assertEqual(lanceur.main(["0", "--dossier", str(self.essai.dossier / "autre")]), 2)
+        self.assertIn("JETON_LANCEUR absent ou trop court", erreurs.getvalue())
 
     # --- Liste fermée
 

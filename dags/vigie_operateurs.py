@@ -42,7 +42,8 @@ MINUTES = {
 MARGE = timedelta(minutes=5)  # le lanceur arrête un travail trop long le premier ; Airflow n'expire qu'après
 ATTENTE_PLACE_S = 180         # lanceur occupé (travail lancé à la main) : attendre sa place, puis reprise d'Airflow
 PAUSE_S = 5.0                 # intervalle entre deux lectures de l'état et du journal
-DEBUT = datetime(2026, 12, 1, tzinfo=timezone.utc)
+TOLERANCE_PREALABLES_S = 20   # lanceur muet plus longtemps : verifier_prealables échoue, puis reprend
+DEBUT = datetime(2025, 1, 1, tzinfo=timezone.utc)  # dans le passé : sans rattrapage, seule compte la prochaine date
 DEFAUTS = {"owner": "vigie", "retry_delay": timedelta(minutes=2)}
 CLE_INTERDITE = re.compile(r"[^A-Za-z0-9_.:+|\-]")
 
@@ -166,7 +167,7 @@ def silence_max() -> int:
 def verifier_lanceur(dag=None, **_):
     """Le lanceur répond, accepte le jeton et connaît tous les travaux du DAG. Échoue vite et clairement ; les reprises
     laissent à spark-lots le temps de démarrer."""
-    client = client_lanceur.Client(tolerance=20)
+    client = client_lanceur.Client(tolerance=TOLERANCE_PREALABLES_S)
     try:
         sante = client.sante()
         catalogue = client.catalogue()
