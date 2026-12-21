@@ -113,7 +113,10 @@ version.
 Le premier objectif est une chaîne complète, sans perte ni doublon (objectif O1, \cref{tab-objectifs}). Le
 \cref{tab-r2-comptes} suit les activités de la préparation des fichiers jusqu'aux faits de Gold. À chaque étape, le compte
 doit égaler celui de l'étape précédente, aux écarts expliqués près : lignes d'employés effacés, doublons écartés, lignes
-mises en quarantaine.
+mises en quarantaine. Kafka reçoit, en plus du rejeu, l'activité simulée par le générateur (la menace, puis l'activité
+envoyée pendant la panne provoquée) et le lot d'anomalies : Bronze doit égaler le total du topic, relevé par la chaîne
+quand plus rien n'y arrive, et Silver doit le répartir entre lignes valides, quarantaine, doublons et employés
+effacés.
 
 \begin{table}[htbp]
   \centering
@@ -126,6 +129,7 @@ mises en quarantaine.
     \midrule
     Fichiers préparés & \texttt{donnees} & \mesure{donnees_nb_messages} \\
     Envoyées dans Kafka par le rejeu & \texttt{sources\_rejeu} & \mesure{sources_rejeu_nb_messages} \\
+    Dans Kafka en tout (rejeu, générateur, anomalies) & \texttt{chaine\_cert} & \mesure{chaine_cert_kafka_nb_activites} \\
     Copiées dans Bronze & \texttt{bronze} & \mesure{bronze_nb_activites} \\
     Valides dans Silver & \texttt{silver\_v1} & \mesure{silver_v1_nb_lignes} \\
     \quad en quarantaine & \texttt{silver\_v1} & \mesure{silver_v1_nb_quarantaine} \\

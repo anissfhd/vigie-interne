@@ -333,6 +333,8 @@ outil vigie.sources.generateur --arreter || true
 generateur_arrete || echouer "le générateur ne s'arrête pas après la panne provoquée"
 outil vigie.chaine attendre-flux --minutes 30 || echouer "le flux n'a pas rattrapé la panne et la journée simulée"
 fin_de_panne
+# Plus aucune activité n'arrive ensuite : rejeu, générateurs et lot d'anomalies, tout ce que Bronze doit avoir copié.
+noter kafka_nb_activites "$(outil vigie.chaine positions-kafka | somme_activites)"
 if [ -f outils/captures.py ] && python3 -c 'import playwright' 2> /dev/null; then
   python3 outils/captures.py --sortie preuves/captures --seulement grafana,simples || info "captures du temps réel incomplètes"
 fi

@@ -320,8 +320,13 @@ def main(argv=None, *, topics: kafka.Topics | None = None, barriere=None) -> int
           f"{generateur.calendrier.lignes_rh} ligne(s) RH écrite(s), {time.monotonic() - debut_reel:.1f} s")
     if menace and bilan.menace < len(menace):
         print(f"ATTENTION : {len(menace) - bilan.menace} événement(s) de menace non envoyés (arrêt avant la fin du scénario)")
-    outils.deposer_mesures("sources_generateur", {
-        "sources_generateur_nb_messages": bilan.messages, "sources_generateur_nb_menace": bilan.menace})
+    if menace:
+        # Le rapport décrit l'exécution de démonstration, celle qui joue une menace : un générateur lancé seulement pour
+        # produire de l'activité (pendant la panne provoquée de la chaîne, par exemple) ne remplace pas ses chiffres.
+        outils.deposer_mesures("sources_generateur", {
+            "sources_generateur_nb_messages": bilan.messages, "sources_generateur_nb_menace": bilan.menace})
+    else:
+        print("(générateur sans scénario de menace : mesures du rapport non déposées)")
     return 0
 
 
