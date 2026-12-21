@@ -257,10 +257,9 @@ PY
   [ -n "$delai" ] || echouer "aucune alerte VigieFluxMuet 15 minutes après l'arrêt de spark-flux"
   info "alerte VigieFluxMuet active $delai s après l'arrêt ; relance de spark-flux"
   if python3 -c 'import playwright' 2> /dev/null; then # l'alerte active (chapitre 11), sous un nom à elle
-    { python3 outils/captures.py --sortie preuves/captures --seulement simples > /dev/null 2>&1 \
-        && python3 outils/captures.py --sortie preuves/captures --renommer prometheus-alertes prometheus-alertes-panne \
-          > /dev/null; } \
-      || info "capture de l'alerte incomplète"
+    python3 outils/captures.py --sortie preuves/captures --seulement panne > /tmp/vigie_capture_panne.txt 2>&1 \
+      || { info "capture de l'alerte incomplète"  # la raison, qui ne cite que la page de Prometheus
+           grep -oE '"erreur": "[^"]{0,240}' /tmp/vigie_capture_panne.txt || tail -n 1 /tmp/vigie_capture_panne.txt || true; }
   fi
   ./vigie.sh compose start spark-flux > /dev/null 2>&1 || echouer "relance de spark-flux"
   PANNE_DELAI=$delai PANNE_DUREE=$(python3 -c "import sys, time; print(round(time.time() - float(sys.argv[1])))" "$debut")

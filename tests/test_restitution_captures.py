@@ -176,3 +176,222 @@ class Index(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FauxContexte:
+    """Contexte de Playwright : chaque onglet ouvert est noté ; les adresses `refusees` lèvent l'erreur de Chromium
+    (service arrêté) ; la règle de l'alerte n'apparaît qu'après `regle_absente` attentes manquées."""
+
+    def __init__(self, refusees=(), regle_absente=0, image_refusee=None, fenetre=False):
+        self.refusees, self.regle_absente, self.image_refusee = tuple(refusees), regle_absente, image_refusee
+        self.visites, self.images, self.ouverts, self.fermes, self.attentes, self.clics = [], [], 0, 0, 0, 0
+        self.fenetre, self.croix, self.touches = fenetre, 0, []  # fenêtre d'annonce de MLflow ouverte sur la page
+
+    def new_page(self):
+        self.ouverts += 1
+        return FauxOnglet(self)
+
+
+class FauxOnglet:
+    def __init__(self, contexte):
+        self.contexte = contexte
+        self.keyboard = mock.Mock(press=contexte.touches.append)
+
+    def goto(self, url, **_):
+        self.contexte.visites.append(url)
+        if url.startswith(self.contexte.refusees):
+            raise RuntimeError(f"page.goto: net::ERR_CONNECTION_REFUSED at {url}")
+
+    def locator(self, selecteur):
+        assert "visible=true" in selecteur, selecteur
+        if 'role="dialog"' in selecteur:
+            return FausseCroix(self.contexte)
+        assert "VigieFluxMuet" in selecteur, selecteur
+        return FausseRegle(self.contexte)
+
+    def screenshot(self, path, full_page):
+        if Path(path).stem == self.contexte.image_refusee:
+            raise RuntimeError("Target page, context or browser has been closed")
+        Path(path).write_bytes(b"png")
+        self.contexte.images.append(Path(path).stem)
+
+    def close(self):
+        self.contexte.fermes += 1
+
+
+class FausseCroix:
+    """Bouton de fermeture de la fenêtre d'annonce de MLflow ; absent quand aucune fenêtre n'est ouverte."""
+
+    def __init__(self, contexte):
+        self.contexte = contexte
+
+    @property
+    def first(self):
+        return self
+
+    def count(self):
+        return 1 if self.contexte.fenetre else 0
+
+    def click(self, timeout):
+        self.contexte.croix += 1
+        self.contexte.fenetre = False
+
+
+class FausseRegle:
+    def __init__(self, contexte):
+        self.contexte = contexte
+
+    @property
+    def first(self):
+        return self
+
+    def wait_for(self, timeout):
+        self.contexte.attentes += 1
+        if self.contexte.attentes <= self.contexte.regle_absente:
+            raise TimeoutError("Timeout 30000ms exceeded.\nCall log:\n  - waiting for locator")
+
+    def click(self, timeout):
+        self.contexte.clics += 1
+
+
+class PagesSansConnexion(unittest.TestCase):
+    """Pages simples et alerte de la panne : un onglet neuf par chargement, jamais fermé deux fois."""
+
+    def setUp(self):
+        for cible, nom in ((captures, "attendre"), (captures.time, "sleep")):
+            patron = mock.patch.object(cible, nom)
+            patron.start()
+            self.addCleanup(patron.stop)
+        api = mock.patch.object(captures.requests, "get", side_effect=captures.requests.ConnectionError("refusé"))
+        self.api = api.start()
+        self.addCleanup(api.stop)
+        dossier = tempfile.TemporaryDirectory()
+        self.addCleanup(dossier.cleanup)
+        self.sortie = Path(dossier.name)
+
+    def page(self, contexte):
+        return mock.Mock(context=contexte)
+
+    def test_services_absents_sautes_un_onglet_par_page(self):
+        """Groupe demo : MLflow et spark-lots absents. Les pages de Prometheus et de Spark sont prises quand même."""
+        contexte = FauxContexte(refusees=("http://127.0.0.1:5000", "http://127.0.0.1:4041"))
+        faites = captures.pages_simples(self.page(contexte), self.sortie)
+        self.assertEqual(faites, ["prometheus-alertes", "prometheus-cibles", "spark-flux"])
+        self.assertEqual((contexte.ouverts, contexte.fermes), (6, 6))
+        self.assertEqual(len(contexte.visites), 6)
+
+    def test_capture_en_echec_n_arrete_pas_les_suivantes(self):
+        contexte = FauxContexte(image_refusee="prometheus-alertes")
+        faites = captures.pages_simples(self.page(contexte), self.sortie)
+        self.assertNotIn("prometheus-alertes", faites)
+        self.assertEqual(faites[-3:], ["prometheus-cibles", "spark-flux", "spark-lots"])
+        self.assertEqual(contexte.fermes, 6)
+
+    def test_alerte_de_la_panne_au_deuxieme_essai(self):
+        contexte = FauxContexte(regle_absente=1)
+        self.assertEqual(captures.alerte_panne(self.page(contexte), self.sortie), ["prometheus-alertes-panne"])
+        self.assertTrue((self.sortie / "prometheus-alertes-panne.png").exists())
+        self.assertFalse((self.sortie / "prometheus-alertes.png").exists(), "prometheus-alertes reste à l'étape 9")
+        self.assertEqual((contexte.ouverts, contexte.fermes, contexte.clics), (2, 2, 1))
+        self.assertEqual(contexte.visites, ["http://127.0.0.1:9090/alerts"] * 2)
+
+    def test_alerte_absente_erreur_apres_trois_essais(self):
+        contexte = FauxContexte(regle_absente=99)
+        with self.assertRaises(RuntimeError) as erreur:
+            captures.alerte_panne(self.page(contexte), self.sortie)
+        message = str(erreur.exception)
+        self.assertIn("VigieFluxMuet", message)
+        self.assertIn("3 essai(s)", message)
+        self.assertIn("Timeout 30000ms exceeded.", message)
+        self.assertNotIn("Call log", message, "une ligne seulement")
+        self.assertEqual((contexte.ouverts, contexte.fermes), (3, 3))
+        self.assertEqual(list(self.sortie.iterdir()), [])
+
+    def test_prometheus_arrete(self):
+        contexte = FauxContexte(refusees=("http://127.0.0.1:9090",))
+        with self.assertRaisesRegex(RuntimeError, "ERR_CONNECTION_REFUSED"):
+            captures.alerte_panne(self.page(contexte), self.sortie)
+        self.assertEqual(contexte.attentes, 0)
+
+    def test_fenetre_d_annonce_de_mlflow_fermee(self):
+        """MLflow 3.1 ouvre une annonce au milieu de la page des modèles : elle est fermée avant la capture. Sans
+        fenêtre, Échap seulement ; les pages de Prometheus et de Spark ne sont pas touchées."""
+        contexte = FauxContexte(fenetre=True)
+        captures.pages_simples(self.page(contexte), self.sortie)
+        self.assertEqual(contexte.croix, 1)
+        self.assertFalse(contexte.fenetre)
+        self.assertEqual(contexte.touches, ["Escape"], "la deuxième page de MLflow n'a plus de fenêtre")
+
+    def test_page_de_l_experience_du_projet(self):
+        self.api.side_effect = None
+        self.api.return_value = mock.Mock(json=lambda: {"experiment": {"experiment_id": "7", "name": "vigie-menaces"}})
+        self.assertEqual(captures.page_experience(), "http://127.0.0.1:5000/#/experiments/7")
+        self.assertEqual(self.api.call_args.kwargs["params"], {"experiment_name": "vigie-menaces"})
+        contexte = FauxContexte()
+        captures.pages_simples(self.page(contexte), self.sortie)
+        self.assertEqual(contexte.visites[0], "http://127.0.0.1:5000/#/experiments/7")
+        self.assertNotIn("http://127.0.0.1:5000/#/experiments", contexte.visites, "page absente de MLflow 3.1")
+
+    def test_experience_introuvable_racine_de_mlflow(self):
+        self.assertEqual(captures.page_experience(), "http://127.0.0.1:5000/#/")
+        self.api.side_effect = None
+        self.api.return_value = mock.Mock(json=lambda: {"error_code": "RESOURCE_DOES_NOT_EXIST"})
+        self.assertEqual(captures.page_experience(), "http://127.0.0.1:5000/#/")
+
+    def test_meme_experience_que_le_modele(self):
+        """Le nom vient de vigie.modele.service (qui demande Spark) : il est relu dans le texte du module."""
+        texte = (Path(captures.RACINE) / "src" / "vigie" / "modele" / "service.py").read_text(encoding="utf-8")
+        self.assertIn(f'EXPERIENCE = "{captures.EXPERIENCE_MLFLOW}"', texte)
+
+
+class FauxGrafana:
+    """Page de Playwright face à un faux Grafana : le formulaire de connexion n'accepte que `mdp` ; tant que la
+    connexion n'est pas faite, chaque page montre l'écran de connexion."""
+
+    def __init__(self, mdp):
+        self.mdp, self.saisies, self.connecte, self.visites, self.images = mdp, {}, False, [], []
+
+    def goto(self, url, **_):
+        self.visites.append(url)
+
+    def fill(self, champ, valeur):
+        self.saisies[champ] = valeur
+
+    def press(self, champ, touche):
+        self.connecte = touche == "Enter" and self.saisies.get("input[name=password]") == self.mdp
+
+    def locator(self, selecteur):
+        return mock.Mock(count=lambda: 0 if self.connecte or "input[name=user]" not in selecteur else 1)
+
+    def screenshot(self, path, full_page):
+        self.images.append(Path(path).name)
+
+
+class Grafana(unittest.TestCase):
+    ENV = {"ADMIN_WEB": "admin", "MDP_GRAFANA_WEB": "mdp-grafana-des-essais-" + "g" * 20}  # fictif
+
+    def setUp(self):
+        attente = mock.patch.object(captures, "attendre")
+        attente.start()
+        self.addCleanup(attente.stop)
+        api = mock.patch.object(captures.requests, "get", return_value=mock.Mock(
+            json=lambda: [{"uid": "vigie-sante", "url": "/d/vigie-sante/sante"}]))
+        self.api = api.start()
+        self.addCleanup(api.stop)
+        dossier = tempfile.TemporaryDirectory()
+        self.addCleanup(dossier.cleanup)
+        self.sortie = Path(dossier.name)
+
+    def test_connexion_par_le_formulaire_avant_les_tableaux(self):
+        page = FauxGrafana(self.ENV["MDP_GRAFANA_WEB"])
+        self.assertEqual(captures.grafana(page, self.ENV, self.sortie), ["grafana-vigie-sante"])
+        self.assertEqual(page.visites[0], "http://127.0.0.1:3000/login")
+        self.assertEqual(page.saisies["input[name=user]"], "admin")
+        self.assertTrue(page.visites[1].startswith("http://127.0.0.1:3000/d/vigie-sante/sante?orgId=1&kiosk"))
+        self.assertEqual(page.images, ["grafana-vigie-sante.png"])
+
+    def test_ecran_de_connexion_jamais_enregistre(self):
+        page = FauxGrafana("un autre mot de passe")
+        with self.assertRaisesRegex(RuntimeError, "écran de connexion"):
+            captures.grafana(page, self.ENV, self.sortie)
+        self.assertEqual(page.images, [])

@@ -1,6 +1,7 @@
 """Captures d'écran réelles des interfaces, pour le rapport et la présentation.
 
     python outils/captures.py --sortie preuves/captures [--seulement superset,grafana] [--jeu cert|essai]
+    python outils/captures.py --sortie preuves/captures --seulement panne   (alerte de la panne provoquée, chaîne)
     python outils/captures.py --sortie preuves/captures --renommer prometheus-alertes prometheus-alertes-panne
 
 À lancer sur la machine où tournent les conteneurs (ports ouverts sur 127.0.0.1). Les mots de passe sont lus dans .env.
@@ -87,12 +88,25 @@ def superset(page, env, sortie: Path, jeu: str = "cert") -> list[str]:
     return faites
 
 
+ECRAN_CONNEXION_GRAFANA = "input[name=user] >> visible=true"
+
+
 def grafana(page, env, sortie: Path) -> list[str]:
+    """Tableaux de bord de Grafana. La liste vient de l'API (identifiants de l'administrateur) ; le navigateur se
+    connecte d'abord par le formulaire de Grafana (champs user et password), sinon chaque page montrerait l'écran de
+    connexion. Une page qui le montre encore n'est jamais enregistrée."""
     base, faites = "http://127.0.0.1:3000", []
     auth = (env["ADMIN_WEB"], env["MDP_GRAFANA_WEB"])
+    page.goto(base + "/login", wait_until="domcontentloaded")
+    page.fill("input[name=user]", auth[0])
+    page.fill("input[name=password]", auth[1])
+    page.press("input[name=password]", "Enter")
+    attendre(page, 3)
     for tableau in requests.get(base + "/api/search?type=dash-db", auth=auth, timeout=30).json():
         page.goto(f"{base}{tableau['url']}?orgId=1&kiosk&from=now-6h&to=now", wait_until="domcontentloaded")
         attendre(page, 12)
+        if page.locator(ECRAN_CONNEXION_GRAFANA).count():
+            raise RuntimeError("Grafana montre son écran de connexion : connexion refusée, aucune capture")
         nom = "grafana-" + tableau["uid"]
         page.screenshot(path=str(sortie / f"{nom}.png"), full_page=True)
         faites.append(nom)
@@ -111,26 +125,92 @@ def airflow(page, env, sortie: Path) -> list[str]:
     return faites
 
 
+MLFLOW = "http://127.0.0.1:5000"
+EXPERIENCE_MLFLOW = "vigie-menaces"  # vigie.modele.service.EXPERIENCE
+ADRESSES_SIMPLES = {
+    "mlflow-experiences": MLFLOW + "/#/",  # remplacée par la page de l'expérience du projet quand MLflow la trouve
+    "mlflow-modele": "http://127.0.0.1:5000/#/models/vigie-detecteur",
+    "prometheus-alertes": "http://127.0.0.1:9090/alerts",
+    "prometheus-cibles": "http://127.0.0.1:9090/targets",
+    "spark-flux": "http://127.0.0.1:4040/StreamingQuery/",
+    "spark-lots": "http://127.0.0.1:4041/jobs/",
+}
+ALERTE_PANNE = "VigieFluxMuet"
+
+
+def page_experience(base: str = MLFLOW) -> str:
+    """Page des exécutions de l'expérience du projet. MLflow 3.1 n'a plus de page /#/experiments (elle répond « Page Not
+    Found ») ; sa racine ouvre la première expérience venue. Repli sur la racine si l'API ne répond pas."""
+    try:
+        reponse = requests.get(base + "/api/2.0/mlflow/experiments/get-by-name",
+                               params={"experiment_name": EXPERIENCE_MLFLOW}, timeout=10)
+        return f"{base}/#/experiments/{reponse.json()['experiment']['experiment_id']}"
+    except (requests.RequestException, ValueError, KeyError, TypeError):
+        return base + "/#/"
+
+
+def fermer_fenetres(onglet) -> None:
+    """Ferme une fenêtre d'annonce posée sur la page : MLflow 3.1 présente ainsi sa nouvelle page des modèles, au milieu
+    de la capture. Sans fenêtre, rien ne se passe."""
+    try:
+        croix = onglet.locator('[role="dialog"] [aria-label="Close"] >> visible=true').first
+        if croix.count():
+            croix.click(timeout=3_000)
+        else:
+            onglet.keyboard.press("Escape")
+        time.sleep(1)
+    except Exception:
+        pass
+
+
 def pages_simples(page, sortie: Path) -> list[str]:
-    """Interfaces sans connexion : MLflow, Prometheus, Spark."""
-    adresses = {
-        "mlflow-experiences": "http://127.0.0.1:5000/#/experiments",
-        "mlflow-modele": "http://127.0.0.1:5000/#/models/vigie-detecteur",
-        "prometheus-alertes": "http://127.0.0.1:9090/alerts",
-        "prometheus-cibles": "http://127.0.0.1:9090/targets",
-        "spark-flux": "http://127.0.0.1:4040/StreamingQuery/",
-        "spark-lots": "http://127.0.0.1:4041/jobs/",
-    }
+    """Interfaces sans connexion : MLflow, Prometheus, Spark. Un service absent du groupe démarré est sauté.
+    Un onglet neuf par page : après un chargement refusé (service arrêté), Chromium affiche sa page d'erreur un peu plus
+    tard, et cette page interromprait le chargement suivant fait dans le même onglet."""
     faites = []
+    adresses = dict(ADRESSES_SIMPLES, **{"mlflow-experiences": page_experience()})
     for nom, url in adresses.items():
+        onglet = page.context.new_page()
         try:
-            page.goto(url, wait_until="domcontentloaded", timeout=20_000)
+            onglet.goto(url, wait_until="domcontentloaded", timeout=20_000)
+            attendre(onglet, 4)
+            if nom.startswith("mlflow-"):
+                fermer_fenetres(onglet)
+            onglet.screenshot(path=str(sortie / f"{nom}.png"), full_page=True)
+            faites.append(nom)
         except Exception:
-            continue
-        attendre(page, 4)
-        page.screenshot(path=str(sortie / f"{nom}.png"), full_page=True)
-        faites.append(nom)
+            pass
+        finally:
+            onglet.close()
     return faites
+
+
+def alerte_panne(page, sortie: Path, essais: int = 3) -> list[str]:
+    """Page des alertes de Prometheus pendant la panne provoquée (chapitre 11), sous un nom à elle :
+    prometheus-alertes-panne. L'étape 9 refait prometheus-alertes, sans alerte active. La page n'est prise que si la
+    règle VigieFluxMuet y est affichée ; jusqu'à `essais` essais, chacun dans un onglet neuf. L'erreur levée après le
+    dernier essai ne cite que la page de Prometheus."""
+    derniere = "aucun essai"
+    for numero in range(essais):
+        if numero:
+            time.sleep(5)
+        onglet = page.context.new_page()
+        try:
+            onglet.goto(ADRESSES_SIMPLES["prometheus-alertes"], wait_until="domcontentloaded", timeout=30_000)
+            regle = onglet.locator(f"text={ALERTE_PANNE} >> visible=true").first
+            regle.wait_for(timeout=30_000)
+            try:  # la règle dépliée montre l'alerte active, ses étiquettes et depuis quand
+                regle.click(timeout=5_000)
+            except Exception:
+                pass
+            attendre(onglet, 3)
+            onglet.screenshot(path=str(sortie / "prometheus-alertes-panne.png"), full_page=True)
+            return ["prometheus-alertes-panne"]
+        except Exception as erreur:
+            derniere = f"{type(erreur).__name__}: {str(erreur).splitlines()[0] if str(erreur) else ''}"[:200]
+        finally:
+            onglet.close()
+    raise RuntimeError(f"alerte {ALERTE_PANNE} non capturée après {essais} essai(s) : {derniere}")
 
 
 def noms_des_captures(entree) -> list[str]:
@@ -212,7 +292,7 @@ def main(argv=None) -> int:
 
     env, bilan = lire_env(options.env), {}
     interfaces = {"superset": lambda p, e, s: superset(p, e, s, options.jeu), "grafana": grafana, "airflow": airflow,
-                  "simples": lambda p, e, s: pages_simples(p, s)}
+                  "simples": lambda p, e, s: pages_simples(p, s), "panne": lambda p, e, s: alerte_panne(p, s)}
     with sync_playwright() as p:
         navigateur = p.chromium.launch()
         for nom in options.seulement.split(","):
