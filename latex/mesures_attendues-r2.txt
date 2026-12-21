@@ -45,6 +45,7 @@ chaine_cert_bascule_v2 | issue de la bascule vers le réglage v2 : acceptee ou r
 chaine_cert_dag_vigie_bascule_kappa_s | durée du DAG vigie_bascule à l'étape kappa, en secondes (nombre seul) | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
 chaine_cert_dag_vigie_entrainement_lots_v1_s | durée du DAG vigie_entrainement à l'étape lots_v1, en secondes (nombre seul) | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
 chaine_cert_dag_vigie_evaluation_evaluation_s | durée du DAG vigie_evaluation à l'étape evaluation, en secondes (nombre seul) | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
+chaine_cert_dag_vigie_evaluation_kappa_s | durée du DAG vigie_evaluation à l'étape kappa (réglage v2, après la bascule), en secondes (nombre seul) | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
 chaine_cert_dag_vigie_quotidien_evaluation_s | durée du DAG vigie_quotidien sur toute la période, étape evaluation, en secondes | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
 chaine_cert_dag_vigie_quotidien_lots_v1_s | durée du DAG vigie_quotidien jusqu'au début du test, étape lots_v1, en secondes | tests/integration/chaine.sh, jeu cert (chaine_cert.json)
 chaine_cert_dag_vigie_rejeu_kappa_s | durée du DAG vigie_rejeu (réglage v2) à l'étape kappa, en secondes (nombre seul) | tests/integration/chaine.sh, jeu cert (chaine_cert.json)

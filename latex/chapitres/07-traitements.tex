@@ -43,7 +43,7 @@ s'arrête. Il note ensuite, dans la table \code{supervision.cibles}, la position
 qualité vérifiera que Silver a bien traité tout ce qui était arrivé (\cref{sec-r2-porte}). Lors de l'exécution complète,
 avant que le travail \code{effacement} (\cref{sec-r2-effacement}) ne retire du lac les lignes de la personne effacée,
 Bronze contenait
-\mesure{bronze_nb_activites} activités (rejeu complet, générateur et lot d'anomalies, \cref{sec-r2-rejeu-sources}),
+\mesure{bronze_nb_activites} activités (rejeu complet, générateur pendant la menace puis pendant la panne provoquée, et lot d'anomalies, \cref{tab-r2-comptes}),
 \mesure{bronze_nb_cdc_rh} messages RH et \mesure{bronze_nb_postes} messages de postes.
 
 \section{Silver : déchiffrer, contrôler, pseudonymiser}
@@ -156,7 +156,7 @@ motif. Lors de l'exécution complète, \mesure{anomalies_nb_conformes} des \mesu
 dernier lot ont fini à leur place, dont \mesure{anomalies_nb_quarantaine} en quarantaine et
 \mesure{anomalies_nb_ecartees} écarté comme doublon : c'est toute la quarantaine et tous les doublons du
 \cref{tab-r2-bilan-silver}. Les données de CERT et du générateur n'ont donc envoyé aucune ligne en
-quarantaine et n'ont produit aucun doublon ; sur les données, les règles bloquantes et majeures n'ont été éprouvées que
+quarantaine et n'ont produit aucun doublon ; dans cette exécution, aucune règle bloquante n'a été éprouvée (le lot ne contenait aucun défaut de notre propre chaîne), et les règles majeures ne l'ont été que
 par des défauts fabriqués exprès.
 
 \begin{table}[htbp]

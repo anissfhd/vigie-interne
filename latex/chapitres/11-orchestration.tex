@@ -183,12 +183,12 @@ la porte, âge des données publiées, retard de la capture RH, alertes métier 
 (\cref{fig-r2-capture-grafana}). La panne provoquée du \cref{chap-tests} vérifie que l'alerte \code{VigieFluxMuet}
 s'affiche (\cref{fig-r2-capture-prometheus}).
 
-% TODO capture : preuves/captures/grafana-vigie-sante.png (outils/captures.py --seulement grafana, uid vigie-sante).
+% Capture : preuves/captures/grafana-vigie-sante.png, prise par la chaîne (outils/captures.py --seulement grafana).
 \capturereelle{grafana-vigie-sante.png}{Capture réelle : tableau de bord de supervision dans
   Grafana.}{fig-r2-capture-grafana}
 
-% TODO capture : preuves/captures/prometheus-alertes-panne.png, prise par tests/integration/chaine.sh pendant la panne
-% provoquée, quand l'alerte VigieFluxMuet est active (outils/captures.py --seulement simples, puis renommée).
+% Capture : preuves/captures/prometheus-alertes-panne.png, prise par tests/integration/chaine.sh pendant la panne
+% provoquée, quand l'alerte VigieFluxMuet est active (outils/captures.py --seulement panne).
 \capturereelle{prometheus-alertes-panne.png}{Capture réelle : alertes techniques dans Prometheus pendant la panne
   provoquée.}{fig-r2-capture-prometheus}
 

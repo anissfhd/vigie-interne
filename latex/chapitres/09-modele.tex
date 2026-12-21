@@ -463,7 +463,7 @@ modèles d'arbres sont entièrement au-dessus de celui de la règle. L'écart en
 faible devant ces intervalles, sur la validation comme sur le test, et la régression logistique ne se distingue pas de la
 règle simple en AUC-PR. Au budget de 5, la plupart des alertes restent fausses : sur le test, la précision par journée du
 gradient boosting n'est que de \mesure{evaluation_v1_gradient_boosting_test_precision_journee}, ce que le budget explique
-en partie (\cref{sec-r2-mesures}). L'exécution mesurée était en mode léger, avec la grille
+en partie (\cref{sec-r2-mesures}) ; avec les \mesure{evaluation_v1_gradient_boosting_test_alertes_par_jour_ouvre} alertes par jour ouvré du gradient boosting, et non 5, même un modèle parfait aurait surtout des alertes fausses. L'exécution mesurée était en mode léger, avec la grille
 \texttt{\mesure{apprentissage_v1_grille}} et un négatif sur trois : aucun résultat n'est donné pour la grille complète. Le réglage
 v2 n'a pas donné de meilleur modèle : son candidat a été refusé par la promotion, puis mis en service par la bascule
 parce qu'il bat la règle simple ; sur le test, il retrouve \mesure{evaluation_v2_foret_aleatoire_test_personnes_detectees}
