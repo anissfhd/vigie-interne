@@ -207,3 +207,54 @@ class TestEffacement(Rejeux):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Troncons(unittest.TestCase):
+    """Un rejeu au plus vite fait en plusieurs tronçons (--jusqu-au, puis la suite) dépose la somme de leurs chiffres."""
+
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        self.dossier = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dossier.cleanup)
+        self.chemin = Path(self.dossier.name) / "rejeu" / "troncons.json"
+
+    @staticmethod
+    def troncon(messages, facteur=0.0, duree=10.0):
+        return {"facteur": facteur, "messages": messages, "ignores": 1, "lignes_rh": 2, "postes": 3, "duree_s": duree,
+                "attente_depart_s": 4.0, "attente_rh_s": 0.5, "duree_envoi_s": duree / 2, "octets": messages * 100,
+                "envoyes": messages}
+
+    def test_deux_troncons_qui_se_suivent(self):
+        from vigie.sources.rejeu import cumuler, mesures_rejeu
+        vide, milieu, fin = {}, {"2010-01": (900, True), "2010-02": (40, False)}, {"2010-01": (900, True), "2010-02": (75, True)}
+        premiers = cumuler(self.chemin, vide, milieu, self.troncon(940))
+        self.assertEqual(len(premiers), 1)
+        tous = cumuler(self.chemin, milieu, fin, self.troncon(35, duree=4.0))
+        self.assertEqual(len(tous), 2)
+        m = mesures_rejeu(tous)
+        self.assertEqual((m["sources_rejeu_nb_messages"], m["sources_rejeu_nb_ignores_effaces"], m["sources_rejeu_nb_lignes_rh"],
+                          m["sources_rejeu_nb_postes"], m["sources_rejeu_nb_troncons"]), (975, 2, 4, 6, 2))
+        self.assertEqual(m["sources_rejeu_duree_s"]["valeur"], 14.0)
+        self.assertEqual(m["sources_rejeu_attente_depart_s"]["valeur"], 8.0)
+        self.assertEqual(m["sources_rejeu_debit"]["valeur"], round(975 / 7.0))
+        self.assertEqual(m["sources_rejeu_octets_moyens"]["valeur"], 100.0)
+
+    def test_suite_rompue_apres_une_coupure(self):
+        from vigie.sources.rejeu import cumuler
+        milieu = {"2010-01": (900, False)}
+        self.assertEqual(len(cumuler(self.chemin, {}, milieu, self.troncon(900))), 1)
+        # Coupure brutale pendant le tronçon suivant : la reprise ne commence pas où le tronçon noté s'est arrêté.
+        self.assertIsNone(cumuler(self.chemin, {"2010-01": (920, False)}, {"2010-01": (950, True)}, self.troncon(30)))
+        self.assertFalse(self.chemin.exists())
+
+    def test_troncon_ralenti_ou_reprise_sans_note(self):
+        from vigie.sources.rejeu import cumuler
+        self.assertIsNone(cumuler(self.chemin, {}, {"2010-01": (10, False)}, self.troncon(10, facteur=60.0)))
+        self.assertFalse(self.chemin.exists())
+        self.assertIsNone(cumuler(self.chemin, {"2010-01": (10, False)}, {"2010-01": (20, True)}, self.troncon(10)))
+
+    def test_nouveau_rejeu_oublie_les_anciens_troncons(self):
+        from vigie.sources.rejeu import cumuler
+        cumuler(self.chemin, {}, {"2010-01": (5, False)}, self.troncon(5))
+        self.assertEqual(len(cumuler(self.chemin, {}, {"2010-01": (8, True)}, self.troncon(8))), 1)

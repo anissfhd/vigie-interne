@@ -41,7 +41,8 @@ Un quatrième niveau, la \emph{chaîne complète}, rejoue toute la démonstratio
 travail \code{chaine.yml}, lancé à la main ou par un envoi sur la branche \code{chaine/essai} ou \code{chaine/cert},
 exécute \code{tests/integration/chaine.sh} en neuf étapes : préparation des données, construction des images, collecte et
 rejeu de l'historique jusqu'au début du test, DAG du lot et de l'entraînement, flux continu sur la période de test avec la
-menace simulée et la panne provoquée, évaluation, rejeu Kappa et bascule, effacement d'un employé, puis tableaux de bord
+menace simulée, un lot de messages défectueux et la panne provoquée, évaluation, rejeu Kappa et bascule, effacement d'un
+employé, puis tableaux de bord
 et captures d'écran. Il tourne sur le jeu fictif ou sur CERT~r4.2. Seuls les fichiers de mesures et les captures quittent
 la machine : les données CERT ne vont ni dans un cache ni dans un artefact, et le journal ne cite aucune valeur du jeu.
 Les chiffres de ce rapport viennent de l'exécution sur CERT~r4.2.

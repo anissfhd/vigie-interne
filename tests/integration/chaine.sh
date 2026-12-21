@@ -4,8 +4,10 @@
 #   2. images : construction des images du projet ;
 #   3. collecte : amorçage (topics, coffre, état RH, Debezium), rejeu de l'historique jusqu'au début du test ;
 #   4. Airflow : vigie_quotidien (Bronze jusqu'à la publication), puis vigie_entrainement (modèle mis en service) ;
-#   5. temps réel : le flux Spark lit la période de test rejouée, une menace simulée, puis une panne provoquée du flux ;
-#   6. Airflow : vigie_quotidien sur toute la période, parité, vigie_evaluation (seule lecture du test), bilan de la panne ;
+#   5. temps réel : le flux Spark lit la période de test rejouée, une menace simulée, un lot de messages défectueux,
+#      puis une panne provoquée du flux ;
+#   6. bilans de la panne et du lot défectueux, puis Airflow : vigie_quotidien sur toute la période, parité,
+#      vigie_evaluation (seule lecture du test) et temps de réponse du cube ;
 #   7. rejeu Kappa : vigie_rejeu avec le réglage v2, vigie_bascule, puis l'évaluation du réglage v2 ;
 #   8. effacement d'un employé : destruction de sa clé, suppression portée par Debezium, travail effacement ;
 #   9. restitution : Superset, Grafana, MLflow, captures d'écran, et tous les services ensemble si la machine le permet.
@@ -318,6 +320,11 @@ outil vigie.chaine attendre-flux --minutes 90 || echouer "le flux n'a pas rattra
 python3 outils/demo.py menace --attente 900 || echouer "aucune alerte pour la menace simulée"
 sleep 30 # dernier relevé de Prometheus
 latences_prometheus
+# Lot de messages défectueux (chapitre 6), envoyé avant la panne, hors de sa fenêtre : le travail anomalies vérifie à
+# l'étape 6 que chacun a fini à sa place dans Silver. Le journal d'Actions ne reçoit que des totaux.
+outil vigie.sources.anomalies > /tmp/vigie_anomalies.log 2>&1 \
+  || { grep -E "^ERREUR" /tmp/vigie_anomalies.log | tail -n 5; echouer "envoi du lot d'anomalies"; }
+grep -E "^attendu" /tmp/vigie_anomalies.log | sed -E 's/ ; journal.*//' || true
 # Panne provoquée (chapitre 13) : le générateur envoie toujours ; le flux doit repartir de ses points de reprise sans
 # rien perdre ni doubler. « travail panne » compte les pertes et les doublons à l'étape 6, quand spark-lots est là.
 panne_provoquee
@@ -339,6 +346,13 @@ case $code in # 3 : pertes ou doublons, comptés et notés ; bloquant sur le jeu
   3) [ "$JEU" = cert ] || echouer "pertes ou doublons après la panne provoquée"
      info "ATTENTION : pertes ou doublons après la panne provoquée (preuves/mesures/panne.json)" ;;
   *) echouer "bilan de la panne provoquée (code $code)" ;;
+esac
+code=0; travail anomalies || code=$?
+case $code in # 3 : un message du lot d'anomalies n'a pas fini à sa place dans Silver
+  0) ;;
+  3) [ "$JEU" = cert ] || echouer "lot d'anomalies : des messages ne sont pas à leur place dans Silver"
+     info "ATTENTION : lot d'anomalies pas entièrement à sa place (preuves/mesures/anomalies.json)" ;;
+  *) echouer "vérification du lot d'anomalies (code $code)" ;;
 esac
 dag vigie_quotidien '{}' 240 || echouer "vigie_quotidien après le flux"
 travail parite || echouer "parité entre le flux et les lots"

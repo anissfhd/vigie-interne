@@ -10,6 +10,11 @@ changements dans leur topic CDC (garantie G1). Le référentiel des postes part 
 Reprise : technique.avancement garde, pour chaque mois, le nombre de lignes confirmées par Kafka. Après un arrêt propre
 (fin, --jusqu-au, Ctrl-C ou docker stop), la reprise n'envoie aucun doublon ; après une coupure brutale, au plus les
 20 000 dernières lignes repartent, avec le même contenu (Silver dédoublonne sur id_evenement).
+
+Mesures du rapport (sources_rejeu.json) : un rejeu fait au plus vite (--facteur 0) peut l'être en plusieurs tronçons,
+--jusqu-au puis la suite, comme dans tests/integration/chaine.sh. Chaque tronçon note ses chiffres dans
+preuves/rejeu/troncons.json, et le dernier dépose leur somme, à condition que chaque tronçon commence exactement où le
+précédent s'est arrêté. Un tronçon interrompu, en échec ou ralenti rompt la suite : rien n'est alors déposé.
 """
 from __future__ import annotations
 
@@ -67,7 +72,7 @@ class Rejeu:
         self.calendrier = outils.Calendrier(
             self.base, self.emetteur, self.barriere, self.topics, outils.filtrer_changements(changements, self.effaces),
             outils.postes_publies(self.dossier.postes(), self.effaces), publies)
-        avancement = self.base.avancement()
+        avancement = self.avancement_depart = self.base.avancement()
         self.repris = any(n or termine for n, termine in avancement.values())
         debut = self.montre()
         self.barriere.au_depart()
@@ -155,6 +160,68 @@ class Rejeu:
         self.sortie(f"{horodatage} | {mois} : {position} lignes | {self.bilan.messages} messages envoyés, {debit:.0f} par seconde")
 
 
+def fichier_troncons() -> Path:
+    return config.dossier_preuves() / "rejeu" / "troncons.json"
+
+
+def signature(avancement: dict) -> dict:
+    """Avancement {mois: (lignes confirmées, terminé)} sous une forme que JSON garde telle quelle."""
+    return {mois: [int(n), bool(termine)] for mois, (n, termine) in sorted(avancement.items())}
+
+
+def cumuler(chemin: Path, depart: dict, fin: dict, troncon: dict) -> list[dict] | None:
+    """Ajoute ce tronçon à ceux déjà notés, s'il commence exactement où le précédent s'est arrêté. Rend la suite des
+    tronçons du rejeu, ou None si elle est rompue (reprise après une coupure, tronçon ralenti) : le fichier est alors
+    supprimé, et rien ne sera déposé pour le rapport."""
+    depart, fin = signature(depart), signature(fin)
+    troncons = None
+    if not any(n or termine for n, termine in depart.values()):
+        troncons = []  # un rejeu qui commence : les tronçons d'un rejeu précédent sont oubliés
+    else:
+        try:
+            note = json.loads(chemin.read_text(encoding="utf-8"))
+            if note["fin"] == depart:
+                troncons = list(note["troncons"])
+        except (OSError, ValueError, KeyError, TypeError):
+            troncons = None
+    if troncons is None or troncon["facteur"] != 0:
+        oublier_troncons(chemin)
+        return None
+    troncons.append(troncon)
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    chemin.write_text(json.dumps({"fin": fin, "troncons": troncons}, ensure_ascii=False, indent=1), encoding="utf-8")
+    return troncons
+
+
+def oublier_troncons(chemin: Path | None = None) -> None:
+    try:
+        (chemin or fichier_troncons()).unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def mesures_rejeu(troncons: list[dict]) -> dict:
+    """Somme des tronçons d'un rejeu complet : volumes, durées, débit d'envoi et taille moyenne d'un message."""
+    def total(cle):
+        return sum(t[cle] for t in troncons)
+
+    def secondes(cle):
+        return {"valeur": round(total(cle), 1), "decimales": 1, "unite": "s"}
+
+    messages = total("messages")
+    return {
+        "sources_rejeu_nb_messages": messages,
+        "sources_rejeu_nb_ignores_effaces": total("ignores"),
+        "sources_rejeu_nb_lignes_rh": total("lignes_rh"),
+        "sources_rejeu_nb_postes": total("postes"),
+        "sources_rejeu_nb_troncons": len(troncons),
+        "sources_rejeu_duree_s": secondes("duree_s"),
+        "sources_rejeu_attente_depart_s": secondes("attente_depart_s"),
+        "sources_rejeu_attente_rh_s": secondes("attente_rh_s"),
+        "sources_rejeu_debit": {"valeur": round(messages / max(total("duree_envoi_s"), 1e-9)), "decimales": 0},
+        "sources_rejeu_octets_moyens": {"valeur": round(total("octets") / max(total("envoyes"), 1), 1), "decimales": 0}}
+
+
 def analyseur() -> argparse.ArgumentParser:
     a = argparse.ArgumentParser(prog="python -m vigie.sources.rejeu", description="Rejoue l'historique préparé dans Kafka")
     a.add_argument("--facteur", type=float, default=0.0,
@@ -193,13 +260,17 @@ def main(argv=None, *, topics: kafka.Topics | None = None, barriere=None, emette
         rejeu = Rejeu(dossier, base, emetteur, barriere, topics, options.facteur, options.jusqu_au)
         with outils.arret_propre():
             bilan = rejeu.executer()
+        avancement_fin = base.avancement()
     except KeyboardInterrupt:
+        oublier_troncons()  # un tronçon interrompu : les chiffres des tronçons ne s'additionnent plus
         print("rejeu interrompu : relancer la même commande pour reprendre", file=sys.stderr)
         return 2
     except (kafka.EnvoiEchoue, BarriereNonFranchie) as erreur:
+        oublier_troncons()
         print(f"ERREUR : {erreur}", file=sys.stderr)
         return 2
     except Exception as erreur:  # noqa: BLE001 - le programme rend 2 et dit pourquoi
+        oublier_troncons()
         traceback.print_exc()
         print(f"ERREUR : {type(erreur).__name__} : {erreur}", file=sys.stderr)
         return 2
@@ -212,20 +283,22 @@ def main(argv=None, *, topics: kafka.Topics | None = None, barriere=None, emette
           f"{rejeu.calendrier.lignes_rh} ligne(s) RH écrite(s), {rejeu.calendrier.postes_envoyes} poste(s) publié(s), {duree:.1f} s "
           f"(dont {rejeu.attente_depart:.1f} s d'attente de Debezium au départ et {rejeu.calendrier.duree_rh:.1f} s pour les "
           f"changements RH)")
-    if bilan.termine and not rejeu.repris and options.facteur == 0:
-        # Seul un rejeu complet, d'une traite et au plus vite, donne des chiffres comparables pour le rapport.
-        outils.deposer_mesures("sources_rejeu", {
-            "sources_rejeu_nb_messages": bilan.messages,
-            "sources_rejeu_nb_ignores_effaces": bilan.ignores,
-            "sources_rejeu_nb_lignes_rh": rejeu.calendrier.lignes_rh,
-            "sources_rejeu_nb_postes": rejeu.calendrier.postes_envoyes,
-            "sources_rejeu_duree_s": {"valeur": round(duree, 1), "decimales": 1, "unite": "s"},
-            "sources_rejeu_attente_depart_s": {"valeur": round(rejeu.attente_depart, 1), "decimales": 1, "unite": "s"},
-            "sources_rejeu_attente_rh_s": {"valeur": round(rejeu.calendrier.duree_rh, 1), "decimales": 1, "unite": "s"},
-            "sources_rejeu_debit": {"valeur": round(bilan.messages / max(rejeu.duree_envoi, 1e-9)), "decimales": 0},
-            "sources_rejeu_octets_moyens": {"valeur": round(emetteur.octets / max(emetteur.envoyes, 1), 1), "decimales": 0}})
+    troncon = {"facteur": options.facteur, "messages": bilan.messages, "ignores": bilan.ignores,
+               "lignes_rh": rejeu.calendrier.lignes_rh, "postes": rejeu.calendrier.postes_envoyes, "duree_s": duree,
+               "attente_depart_s": rejeu.attente_depart, "attente_rh_s": rejeu.calendrier.duree_rh,
+               "duree_envoi_s": rejeu.duree_envoi, "octets": emetteur.octets, "envoyes": emetteur.envoyes}
+    try:
+        troncons = cumuler(fichier_troncons(), rejeu.avancement_depart, avancement_fin, troncon)
+    except OSError as erreur:
+        print(f"ATTENTION : tronçon du rejeu non noté ({erreur})")
+        troncons = None
+    if troncons is None:
+        print("(rejeu repris après une coupure, ou ralenti : mesures du rapport non déposées)")
+    elif bilan.termine:
+        # Seul un rejeu complet, au plus vite et sans tronçon rompu, donne des chiffres comparables pour le rapport.
+        outils.deposer_mesures("sources_rejeu", mesures_rejeu(troncons))
     else:
-        print("(rejeu partiel, repris ou ralenti : mesures du rapport non déposées)")
+        print(f"tronçon {len(troncons)} du rejeu noté : ses chiffres s'ajouteront à ceux de la suite")
     return 0
 
 

@@ -109,7 +109,8 @@ class Structure(unittest.TestCase):
         utilises = {t.travail for dag in self.dags.values() for t in travaux(dag)}
         # panne : bilan de la panne provoquée, lancé seulement par tests/integration/chaine.sh
         # temps_cube : temps de réponse du cube pour le rapport (chapitre 8), lancé seulement par chaine.sh lui aussi
-        self.assertEqual(utilises, set(CATALOGUE) - {"effacement", "panne", "temps_cube"})
+        # anomalies : le lot de messages défectueux envoyé par la chaîne a-t-il fini à sa place ? chaine.sh seulement
+        self.assertEqual(utilises, set(CATALOGUE) - {"effacement", "panne", "temps_cube", "anomalies"})
 
     def test_evaluation_a_part_et_sans_reprise(self):
         for dag_id, dag in self.dags.items():

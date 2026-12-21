@@ -16,6 +16,7 @@
     "parite":        {"module": "vigie.traitements.parite", "minutes": 20, "parametres": {}},
     "effacement":    {"module": "vigie.traitements.effacement", "minutes": 40, "parametres": {"immediat": "oui|non"}},
     "panne":         {"module": "vigie.traitements.panne", "minutes": 20, "parametres": {}},
+    "anomalies":     {"module": "vigie.traitements.anomalies", "minutes": 20, "parametres": {}},
     "temps_cube":    {"module": "vigie.traitements.temps_cube", "minutes": 20, "parametres": {}},
     "maintenance":   {"module": "vigie.traitements.maintenance", "minutes": 40, "parametres": {}}
   }

@@ -100,7 +100,11 @@ plus les 20\,000 dernières lignes repartent, avec exactement le même contenu :
 employé inscrit au registre des effacements n'est jamais renvoyé.
 
 Le \cref{tab-r2-rejeu} donne les chiffres du rejeu complet des données CERT. Ils ne sont déposés que pour un rejeu fait
-d'une traite, au plus vite et sans reprise, afin de rester comparables.
+au plus vite (\code{--facteur 0}), afin de rester comparables : d'une traite, ou en tronçons qui se suivent exactement.
+L'exécution complète le fait en \mesure{sources_rejeu_nb_troncons} tronçons : l'historique jusqu'au début de la période
+de test, puis la période de test une fois le flux démarré. Chaque tronçon note ses chiffres, et le dernier dépose leur
+somme ; un tronçon interrompu ou ralenti rompt la suite, et rien n'est alors déposé. Les durées sont celles des tronçons,
+sans le temps passé entre eux.
 
 \begin{table}[htbp]
   \centering
@@ -140,9 +144,12 @@ dont \mesure{sources_generateur_nb_menace} pour le scénario de menace.
 
 Le programme \code{vigie.sources.anomalies} envoie enfin un lot de messages défectueux et étiquetés : JSON cassé, champ
 absent, doublon, date hors période, et sur demande des défauts de chiffrement. Chaque envoi est noté avec sa partition et
-sa position Kafka ; on vérifie ensuite que chacun finit en quarantaine avec le bon motif (\cref{sec-r2-qualite}). Le
-dernier lot comptait \mesure{sources_anomalies_nb_messages} messages, dont
-\mesure{sources_anomalies_nb_quarantaine_attendus} devaient finir en quarantaine.
+sa position Kafka. L'exécution complète en envoie un lot pendant le flux continu, un message par type de défaut de la
+source, plus un doublon et un conflit d'identifiant ; à l'étape suivante, le travail \code{anomalies} cherche chaque
+envoi dans Silver par sa position : en quarantaine avec le bon motif, gardé, ou écarté comme doublon
+(\cref{sec-r2-qualite}). Le dernier lot comptait \mesure{sources_anomalies_nb_messages} messages, dont
+\mesure{sources_anomalies_nb_quarantaine_attendus} devaient finir en quarantaine ; \mesure{anomalies_nb_conformes} des
+\mesure{anomalies_nb_verifies} envois vérifiés étaient à leur place.
 
 \section{La capture des changements RH}
 \label{sec-r2-cdc}
