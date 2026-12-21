@@ -87,6 +87,17 @@ class TestJourneesEtPersonnes(unittest.TestCase):
                          [("A", "2010-07-01", 0.7, True), ("A", "2010-07-02", 0.4, False), ("B", "2010-07-01", 0.9, False), ("B", "2010-07-03", 0.1, False)])
         self.assertEqual((rappel_par_classement(j, 1), rappel_par_classement(j, 2)), (0.0, 1.0))
 
+    def test_egalites_au_rang_de_coupure(self):
+        # Quatre journées du même jour au même score, une seule malveillante, deux places : elle compte pour moitié,
+        # quel que soit le pseudonyme qui la porte (avant, l'ordre alphabétique des pseudonymes décidait seul).
+        instants = np.array(["2010-07-01T09:00"] * 4 + ["2010-07-02T09:00"], dtype="datetime64[s]")
+        for comptes in (["A", "B", "C", "D", "A"], ["D", "C", "B", "A", "D"]):
+            j = par_journee(comptes, instants, [0.3, 0.3, 0.3, 0.3, 0.1], [1, 0, 0, 0, 0])
+            self.assertEqual([rappel_par_classement(j, k) for k in (0, 1, 2, 4)], [0.0, 0.25, 0.5, 1.0])
+        # Au-dessus de la coupure, une journée compte entière ; seules les égales se partagent la place restante.
+        j = par_journee(["A", "B", "C", "D"], instants[:4], [0.9, 0.3, 0.3, 0.1], [1, 1, 0, 0])
+        self.assertEqual((rappel_par_classement(j, 1), rappel_par_classement(j, 2)), (0.5, 0.75))
+
     def test_une_fausse_alerte_ne_vaut_pas_detection(self):
         b = self.bilan(["A", "A", "A", "B", "B"], [0.2, 0.3, 0.9, 0.95, 0.1], [0, 1, 1, 0, 1], ["", "A", "A", "", "B"], [0, 2, 2, 0, 1])
         self.assertEqual((b["personnes"], b["personnes_detectees"], b["delai_median_heures"]), (2, 1, 6.0))

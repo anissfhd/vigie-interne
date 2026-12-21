@@ -6,9 +6,13 @@ Deux cas sont permis :
 - retour arrière : la version demandée était en service juste avant et a été remplacée il y a moins de 7 jours
   (« kappa annuler ») ; aucun autre contrôle, on revient à ce qui marchait. Annuler un retour arrière n'en est pas un :
   repartir vers la version abandonnée demande les mêmes contrôles qu'une première bascule ;
-- sinon, trois conditions : la dernière comparaison du rejeu (travail comparaison) a moins de 24 h et aucun contrôle
+- sinon, deux conditions : la dernière comparaison du rejeu (travail comparaison) a moins de 24 h et aucun contrôle
   bloquant faux ; le dernier verdict qualité de la version demandée, sans compter « aucune_nouveaute », est conforme
-  ou une dérogation ; un modèle appris sur les mêmes variables existe, sinon la règle simple prend le relais.
+  ou une dérogation.
+Modèle mis en service avec la version (modele_pour) : celui en service s'il a appris sur les mêmes variables ; sinon le
+candidat appris sur ces variables, s'il bat la règle simple sur la validation (décision de la promotion) ; sinon la
+règle simple. Pendant le rejeu, la promotion de la v2 n'écrit rien dans supervision.versions_actives : c'est ici que
+son modèle entre en service, et la notation de la v2 a noté avec le même choix.
 La bascule ajoute dans supervision.versions_actives une ligne ('traitements', version), et une ligne ('modele', ...) si
 le modèle change, dans une même transaction. Le flux continu (vigie.traitements.flux) suit cette table : il arrête
 silver et score, puis les relance avec le nouveau réglage ; le nouveau score part muet jusqu'à la dernière position de
@@ -25,9 +29,9 @@ from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
-from vigie import config
+from vigie import config, promotion
 
-REGLE = "regle"
+REGLE = promotion.REGLE
 RETOUR_POSSIBLE = timedelta(days=7)
 FRAICHEUR_COMPARAISON = timedelta(hours=24)
 VERDICTS_ACCEPTES = ("conforme", "derogation")
@@ -85,25 +89,34 @@ def modele_avant(faits: Faits) -> str | None:
     return precedents[0] if precedents else None
 
 
-def choisir_modele(faits: Faits, retour: bool, variables_de, candidat_pour) -> tuple[str, str]:
-    """(version du modèle à mettre en service, explication).
+def modele_pour(reglage: str, actif: str, variables_de, candidat_pour) -> tuple[str, str]:
+    """(version du modèle qui note les variables `reglage`, explication), quand `actif` est le modèle en service.
 
     `variables_de(version)` : réglage des variables d'un modèle MLflow (étiquette version_variables), None si inconnu.
-    `candidat_pour(reglage)` : version du candidat appris sur ce réglage, ou None.
-    Un modèle appris sur d'autres variables ne doit jamais noter (service.charger le refuse) : à défaut, la règle simple.
+    `candidat_pour(reglage)` : version du candidat appris sur ce réglage et meilleur que la règle simple, ou None.
+    Un modèle appris sur d'autres variables ne doit jamais noter (service.charger le refuse) : à défaut, la règle simple,
+    valable pour tous les réglages. La bascule et la notation d'un réglage hors service (rejeu) font le même choix.
     """
-    essais = [(faits.modele_actif, "modèle déjà en service")]
-    if retour:
-        essais.insert(0, (modele_avant(faits), "modèle en service avant la bascule annulée"))
-    for version, pourquoi in essais:
-        if version == REGLE:
-            return REGLE, f"règle simple ({pourquoi}), valable pour tous les réglages"
-        if version is not None and variables_de(version) == faits.vers:
-            return version, f"{pourquoi}, appris sur les variables {faits.vers}"
-    candidat = candidat_pour(faits.vers)
+    if actif != REGLE and variables_de(actif) == reglage:
+        return actif, f"modèle déjà en service, appris sur les variables {reglage}"
+    candidat = candidat_pour(reglage)
     if candidat is not None:
-        return candidat, f"candidat appris sur les variables {faits.vers}"
-    return REGLE, f"aucun modèle appris sur les variables {faits.vers} : règle simple en attendant un apprentissage"
+        return candidat, f"candidat appris sur les variables {reglage}, meilleur que la règle simple"
+    if actif == REGLE:
+        return REGLE, f"règle simple déjà en service : aucun candidat appris sur les variables {reglage} ne la bat"
+    return REGLE, f"aucun modèle appris sur les variables {reglage} ne bat la règle simple : règle simple"
+
+
+def choisir_modele(faits: Faits, retour: bool, variables_de, candidat_pour) -> tuple[str, str]:
+    """(version du modèle à mettre en service avec faits.vers, explication). Un retour arrière reprend d'abord le modèle
+    en service avant la bascule annulée ; sinon, ou s'il ne lit pas ces variables, le choix de modele_pour."""
+    if retour:
+        avant = modele_avant(faits)
+        if avant == REGLE:
+            return REGLE, "règle simple, en service avant la bascule annulée"
+        if avant is not None and variables_de(avant) == faits.vers:
+            return avant, f"modèle en service avant la bascule annulée, appris sur les variables {faits.vers}"
+    return modele_pour(faits.vers, faits.modele_actif, variables_de, candidat_pour)
 
 
 # --- PostgreSQL et MLflow ---------------------------------------------------------------------------------------------
@@ -135,6 +148,14 @@ def variables_mlflow(version: str) -> str | None:
     return mlflow.MlflowClient().get_model_version(NOM_MODELE, version).tags.get("version_variables")
 
 
+def candidat_valable(etiquettes: dict, reglage: str) -> bool:
+    """Étiquettes de la version qui porte l'alias candidat : apprise sur ces variables, et meilleure que la règle simple
+    sur la validation (decision et motif_decision, posées par la promotion). Un candidat refusé seulement face au modèle
+    en service reste un bon choix pour un autre réglage : ce modèle-là ne lit pas ses variables."""
+    return (etiquettes.get("version_variables") == reglage
+            and promotion.bat_la_regle(etiquettes.get("decision"), etiquettes.get("motif_decision")))
+
+
 def candidat_mlflow(reglage: str) -> str | None:
     import mlflow
 
@@ -144,7 +165,7 @@ def candidat_mlflow(reglage: str) -> str | None:
         version = mlflow.MlflowClient().get_model_version_by_alias(NOM_MODELE, ALIAS_CANDIDAT)
     except mlflow.exceptions.MlflowException:
         return None  # pas de candidat
-    return str(version.version) if version.tags.get("version_variables") == reglage else None
+    return str(version.version) if candidat_valable(version.tags, reglage) else None
 
 
 def inscrire(curseur, vers: str, modele: str | None, motif: str) -> None:

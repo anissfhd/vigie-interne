@@ -8,7 +8,7 @@ des jours de semaine. Contrôles :
 
 | Code | Contrôle | Bloquant |
 |---|---|---|
-| C1 | messages de Kafka (copie Bronze) sous les positions finales de Silver v2 = lignes lues par Silver v2 | oui |
+| C1 | messages dans Kafka (fin − début, par partition, jusqu'aux positions finales du rejeu) = lignes lues par le rejeu de Silver v2 depuis Kafka | oui |
 | C2_<journal> | lignes par journal, v1 et v2 | oui |
 | C3 | identifiants présents d'un seul côté : 0 | oui |
 | C4 | empreintes différentes pour un même identifiant : 0 | oui |
@@ -18,6 +18,10 @@ des jours de semaine. Contrôles :
 | C8_<mois> | part des lignes hors horaires, v1 et v2 | non |
 | C9_communes, C9_disparues, C9_nouvelles | alertes par employé et par jour, gold.alertes et gold.alertes_v2 | non |
 | C10_<algorithme>_<mesure> | dernières mesures de validation des modèles v1 et v2, jamais celles du test | non |
+
+C1 ne lit que les bilans du rejeu depuis Kafka (requête du point de reprise silver_activites_kafka_v2) : un passage de
+Silver v2 depuis Bronze n'en fait pas partie. Il compte dans Kafka, pas dans Bronze : l'effacement retire de Bronze les
+lignes d'un employé, alors que Kafka garde ses messages chiffrés, que le rejeu lit et compte (nb_effaces).
 
 Toutes les lignes d'une comparaison portent le même compare_le dans supervision.comparaisons_rejeu ; bascule lit la
 dernière. Code 2 si un contrôle bloquant est faux. Mesures : preuves/mesures/comparaison.json.
@@ -34,10 +38,11 @@ from pyspark.sql import functions as F
 
 from vigie import config
 from vigie.profil import REGLAGES
-from vigie.traitements import commun
+from vigie.traitements import commun, silver
 
 AVANT, APRES = "v1", "v2"
 PERIODE_VALIDATION = "validation"
+TOPIC_ACTIVITES = silver.TOPIC_ACTIVITES
 
 
 def heures_changees(avant: dict = REGLAGES[AVANT], apres: dict = REGLAGES[APRES]) -> list[int]:
@@ -70,25 +75,60 @@ def ligne(code: str, libelle: str, v1, v2, bloquant: bool, conforme: bool | None
     return code, libelle, nombre(v1), nombre(v2), bloquant, conforme
 
 
-def controle_kafka(spark: SparkSession) -> tuple:
-    """C1 : tout ce que Kafka contenait sous les positions finales de Silver v2 a bien été lu par Silver v2."""
-    lus, positions = 0, {}
-    if config.suivi_actif():
+def bornes_kafka(topic: str = TOPIC_ACTIVITES) -> dict[int, tuple[int, int]]:
+    """(première position gardée, prochaine position à écrire) de chaque partition du topic, lues dans Kafka."""
+    from confluent_kafka import Consumer, TopicPartition
+
+    consommateur = Consumer({"bootstrap.servers": config.kafka(), "group.id": "vigie-comparaison",
+                             "enable.auto.commit": False})
+    try:
+        meta = consommateur.list_topics(topic, timeout=30).topics.get(topic)
+        if meta is None or meta.error is not None:
+            raise RuntimeError(f"topic {topic} absent de Kafka")
+        return {p: tuple(consommateur.get_watermark_offsets(TopicPartition(topic, p), timeout=30, cached=False))
+                for p in meta.partitions}
+    finally:
+        consommateur.close()
+
+
+def requete_du_rejeu(spark: SparkSession) -> str | None:
+    """Identifiant de la requête du rejeu de Silver v2 depuis Kafka, écrit par Spark dans son point de reprise ; None
+    si ce rejeu n'a jamais tourné."""
+    try:
+        return silver.lire_id_requete(spark, silver.point_de_reprise("silver_activites", APRES, "kafka"))
+    except Exception:  # noqa: BLE001 - pas de point de reprise : aucun rejeu depuis Kafka
+        return None
+
+
+def attendus_kafka(bornes: dict[int, tuple[int, int]], fins_rejeu: dict[int, int]) -> int:
+    """Messages de Kafka jusqu'aux positions finales du rejeu : somme, par partition, de min(fin du rejeu, fin) − début.
+    Une partition que le rejeu n'a jamais lue ne compte pas ; ce qui est arrivé après le rejeu non plus."""
+    return sum(max(0, min(fins_rejeu.get(p, bas), haut) - bas) for p, (bas, haut) in bornes.items())
+
+
+def controle_kafka(spark: SparkSession, bornes=None) -> tuple:
+    """C1 : tout ce que Kafka contenait jusqu'aux positions finales du rejeu a bien été lu par le rejeu de Silver v2.
+    `bornes` : fonction qui rend les bornes du topic (bornes_kafka par défaut)."""
+    lus, fins_rejeu, attendus = 0, {}, None
+    id_rejeu = requete_du_rejeu(spark) if config.suivi_actif() else None
+    if id_rejeu is not None:
         lus = commun.executer("analytics", "SELECT coalesce(sum(nb_lus), 0) FROM supervision.bilans_lots "
-                                           "WHERE source = 'activites' AND reglage = %s", (APRES,))[0][0]
+                                           "WHERE source = 'activites' AND reglage = %s AND id_requete = %s",
+                              (APRES, id_rejeu))[0][0]
         for cle, fin in commun.executer(
                 "analytics", "SELECT o.key, max(o.value::bigint) FROM supervision.bilans_lots b, "
                              "jsonb_each_text(b.offsets_fin) o WHERE b.source = 'activites' AND b.reglage = %s "
-                             "GROUP BY o.key", (APRES,)):
+                             "AND b.id_requete = %s GROUP BY o.key", (APRES, id_rejeu)):
             topic, _, partition = cle.rpartition("|")
-            if topic == "activites.brutes":
-                positions[int(partition)] = int(fin)
-    attendus = None
-    if positions and commun.existe(spark, "bronze", "activites"):
-        attendus = (commun.lire(spark, "bronze", "activites").where(F.col("topic") == "activites.brutes")
-                    .where(sous(positions)).count())
-    return ligne("C1", "messages Kafka (copie Bronze) sous les positions finales de v2 / lignes lues par Silver v2",
-                 attendus, lus, True, attendus is not None and int(lus) == attendus)
+            if topic == TOPIC_ACTIVITES:
+                fins_rejeu[int(partition)] = int(fin)
+    if fins_rejeu:
+        try:
+            attendus = attendus_kafka((bornes or bornes_kafka)(TOPIC_ACTIVITES), fins_rejeu)
+        except Exception as erreur:  # noqa: BLE001 - Kafka injoignable : C1 n'est pas vérifié, il est donc faux
+            print(f"C1 : bornes du topic {TOPIC_ACTIVITES} illisibles ({type(erreur).__name__} : {erreur})", file=sys.stderr)
+    return ligne("C1", "messages dans Kafka jusqu'aux positions finales du rejeu / lignes lues par le rejeu de Silver v2 "
+                       "depuis Kafka", attendus, lus, True, attendus is not None and int(lus) == attendus)
 
 
 def controles_silver(spark: SparkSession) -> list[tuple]:

@@ -2,7 +2,9 @@
 
 Silver est recalculé depuis Kafka (pas depuis Bronze), puis la porte qualité, les variables, l'apprentissage, la
 promotion, la notation et Gold, tous avec le même réglage ; `comparaison` contrôle enfin le résultat (code 2 si un
-contrôle bloquant est faux). La version en service ne change pas : la bascule est un autre DAG, vigie_bascule.
+contrôle bloquant est faux). Rien ne change en service, ni le réglage ni le modèle : la promotion choisit le candidat
+du nouveau réglage sans l'inscrire, et la notation note avec le modèle que la bascule mettra en service avec le réglage
+(ce candidat s'il bat la règle simple, sinon la règle). La bascule est un autre DAG, vigie_bascule.
 
 Déclenchement : `{"reglage": "v2"}` (défaut), et `{"derogation": "..."}` si la porte doit accepter un écart connu.
 """

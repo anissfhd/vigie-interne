@@ -1,6 +1,6 @@
 """Suite exacte des messages d'une alerte : ouverture, aggravation dans un lot suivant du même jour, silence de la règle
-seule pendant 7 jours, nouvelle ouverture ensuite ; rechargement du modèle quand supervision.versions_actives change ;
-démarrage muet d'un nouveau point de reprise. Vrai Kafka et vrai PostgreSQL du workflow."""
+seule pendant 7 jours, nouvelle ouverture ensuite ; rechargement du modèle quand supervision.versions_actives change,
+même pour la même version ; démarrage muet d'un nouveau point de reprise. Vrai Kafka et vrai PostgreSQL du workflow."""
 import json
 import shutil
 import unittest
@@ -146,6 +146,20 @@ class TestMessages(unittest.TestCase):
         })
         scores = c.lire(self.spark, "gold", "scores_flux")
         self.assertEqual((scores.count(), scores.select("id_evenement").distinct().count()), (self.numero, self.numero))
+
+    def test_nouvelle_ligne_de_la_meme_version_rechargee(self):
+        """Une décision qui garde la règle simple écrit de nouveau ('modele', 'regle') : la règle prend alors les seuils
+        de la session décidée, et le flux doit la relire comme la notation par lot, sans que la version change."""
+        lot = score.Lot("v1", score.Amorce("essai", {}, {}, "2026-12-21T00:00:00"), self.topic, self.dossier)
+        version = c.version_active("modele")
+        lot._modele()
+        lot._modele()
+        self.assertEqual(self.appels, [version], "relu une seule fois tant que la ligne ne change pas")
+        c.executer("analytics", "INSERT INTO supervision.versions_actives (domaine, version, motif) VALUES ('modele', %s, %s)",
+                   (version, MOTIF))
+        lot._modele()
+        lot._modele()
+        self.assertEqual(self.appels, [version, version], "relu au lot qui suit la nouvelle ligne")
 
 
 if __name__ == "__main__":

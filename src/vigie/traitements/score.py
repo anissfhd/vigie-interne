@@ -294,6 +294,17 @@ def fusionner_alertes(source: DataFrame, reglage: str) -> None:
     _noter(spark, "alertes_flux", reglage)
 
 
+def ligne_modele() -> tuple:
+    """(version, active_depuis) de la ligne en service du domaine « modele » dans supervision.versions_actives."""
+    if not config.suivi_actif():
+        return commun.version_active("modele"), None
+    lignes = commun.executer("analytics", "SELECT version, active_depuis FROM supervision.versions_actives "
+                                          "WHERE domaine = 'modele' ORDER BY active_depuis DESC LIMIT 1")
+    if not lignes:
+        raise RuntimeError("aucune version en service pour modele")
+    return tuple(lignes[0])
+
+
 # --- Micro-lot ---------------------------------------------------------------------------------------------------------
 
 class Lot:
@@ -302,7 +313,7 @@ class Lot:
     def __init__(self, reglage: str, amorce: Amorce, topic: str, dossier: Path):
         self.reglage, self.amorce, self.topic, self.dossier = reglage, amorce, topic, dossier
         self.en_service: service.EnService | None = None
-        self.version_demandee: str | None = None
+        self.ligne_demandee: tuple | None = None   # (version, active_depuis) de la ligne chargée
         self.producteur = None
         chemin = dossier / POSITIONS
         self.positions = partitions(json.loads(chemin.read_text(encoding="utf-8"))) if chemin.exists() else dict(amorce.coupure)
@@ -336,13 +347,16 @@ class Lot:
     def _modele(self) -> service.EnService:
         """Modèle en service, relu à chaque lot : une promotion prend effet au lot suivant, sans redémarrer le flux.
 
+        Une nouvelle ligne de supervision.versions_actives fait relire le modèle même si la version ne change pas : la
+        règle simple gardée par une décision prend les seuils de la session décidée, comme la notation par lot.
         Pendant une bascule, le nouveau modèle peut attendre d'autres variables que ce flux, qui va être relancé avec le
         nouveau réglage : on garde alors l'ancien modèle, et on réessaie au lot suivant.
         """
-        version = commun.version_active("modele")
-        if self.en_service is None or version != self.version_demandee:
+        ligne = ligne_modele()
+        version = ligne[0]
+        if self.en_service is None or ligne != self.ligne_demandee:
             try:
-                self.en_service, self.version_demandee = service.charger(self.reglage, version), version
+                self.en_service, self.ligne_demandee = service.charger(self.reglage, version), ligne
                 print(f"score : modèle {self.en_service.version_modele} en service ({self.reglage})", flush=True)
             except Exception as erreur:  # noqa: BLE001
                 if self.en_service is None:

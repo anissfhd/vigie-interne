@@ -2,7 +2,8 @@
 
 Le test est lu pour la règle simple et pour chaque modèle enregistré de la session, avec les seuils fixés sur la
 validation : rien n'y est choisi ni réglé. Les mesures portent le préfixe test_ ; chaque exécution et chaque version lue
-reçoit l'étiquette test_lu_le. Chaque lecture est une exécution MLflow (genre lecture_test) : une deuxième lecture de la
+reçoit l'étiquette test_lu_le. Chaque lecture est une exécution MLflow (genre lecture_test), ouverte avant la première
+ligne du test : une lecture interrompue compte donc aussi (son exécution reste « FAILED »). Une deuxième lecture de la
 même session demande --confirmer-test, et toutes sont comptées dans les mesures du rapport.
 
     python -m vigie.modele.evaluation --reglage v1 [--session <identifiant>] [--confirmer-test]
@@ -52,36 +53,39 @@ def executer(reglage: str, session: str | None, confirmer: bool) -> None:
     if session is None:
         raise bilan.Arret(f"aucune session d'apprentissage terminée pour le réglage {reglage}")
     verifier_decision(session)
-    deja = len(registre.executions("lecture_test", session=session))
-    bilan.autoriser_lecture(deja, confirmer)
-    lectures = len(registre.executions("lecture_test")) + 1  # toutes sessions confondues, celle-ci comprise
     regles = registre.executions("regle", session=session)
     versions = registre.versions(session)
+    deja = len(registre.executions("lecture_test", session=session))  # terminées ou non : une lecture commencée compte
+    if not deja and any("test_lu_le" in v.tags for v in versions):
+        deja = 1  # mesures du test déjà posées sans exécution lecture_test : cette lecture-là compte aussi
+    bilan.autoriser_lecture(deja, confirmer)
+    lectures = len(registre.executions("lecture_test")) + 1  # toutes sessions confondues, celle-ci comprise
     if not regles or not versions:
         raise bilan.Arret(f"session {session} incomplète : règle ou modèles absents")
 
     lu_le = registre.maintenant()
-    test = periodes.test(spark, reglage, periodes.version_gold(spark, reglage)).select(
-        *periodes.COLONNES_EVALUATION, *VARIABLES).cache()
     bilans = {}
-    for v in versions:
-        en_service = service.charger(reglage, str(v.version))
-        b = evaluer(periodes.rapatrier(service.noter(test, en_service)), registre.seuils_version(v.tags),
-                    int(v.tags.get("budget_jour", bilan.budget_jour())))
-        bilans[v.tags["algorithme"]] = (str(v.version), b)
-        consigner(v.run_id, bilan.avec_prefixe("test", b.resume), lu_le)
-        registre.etiqueter_version(str(v.version), {"test_lu_le": lu_le})
-    regle = regles[0]
-    b = evaluer(periodes.rapatrier(test.withColumn("score", periodes.score_regle())),
-                registre.seuils_version(regle.data.tags), int(regle.data.tags.get("budget_jour", bilan.budget_jour())))
-    bilans[bilan.REGLE] = (None, b)
-    consigner(regle.info.run_id, bilan.avec_prefixe("test", b.resume), lu_le)
-    test.unpersist()
-
+    # La lecture est notée avant d'ouvrir le test : si elle s'interrompt, son exécution reste (« FAILED ») et la suivante
+    # demande --confirmer-test.
     with mlflow.start_run(experiment_id=registre.experience(), run_name=f"lecture du test {lectures}",
                           tags={"genre": "lecture_test", "session": session, "reglage": reglage, "test_lu_le": lu_le,
                                 "confirmee": "oui" if confirmer else "non"}):
         mlflow.log_metrics({"numero_lecture": lectures, "numero_lecture_session": deja + 1})
+        test = periodes.test(spark, reglage, periodes.version_gold(spark, reglage)).select(
+            *periodes.COLONNES_EVALUATION, *VARIABLES).cache()
+        for v in versions:
+            en_service = service.charger(reglage, str(v.version))
+            b = evaluer(periodes.rapatrier(service.noter(test, en_service)), registre.seuils_version(v.tags),
+                        int(v.tags.get("budget_jour", bilan.budget_jour())))
+            bilans[v.tags["algorithme"]] = (str(v.version), b)
+            consigner(v.run_id, bilan.avec_prefixe("test", b.resume), lu_le)
+            registre.etiqueter_version(str(v.version), {"test_lu_le": lu_le})
+        regle = regles[0]
+        b = evaluer(periodes.rapatrier(test.withColumn("score", periodes.score_regle())),
+                    registre.seuils_version(regle.data.tags), int(regle.data.tags.get("budget_jour", bilan.budget_jour())))
+        bilans[bilan.REGLE] = (None, b)
+        consigner(regle.info.run_id, bilan.avec_prefixe("test", b.resume), lu_le)
+        test.unpersist()
     periodes.ecrire_bilans(spark, session, reglage, "test", bilans, detections=True)
 
     r = f"evaluation_{reglage}"

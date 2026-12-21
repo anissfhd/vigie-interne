@@ -1,6 +1,9 @@
 """Rejeu Kappa : travail comparaison sur les Silver v1 et v2 de référence (et des tables Gold inventées), puis travail
-bascule sur les lignes de supervision du vrai PostgreSQL : refus tant qu'une condition manque, bascule, retour arrière."""
+bascule sur les lignes de supervision du vrai PostgreSQL : refus tant qu'une condition manque, bascule, retour arrière.
+Les bornes du topic des activités sont inventées (comparaison.bornes_kafka remplacée) : le Kafka du workflow ne contient
+pas le jeu d'essai."""
 import json
+import os
 import unittest
 import uuid
 from datetime import date, datetime
@@ -11,7 +14,7 @@ import fabrique
 from pyspark.sql import functions as F
 
 from vigie import config
-from vigie.traitements import bascule, comparaison, schemas
+from vigie.traitements import bascule, comparaison, schemas, silver
 from vigie.traitements import commun as c
 
 CALCULE = datetime(2026, 12, 20, 12, 0)
@@ -19,6 +22,10 @@ CALCULE = datetime(2026, 12, 20, 12, 0)
 
 def sans_mlflow(*_):
     raise AssertionError("la règle simple est en service : MLflow ne doit pas être lu")
+
+
+def sans_candidat(_reglage):
+    return None  # aucun candidat v2 ne bat la règle simple : elle reste en service
 
 
 def alerte(employe: str, jour: date, reglage: str) -> dict:
@@ -47,19 +54,35 @@ class TestRejeu(unittest.TestCase):
             self.addCleanup(c.executer, "analytics", f"DELETE FROM supervision.{table} WHERE {colonne} >= %s", (self.debut,))
         self.addCleanup(c.executer, "analytics", "DELETE FROM supervision.verdicts_qualite WHERE id_verdict LIKE %s",
                         (self.marque + "%",))
-        self.addCleanup(c.executer, "analytics", "DELETE FROM supervision.bilans_lots WHERE id_requete = %s", (self.marque,))
+        self.addCleanup(c.executer, "analytics", "DELETE FROM supervision.bilans_lots WHERE id_requete LIKE %s",
+                        (self.marque + "%",))
 
         charger_silver("v1", ("activites",))
         charger_silver("v2", ("activites",))
         v2 = fabrique.silver_activites("v2")
-        fins = {p: max(l["kafka_offset"] for l in v2 if l["kafka_partition"] == p) + 1 for p in range(fabrique.NB_PARTITIONS)}
+        self.fins = fins = {p: max(l["kafka_offset"] for l in v2 if l["kafka_partition"] == p) + 1
+                            for p in range(fabrique.NB_PARTITIONS)}
+        # Kafka : positions 0 à fin − 1 lues par le rejeu, puis 5 messages arrivés après lui dans chaque partition.
+        self.addCleanup(setattr, comparaison, "bornes_kafka", comparaison.bornes_kafka)
+        comparaison.bornes_kafka = lambda topic: {p: (0, f + 5) for p, f in fins.items()}
+        # Bronze après l'effacement d'un employé : ses lignes n'y sont plus, ses messages restent dans Kafka (chiffrés)
+        # et le rejeu les a lus. C1 compte dans Kafka : l'effacement ne le fausse pas.
+        efface = v2[0]["employe_pseudo"]
         bronze = [("activites.brutes", l["kafka_partition"], l["kafka_offset"], l["employe_pseudo"], b"chiffre", fabrique.TRAITE_LE,
-                   fabrique.TRAITE_LE, fabrique.TRAITE_LE.date()) for l in v2]
+                   fabrique.TRAITE_LE, fabrique.TRAITE_LE.date()) for l in v2 if l["employe_pseudo"] != efface]
+        self.assertLess(len(bronze), len(v2))
         c.ecrire(spark.createDataFrame(bronze, schemas.BRONZE), "bronze", "activites")
-        c.executer("analytics", "INSERT INTO supervision.bilans_lots (id_requete, id_lot, source, reglage, nb_lus, nb_valides, "
-                                "nb_quarantaine, nb_doublons, nb_effaces, nb_tardifs, offsets_fin) "
-                                "VALUES (%s, 0, 'activites', 'v2', %s, %s, 0, 0, 0, 0, %s)",
-                   (self.marque, len(v2), len(v2), json.dumps({f"activites.brutes|{p}": f for p, f in fins.items()})))
+        # Le rejeu depuis Kafka : son point de reprise donne l'identifiant de ses bilans (silver.lire_id_requete).
+        point = silver.point_de_reprise("silver_activites", "v2", "kafka")
+        os.makedirs(point, exist_ok=True)
+        with open(os.path.join(point, "metadata"), "w", encoding="utf-8") as fichier:
+            fichier.write(json.dumps({"id": self.marque}) + "\n")
+        bilan = ("INSERT INTO supervision.bilans_lots (id_requete, id_lot, source, reglage, nb_lus, nb_valides, nb_quarantaine, "
+                 "nb_doublons, nb_effaces, nb_tardifs, offsets_fin) VALUES (%s, 0, 'activites', 'v2', %s, %s, 0, 0, 0, 0, %s)")
+        c.executer("analytics", bilan, (self.marque, len(v2), len(v2), json.dumps({f"activites.brutes|{p}": f for p, f in fins.items()})))
+        # Un passage de Silver v2 depuis Bronze, sous une autre requête : il ne fait pas partie du rejeu et C1 l'ignore.
+        c.executer("analytics", bilan, (self.marque + "-bronze", 1000, 1000,
+                                        json.dumps({f"activites.brutes|{p}": f + 5 for p, f in fins.items()})))
         mai3, mai4, mai5 = date(2010, 5, 3), date(2010, 5, 4), date(2010, 5, 5)
         colonnes = schemas.TABLES[("gold", "alertes")][0]
         c.ecrire(spark.createDataFrame([alerte("E1", mai3, "v1"), alerte("E1", mai4, "v1")], colonnes), "gold", "alertes", "v1")
@@ -75,7 +98,7 @@ class TestRejeu(unittest.TestCase):
                 for code, v1, v2, bloquant, conforme in lignes}
 
     def basculer(self, vers: str) -> int:
-        return bascule.main(["--vers", vers], variables_de=sans_mlflow, candidat_pour=sans_mlflow)
+        return bascule.main(["--vers", vers], variables_de=sans_mlflow, candidat_pour=sans_candidat)
 
     def actives(self) -> tuple:
         return tuple(c.version_active(d) for d in ("traitements", "modele"))
@@ -94,6 +117,16 @@ class TestRejeu(unittest.TestCase):
         self.assertEqual(len([k for k in r if k.startswith("C8_")]), 6)
         mesures = json.loads((config.dossier_preuves() / "mesures" / "comparaison.json").read_text(encoding="utf-8"))
         self.assertEqual((mesures["comparaison_nb_bloquants_faux"], mesures["comparaison_c4_v2"]), (0, 0.0))
+
+        # C1 voit un message de Kafka que le rejeu n'a pas compté, et l'absence de rejeu depuis Kafka.
+        c.executer("analytics", "UPDATE supervision.bilans_lots SET nb_lus = nb_lus - 1 WHERE id_requete = %s", (self.marque,))
+        self.assertEqual(comparaison.controle_kafka(self.spark)[2:], (52448.0, 52447.0, True, False))
+        c.executer("analytics", "UPDATE supervision.bilans_lots SET nb_lus = nb_lus + 1 WHERE id_requete = %s", (self.marque,))
+        self.assertTrue(comparaison.controle_kafka(self.spark)[5])
+        metadata = os.path.join(silver.point_de_reprise("silver_activites", "v2", "kafka"), "metadata")
+        os.replace(metadata, metadata + ".cache")
+        self.assertEqual(comparaison.controle_kafka(self.spark)[2:], (None, 0.0, True, False))
+        os.replace(metadata + ".cache", metadata)
 
         # Une empreinte changée en v2 : C4 est faux, et la bascule refuse.
         v2 = c.lire(self.spark, "silver", "activites", "v2").persist()
@@ -121,6 +154,14 @@ class TestRejeu(unittest.TestCase):
         self.assertEqual(self.basculer("v1"), 0)
         self.assertEqual(self.actives(), ("v1", "regle"))
         self.assertEqual(self.basculer("v2"), 2, "sans comparaison, pas de nouvelle bascule")
+
+
+class TestAttendusKafka(unittest.TestCase):
+    def test_bornes_par_partition(self):
+        bornes = {0: (0, 10), 1: (3, 8), 2: (0, 4)}
+        self.assertEqual(comparaison.attendus_kafka(bornes, {0: 7, 1: 8}), 7 + 5, "partition 2 jamais lue : rien d'attendu")
+        self.assertEqual(comparaison.attendus_kafka(bornes, {0: 12, 1: 2, 2: 4}), 10 + 0 + 4,
+                         "au-delà de la fin du topic ou avant son début : borné")
 
 
 if __name__ == "__main__":

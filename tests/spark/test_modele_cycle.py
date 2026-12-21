@@ -1,16 +1,20 @@
 """Cycle du modèle sur le jeu d'essai, avec MLflow dans un dossier local et le PostgreSQL du workflow Essais.
 
 Dans l'ordre : refus d'apprendre avec une étiquette connue trop tard, apprentissage, refus d'évaluer avant la décision,
-promotion sans modèle en service, lecture unique du test, promotion face à un modèle en service, notation reproductible.
+promotion sans modèle en service, lecture unique du test (une lecture interrompue compte aussi), promotion face à un
+modèle en service, notation reproductible ; puis, réglage v2 mis en service pour l'essai, promotion et notation du réglage
+v1 devenu hors service (comme la v2 pendant un rejeu Kappa) ; enfin la règle simple en service, avec ses seuils.
 Les lignes ajoutées à supervision.versions_actives et supervision.ecritures_tables sont retirées à la fin.
 """
 import json
+import math
 import os
 import sys
 import unittest
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
+from unittest import mock
 
 from commun import charger_silver, lac_temporaire, session  # en premier : il prépare sys.path
 
@@ -18,14 +22,16 @@ import fabrique
 from pyspark.sql import functions as F
 
 from vigie import promotion
-from vigie.modele import apprentissage, bilan, evaluation, mise_en_service, registre, service
+from vigie.modele import apprentissage, bilan, evaluation, mise_en_service, periodes, registre, service
+from vigie.regles import JOURS_OBSERVATION
+from vigie.traitements import bascule, notation, variables
 from vigie.traitements import commun as lac
-from vigie.traitements import notation, variables
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from outils.mesures_latex import formater  # noqa: E402
 
 POSTGRES = bool(os.environ.get("VIGIE_PG_HOTE"))
+MOTIF = "essai automatique : test_modele_cycle"
 PERIODES = {"apprentissage": (datetime(2010, 3, 1), datetime(2010, 5, 1)),  # conf/essai.json
             "validation": (datetime(2010, 5, 1), datetime(2010, 6, 1)), "test": (datetime(2010, 6, 8), datetime(2010, 7, 1))}
 
@@ -82,6 +88,23 @@ class TestCycleDuModele(unittest.TestCase):
     def decision(self) -> dict:
         execution = registre.executions("promotion", session=self.session)[0]
         return registre.lire_json(execution.info.run_id, "decision_promotion.json")
+
+    def en_service(self, domaine: str, version: str) -> None:
+        lac.executer("analytics", "INSERT INTO supervision.versions_actives (domaine, version, motif) VALUES (%s, %s, %s)",
+                     (domaine, version, MOTIF))
+
+    def v2_en_service(self) -> None:
+        """La v2 passe en service le temps d'un essai : la v1 joue le réglage rejoué, hors service (seules ses variables
+        existent dans ce lac)."""
+        if not POSTGRES:
+            self.skipTest("sans PostgreSQL, la v1 est toujours en service")
+        self.en_service("traitements", "v2")
+        self.addCleanup(lac.executer, "analytics", "DELETE FROM supervision.versions_actives WHERE domaine = 'traitements' "
+                                                   "AND motif = %s", (MOTIF,))
+        self.assertEqual(lac.version_active("traitements"), "v2")
+
+    def versions_notees(self) -> set:
+        return {l[0] for l in lac.lire(self.spark, "gold", "scores").select("version_modele").distinct().collect()}
 
     def test_0_etiquette_connue_trop_tard(self):
         etiquettes = [dict(e) for e in fabrique.silver_etiquettes()]
@@ -192,6 +215,16 @@ class TestCycleDuModele(unittest.TestCase):
         self.assertEqual((mesures["evaluation_v1_nb_lectures_test"], mesures["evaluation_v1_nb_lectures_session"],
                           mesures["evaluation_v1_lecture_confirmee"]), (2, 2, "oui"))
 
+        # Une lecture interrompue après l'ouverture du test compte aussi : son exécution lecture_test existe déjà
+        # (« FAILED »), et la lecture suivante est la quatrième de la session.
+        with mock.patch.object(evaluation, "consigner", side_effect=RuntimeError("panne simulée")):
+            self.assertEqual(evaluation.main(["--reglage", "v1", "--confirmer-test"]), 2)
+        lectures = registre.executions("lecture_test", session=self.session)
+        self.assertEqual([l.info.status for l in lectures], ["FAILED", "FINISHED", "FINISHED"])
+        self.assertEqual(evaluation.main(["--reglage", "v1"]), 2)
+        self.assertEqual(evaluation.main(["--reglage", "v1", "--confirmer-test"]), 0)
+        self.assertEqual(self.mesures("evaluation_v1")["evaluation_v1_nb_lectures_session"], 4)
+
     def test_5_promotion_face_au_modele_en_service(self):
         if not POSTGRES:
             self.skipTest("sans PostgreSQL, aucun modèle ne peut être en service")
@@ -233,6 +266,78 @@ class TestCycleDuModele(unittest.TestCase):
         mesures = self.mesures("notation_v1")
         self.assertEqual((mesures["notation_v1_nb_scores"], mesures["notation_v1_version_modele"]),
                          (scores.count(), en_service))
+
+    def test_7_promotion_d_un_reglage_hors_service(self):
+        """Une décision sur un réglage hors service n'écrit rien dans supervision.versions_actives : pendant le rejeu,
+        le modèle de la v2 n'entre en service qu'avec la v2, par la bascule (avant, la notation v1 et le flux v1
+        s'arrêtaient ensuite sur ce modèle v2)."""
+        self.v2_en_service()
+        self.en_service("modele", "regle")  # premier modèle face à la règle : promu s'il la bat
+        self.assertEqual(mise_en_service.main(["--reglage", "v1"]), 0)
+        d = self.decision()
+        numero = d["candidat"]["version"]
+        self.assertEqual(lac.version_active("modele"), "regle")
+        self.assertTrue(d["versions_actives"].startswith("non écrite : réglage v1 hors service (v2 en service)"), d)
+        self.assertEqual(registre.version_alias(registre.CANDIDAT), numero)
+        self.assertEqual(registre.version(numero).tags["decision"], d["decision"])
+        if d["promu"]:
+            self.assertEqual(registre.version_alias(registre.CHAMPION), numero)
+
+    def test_8_notation_d_un_reglage_hors_service(self):
+        """Constat bloquant du rejeu : la notation de la v2 chargeait le modèle v1 en service et s'arrêtait. Les rôles
+        sont inversés ici : la v2 est en service avec un modèle appris sur les variables v2 (une version de la session,
+        étiquetée pour l'essai), et la v1 est notée avec le choix de la bascule : le candidat s'il bat la règle simple,
+        sinon la règle."""
+        candidat = registre.version_alias(registre.CANDIDAT)
+        autre = next(str(v.version) for v in registre.versions(self.session) if str(v.version) != candidat)
+        self.v2_en_service()
+        registre.etiqueter_version(autre, {"version_variables": "v2"})
+        self.addCleanup(registre.etiqueter_version, autre, {"version_variables": "v1"})
+        self.en_service("modele", autre)
+        with self.assertRaisesRegex(RuntimeError, f"le modèle {autre} attend les variables v2, pas v1"):
+            service.charger("v1")  # ce que faisait la notation
+
+        etiquettes = registre.version(candidat).tags
+        attendu = candidat if bascule.candidat_valable(etiquettes, "v1") else "regle"
+        self.assertEqual(notation.main(["--reglage", "v1"]), 0)
+        self.assertEqual(self.versions_notees(), {attendu})
+        self.assertEqual(self.mesures("notation_v1")["notation_v1_version_modele"], attendu)
+        self.assertEqual(lac.version_active("modele"), autre, "la notation n'écrit rien dans supervision.versions_actives")
+
+        # Candidat qui ne bat pas la règle simple : la règle note.
+        registre.etiqueter_version(candidat, {"decision": "refuse", "motif_decision": promotion.NE_BAT_PAS_LA_REGLE})
+        self.addCleanup(registre.etiqueter_version, candidat, {"decision": etiquettes["decision"],
+                                                               "motif_decision": etiquettes["motif_decision"]})
+        self.assertEqual(notation.main(["--reglage", "v1"]), 0)
+        self.assertEqual(self.versions_notees(), {"regle"})
+
+    def test_9_regle_simple_en_service(self):
+        """La règle simple en service est celle qui a été évaluée : score de periodes.score_regle et seuils fixés sur la
+        validation, ceux de la session de la dernière décision (avant : score 0 et seuils infinis, alors que ses
+        mesures étaient publiées comme celles du modèle en service)."""
+        regle = registre.executions("regle", session=self.session)[0].data.tags
+        seuil, critique = float(regle["seuil"]), float(regle["seuil_critique"])
+        self.assertEqual(service.seuils_regle("v1"), (seuil, critique))
+        self.assertEqual(service.seuils_regle("v2"), (math.inf, math.inf), "aucune décision pour la v2")
+        if POSTGRES:
+            self.en_service("modele", "regle")
+        en_service = service.charger("v1")
+        self.assertEqual((en_service.version_modele, en_service.seuil, en_service.seuil_critique), ("regle", seuil, critique))
+
+        self.assertEqual(notation.main(["--reglage", "v1"]), 0)
+        variables_ = lac.lire(self.spark, "gold", "variables").select(
+            "id_evenement", "jours_historique", periodes.score_regle().alias("attendu"))
+        notes = lac.lire(self.spark, "gold", "scores").join(variables_, "id_evenement")
+        self.assertEqual(notes.count(), variables_.count())
+        self.assertEqual(notes.where(F.col("score") != F.col("attendu")).count(), 0)
+        self.assertEqual(self.versions_notees(), {"regle"})
+        signales = {l[0] for l in lac.lire(self.spark, "gold", "signaux")
+                    .where(F.array_contains("motifs", "score_modele")).select("id_evenement").collect()}
+        au_dessus = {l[0] for l in notes.where((F.col("score") >= seuil) & (F.col("jours_historique") >= JOURS_OBSERVATION))
+                     .select("id_evenement").collect()}
+        self.assertEqual(signales, au_dessus)
+        if math.isfinite(seuil):
+            self.assertTrue(signales, "seuil fini : la règle simple pose le motif score_modele, comme à l'évaluation")
 
 
 if __name__ == "__main__":
