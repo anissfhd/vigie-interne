@@ -1,0 +1,48 @@
+% Figure (rapport2) : architecture d'ensemble. Utilisée dans le chapitre 5 et dans la présentation.
+% Une seule chaîne de données (Kappa) : sources, Kafka, Spark, lac Delta, base analytics, puis restitution.
+\begin{tikzpicture}[font=\small]
+  % Sources
+  \node[bloc, text width=2.4cm] (journaux) at (1.3, 2.85) {Journaux CERT\\[-1pt]{\scriptsize préparés ; rejeu ou générateur}};
+  \node[stock, text width=2.0cm] (rh) at (1.3, 0.75) {Base RH\\[-1pt]{\scriptsize PostgreSQL}};
+  \node[bloc, text width=2.4cm] (debezium) at (1.3, -0.75) {Debezium\\[-1pt]{\scriptsize Kafka Connect}};
+  % Kafka
+  \node[bloc fort, text width=3.0cm, minimum height=4.2cm] (kafka) at (5.6, 1.0) {};
+  \node[text=white, align=center, anchor=north] at (kafka.north) {\textbf{Kafka}\\[-1pt]{\scriptsize mode KRaft, un nœud}};
+  \node[text=white, align=left, anchor=south, font=\scriptsize] at ([yshift=3pt]kafka.south)
+    {activites.brutes\\cdc.public.employes\\cdc.public.habilitations\\ref.postes\\alertes.menaces};
+  % Spark
+  \node[bloc, text width=2.4cm] (flux) at (9.9, 2.6) {\textbf{spark-flux}\\[-1pt]{\scriptsize requêtes continues}};
+  \node[bloc, text width=2.4cm] (lots) at (9.9, -0.45) {\textbf{spark-lots}\\[-1pt]{\scriptsize travaux par lot, lanceur HTTP}};
+  % Stockage
+  \node[stock, text width=2.2cm] (lac) at (13.6, 2.55) {Lac Delta\\[-1pt]{\scriptsize MinIO : Bronze, Silver, Gold}};
+  \node[stock, text width=2.2cm] (analytics) at (13.6, -0.45) {Base analytics\\[-1pt]{\scriptsize PostgreSQL}};
+  % Ligne du bas : pilotage et restitution
+  \node[bloc, text width=2.4cm] (supervision) at (1.3, -2.95) {Prometheus, Grafana\\[-1pt]{\scriptsize supervision}};
+  \node[bloc, text width=2.6cm] (mlflow) at (5.6, -2.95) {MLflow\\[-1pt]{\scriptsize essais et registre des modèles}};
+  \node[bloc, text width=2.4cm] (airflow) at (9.9, -2.95) {Airflow\\[-1pt]{\scriptsize planification}};
+  \node[bloc alerte, text width=2.2cm] (superset) at (13.6, -2.95) {Superset\\[-1pt]{\scriptsize tableaux de bord}};
+
+  \draw[flux] (journaux.east) -- (journaux.east -| kafka.west);
+  \draw[flux] (rh) -- (debezium);
+  \draw[flux] (debezium.east) -- (debezium.east -| kafka.west);
+  \draw[flux] ([yshift=1.5mm]kafka.east |- flux.west) -- ([yshift=1.5mm]flux.west);
+  \draw[flux, draw=ambre] ([yshift=-1.5mm]flux.west) -- ([yshift=-1.5mm]kafka.east |- flux.west);
+  \draw[flux] ([yshift=1.5mm]kafka.east |- lots.west) -- ([yshift=1.5mm]lots.west);
+  \draw[flux] (flux.east) -- (flux.east -| lac.west);
+  \draw[flux, {Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}] (lots.north east) -- (lac.south west);
+  \draw[flux] (lots.east) -- (lots.east -| analytics.west);
+  \draw[flux] (analytics) -- (superset);
+  \draw[flux] (airflow) -- (lots);
+  \draw[flux] (mlflow.north east) -- (lots.south west);
+  \draw[flux, dashed] (supervision.north) -- (debezium.south);
+
+  \node[note, font=\scriptsize, above] at ($(journaux.east)!0.5!(journaux.east -| kafka.west)$) {activités};
+  \node[note, font=\scriptsize, above] at ($(debezium.east)!0.5!(debezium.east -| kafka.west)$) {CDC};
+  \node[note, font=\scriptsize, above=1.5mm] at ($(kafka.east |- flux.west)!0.5!(flux.west)$) {lecture};
+  \node[note, font=\scriptsize, below=1.5mm, text=ambre] at ($(kafka.east |- flux.west)!0.5!(flux.west)$) {alertes};
+  \node[note, font=\scriptsize, above=1.5mm] at ($(kafka.east |- lots.west)!0.5!(lots.west)$) {rejeu};
+  \node[note, font=\scriptsize, above] at ($(flux.east)!0.5!(flux.east -| lac.west)$) {écrit};
+  \node[note, font=\scriptsize, above] at ($(lots.east)!0.5!(lots.east -| analytics.west)$) {publie};
+  \node[note, font=\scriptsize, right] at ($(airflow)!0.5!(lots)$) {POST /travaux};
+  \node[note, font=\scriptsize, right] at ($(supervision.north)!0.5!(debezium.south)$) {mesure tous les services};
+\end{tikzpicture}

@@ -1,0 +1,263 @@
+% Chapitre 5 (rapport2) : architecture d'ensemble.
+% Les limites de mémoire sont des réglages (modes/leger.env, modes/complet.env), pas des mesures : seules les consommations
+% relevées pendant une exécution passent par \mesure.
+\chapter{Architecture d'ensemble}
+\label{chap-architecture}
+
+Ce chapitre présente la plateforme dans son ensemble : la forme de la chaîne de données, le rôle de chaque outil, les
+deux modes d'exécution et leur budget de mémoire, puis la sécurité des conteneurs et ce qu'il faudrait changer pour une
+mise en production. Les chapitres suivants détaillent chaque étage, de l'ingestion (\cref{chap-ingestion}) à
+l'orchestration (\cref{chap-orchestration}).
+
+\section{Une seule chaîne de données : Kappa plutôt que Lambda}
+\label{sec-r2-kappa}
+
+Une plateforme qui doit à la fois réagir vite et recalculer son historique a deux formes classiques. L'architecture
+\emph{Lambda} entretient deux chaînes : une chaîne par lot, qui recalcule tout l'historique, et une chaîne en temps réel,
+qui couvre les données récentes ; une couche de service fusionne leurs résultats. La même logique est donc programmée
+deux fois, ce que Kreps juge très pénible à maintenir \cite{kreps2014lambda}. L'architecture \emph{Kappa}, qu'il propose
+en remplacement, n'a qu'une chaîne de flux. Le journal des données reste dans Kafka ; pour recalculer, on lance une
+seconde instance du même traitement depuis le début du journal vers une nouvelle table, on y bascule l'application quand
+elle a rattrapé son retard, puis on supprime l'ancienne \cite{kreps2014lambda}. La \cref{fig-r2-kappa} compare les deux
+formes.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/r2-kappa}
+  \caption{Lambda et Kappa. VigieInterne n'a qu'une logique ; un changement de règle se recalcule par rejeu de Kafka.}
+  \label{fig-r2-kappa}
+\end{figure}
+
+VigieInterne suit la forme Kappa, pour trois raisons.
+
+\begin{enumerate}
+  \item \textbf{Le modèle doit recevoir en service ce qu'il a vu à l'apprentissage.} L'écart entre les performances
+        mesurées à l'apprentissage et celles obtenues en production vient souvent de deux traitements différents dans les
+        deux chaînes ; la règle conseillée est de réutiliser le même code \cite{zinkevichrulesml}. Les 24 variables du
+        modèle sont donc calculées par un seul module Python, \code{vigie/profil.py}, appelé à l'identique par le calcul
+        par lot et par le flux (décision D5 du dépôt).
+  \item \textbf{Une règle métier peut changer.} La définition des heures ouvrées en est l'exemple : la version v1 retient
+        8~h-18~h, la version v2 7~h-20~h. Changer de définition oblige à recalculer tout l'historique. Avec Kappa, le
+        même code relit Kafka depuis le début avec le réglage v2, écrit des tables suffixées \code{_v2}, puis une
+        comparaison décide de la bascule (\cref{sec-r2-rejeu}).
+  \item \textbf{Le projet de référence fait le même choix.} FraudStream, réalisé pour le même module, est lui aussi une
+        architecture Kappa avec Kafka, Spark et Delta \cite{fraudstream}. Suivre la même forme rend les deux projets
+        comparables ; aucun code n'en a été repris.
+\end{enumerate}
+
+Le projet garde pourtant des \emph{travaux par lot} : un travail est un programme lancé à la demande, qui lit ce qui
+est disponible puis s'arrête. Ils ne forment pas une seconde chaîne. Le travail \code{silver} exécute la même requête
+que le flux, avec le déclencheur \code{availableNow} de Spark, qui traite tout ce qui est arrivé puis s'arrête. Le
+travail \code{variables} appelle la même fonction \code{profil.avancer} que le flux, et le travail \code{notation} les
+mêmes fonctions de score, de signaux et d'alertes. Le travail \code{parite} vérifie enfin que le lot et le flux donnent
+exactement les mêmes scores, signaux et alertes (\cref{sec-r2-parite}).
+
+\begin{limite}
+Le rejeu n'est possible que sur la durée de rétention du topic des activités, fixée à 365 jours de temps réel : Kreps
+rappelle que cette durée doit couvrir la période que l'on veut pouvoir rejouer \cite{kreps2014lambda}. Pendant un rejeu,
+le stockage des tables concernées double \cite{kreps2014lambda}. Enfin, garder un an d'activité dans Kafka n'est
+acceptable que parce que chaque message y est chiffré avec la clé de son employé (\cref{sec-r2-chiffrement}).
+\end{limite}
+
+\section{Vue d'ensemble}
+\label{sec-r2-vue}
+
+La \cref{fig-r2-architecture} montre les services et le chemin des données. Quelques termes reviennent dans toute la
+suite. Un \emph{topic} est un journal nommé de Kafka ; il est découpé en \emph{partitions}, et chaque message y a une
+\emph{position} (offset) croissante. Un \emph{micro-lot} est la petite quantité de données que Spark Structured Streaming
+traite d'un coup, toutes les quelques secondes \cite{armbrust2018structured}. Un \emph{point de reprise} (checkpoint) est
+le dossier où Spark note les positions lues et l'état de ses calculs, pour repartir au même endroit après une panne.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/r2-architecture}
+  \caption{Architecture de VigieInterne : sources, Kafka, Spark, lac Delta, base analytics et outils d'exploitation.
+    Chaque bloc est un conteneur Docker Compose.}
+  \label{fig-r2-architecture}
+\end{figure}
+
+Le chemin d'un événement suit quatre étapes.
+\begin{enumerate}
+  \item \textbf{Ingestion.} Le programme de rejeu lit les journaux CERT préparés dans l'ordre du temps métier, chiffre
+        chaque message avec la clé de son employé et l'envoie dans le topic \code{activites.brutes}. Les changements RH
+        sont écrits dans la base PostgreSQL \code{rh}, d'où Debezium les capture (\cref{chap-ingestion}).
+  \item \textbf{Traitement continu.} Le conteneur \code{spark-flux} copie les topics dans Bronze, construit Silver,
+        calcule les variables et le score de chaque événement, puis publie les alertes dans \code{alertes.menaces}
+        (\cref{chap-traitements,chap-temps-reel}).
+  \item \textbf{Travaux par lot.} Le conteneur \code{spark-lots} exécute, à la demande d'Airflow, la porte qualité,
+        Gold, l'apprentissage et la publication vers la base \code{analytics} (\cref{chap-entrepot,chap-modele}).
+  \item \textbf{Restitution et supervision.} Superset lit la base \code{analytics} ; Prometheus et Grafana suivent le
+        fonctionnement de tous les services ; MLflow garde les essais et les modèles (\cref{chap-orchestration}).
+\end{enumerate}
+
+\section{Rôle de chaque outil}
+\label{sec-r2-outils}
+
+Le \cref{tab-r2-outils} donne la version de chaque outil, son rôle et la raison de son choix. Toutes les images Docker
+sont fixées par leur empreinte (\emph{digest}) dans \code{compose.yaml} : une reconstruction donne exactement les mêmes
+logiciels.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Outils de la plateforme, versions fixées dans \texttt{compose.yaml} et rôle de chacun.}
+  \label{tab-r2-outils}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Outil et version & Rôle dans VigieInterne & Raison du choix \\
+    \midrule
+    Kafka 3.9.1, mode KRaft & Journal des événements, rejouable ; sépare les sources des traitements & Même version
+      que le client Kafka du connecteur de Spark 4.0.1 ; KRaft est le seul mode de Kafka 4 \cite{kafka40upgrade} \\
+    PostgreSQL 16.16 & Base RH (source), base \code{analytics} (restitution, supervision, enquêtes), bases d'Airflow,
+      de MLflow et de Superset & Décodage logique pour Debezium ; une instance, des bases et des rôles séparés \\
+    Debezium 2.7.4 & Capture des changements de la base RH & Lit le journal des transactions : aucun changement
+      oublié, aucune requête répétée \cite{debezium38postgresql} \\
+    Spark 4.0.1 & Toutes les transformations, en flux et par lot ; apprentissage avec MLlib & Même API pour le flux et
+      le lot \cite{armbrust2018structured} \\
+    Delta Lake 4.0.1 & Format des tables du lac & Transactions, versions lisibles, suppression (\cref{sec-r2-delta}) \\
+    MinIO & Stockage objet du lac, compatible S3 & Le code n'utilise que l'API S3 : le stockage peut changer \\
+    MLflow 3.1.4 & Essais, mesures et registre des modèles & Suivi et reproduction des essais \cite{zaharia2018mlflow} \\
+    Airflow 2.10.5 & Planification des travaux par lot & Exécuteur local dans un seul conteneur \\
+    Superset 4.1.2 & Tableaux de bord des analystes et du RSSI & Lecture directe de PostgreSQL \\
+    Prometheus 3.5.1, Grafana 11.6.5 & Métriques techniques et alertes de fonctionnement & Outils standards de supervision \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Pourquoi Delta Lake}
+\label{sec-r2-delta}
+
+Une table Delta est un dossier de fichiers Parquet accompagné d'un journal de transactions (\code{_delta_log}) qui dit
+quels fichiers forment chaque version de la table \cite{armbrust2020delta}. VigieInterne s'appuie sur quatre de ses
+propriétés.
+\begin{itemize}
+  \item \textbf{Transactions.} Une écriture réussit en entier ou pas du tout ; deux écrivains concurrents ne peuvent pas
+        valider la même version \cite{armbrust2020delta}. Un travail interrompu ne laisse donc pas de table à moitié
+        écrite.
+  \item \textbf{Versions lisibles.} Une version passée reste lisible \cite{armbrust2020delta}. L'apprentissage et la
+        notation figent la version de la table \code{gold.variables} qu'ils lisent : toutes leurs lectures portent sur
+        les mêmes données, et MLflow garde ce numéro avec l'essai.
+  \item \textbf{Écritures de flux sans doublon.} Un flux peut inscrire dans la même transaction ses données et le numéro
+        de son micro-lot ; un lot rejoué après une panne n'est alors pas écrit deux fois \cite{armbrust2020delta}. La
+        requête \code{score} s'en sert (\cref{chap-temps-reel}).
+  \item \textbf{Suppression.} DELETE et MERGE sont transactionnels ; l'article cite l'effacement des données d'une personne
+        comme usage \cite{armbrust2020delta}. Le fichier n'est retiré physiquement qu'après un délai, par VACUUM.
+\end{itemize}
+
+Deux réglages s'appliquent à toutes les tables du projet (\code{commun.PROPRIETES}). Sans \emph{vecteurs de
+suppression}, une ligne effacée quitte vraiment son fichier au lieu d'y rester marquée comme supprimée. Sans statistiques
+de colonnes, Delta ne copie pas dans son journal la plus petite et la plus grande valeur de chaque colonne : aucun
+pseudonyme n'apparaît donc dans ce journal. Enfin, les points de reprise de Spark sont sur un volume local et non dans
+MinIO, car un renommage de fichier n'est pas atomique sur un stockage S3.
+
+\section{Deux modes d'exécution et budget de mémoire}
+\label{sec-r2-modes}
+
+Le PC de développement n'a que 8~Go de mémoire, et les exécutions complètes ont lieu sur une machine de GitHub Actions
+de 2 cœurs et 7,7~Go (décision D4). Une démonstration en direct peut se faire dans Codespaces, sur 4 cœurs et 16~Go. La
+plateforme a donc deux modes, décrits par deux fichiers de réglages.
+\begin{itemize}
+  \item Le mode \textbf{léger} (\code{modes/leger.env}) ne démarre qu'un \emph{groupe} de services à la fois. Un groupe
+        est un profil Docker Compose : \code{collecte}, \code{lots}, \code{orchestration}, \code{demo} ou
+        \code{restitution}. La commande \code{./vigie.sh demarrer leger lots} arrête les services qui n'appartiennent pas
+        au groupe, puis démarre les autres. Spark y dispose de 2 cœurs.
+  \item Le mode \textbf{complet} (\code{modes/complet.env}) démarre tous les services ensemble, avec 3 cœurs pour Spark.
+        Il demande au moins 15~Go pour Docker.
+\end{itemize}
+
+Chaque service a une limite de mémoire fixée par Docker. Le \cref{tab-r2-memoire} donne ces limites, qui sont des
+réglages et non des mesures : un service qui les dépasse est arrêté par Docker. Pour Kafka et Spark, une part de la
+limite est réservée au tas Java, le reste servant à la mémoire hors du tas (état RocksDB, Python, tampons réseau).
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Limites de mémoire réglées pour chaque groupe du mode léger (Mio), d'après \texttt{modes/leger.env} et les profils
+    de \texttt{compose.yaml}.}
+  \label{tab-r2-memoire}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}X r@{}}
+    \toprule
+    Groupe & Services & Somme des limites \\
+    \midrule
+    \code{collecte} & Kafka 900, PostgreSQL 384, Connect 800, MinIO 640, spark-lots 3\,584, outils 384 & 6\,692 \\
+    \code{demo} & Kafka 900, PostgreSQL 384, Connect 800, MinIO 640, spark-flux 2\,560, Prometheus 256, Grafana 256,
+      outils 384 & 6\,180 \\
+    \code{lots} & PostgreSQL 384, MinIO 640, spark-lots 3\,584, MLflow 640, outils 384 & 5\,632 \\
+    \code{orchestration} & Kafka 900, PostgreSQL 384, MinIO 640, spark-lots 3\,584, Airflow 1\,280, outils 384 & 7\,172 \\
+    \code{restitution} & PostgreSQL 384, MLflow 640, Superset 1\,024, Prometheus 256, Grafana 256, outils 384 & 2\,944 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Une limite n'est pas une réservation : la somme du groupe le plus lourd approche la mémoire de la machine d'Actions, mais
+les services n'atteignent pas tous leur limite en même temps. Seule une exécution réelle dit si la machine suffit :
+l'exécution complète sur GitHub Actions a tourné en mode léger sur une machine qui offrait
+\mesure{chaine_cert_machine_memoire_mo}~Mo à Docker (\cref{tab-r2-durees}).
+En mode complet, les limites totalisent environ 13~Go ; ce mode n'a jamais été exécuté de bout en bout (décision D4).
+Seule la dernière étape de l'exécution complète démarre tous les services ensemble, sur une machine d'au moins 15~Go, pour
+les captures : ils occupaient alors \mesure{chaine_cert_memoire_complet_mo}~Mo.
+
+\section{Sécurité des conteneurs}
+\label{sec-r2-securite}
+
+La plateforme ne tourne que sur une machine de développement, mais elle traite des journaux d'activité de salariés. Les
+mesures suivantes sont en place dans \code{compose.yaml}, \code{vigie.sh} et les scripts de \code{infra/}.
+\begin{itemize}
+  \item \textbf{Aucun accès à Docker depuis un conteneur.} Aucun service ne monte \code{docker.sock}, qui donnerait le
+        contrôle de tout l'hôte. Airflow lance les travaux Spark par un petit service HTTP authentifié
+        (\cref{sec-r2-lanceur}).
+  \item \textbf{Ports fermés vers l'extérieur.} Chaque port publié est lié à 127.0.0.1 : seule la machine elle-même
+        joint les interfaces.
+  \item \textbf{Secrets hors du dépôt.} \code{./vigie.sh initialiser} tire chaque mot de passe et chaque clé au hasard et
+        les écrit dans \code{.env}, lisible par son seul propriétaire et exclu de Git ; \code{.env.exemple} ne contient
+        que les noms.
+  \item \textbf{Moindre privilège.} Chaque service a son rôle PostgreSQL ; le droit de connexion à chaque base est retiré
+        par défaut, puis accordé rôle par rôle ; Superset et la supervision lisent la base \code{analytics} avec le rôle
+        \code{vigie_lecture}, qui n'a que le droit de lecture.
+  \item \textbf{Logiciels vérifiés.} Les images sont fixées par empreinte ; les huit bibliothèques Java téléchargées pour
+        Spark (connecteurs Kafka, Delta et S3) sont contrôlées par leur somme SHA-1 publiée sur Maven Central (\code{infra/spark/jars.sha1}). Les images du
+        projet s'exécutent sous un utilisateur sans privilège, et le code y est monté en lecture seule.
+\end{itemize}
+
+\begin{limite}
+Trois composants restent fragiles. Kafka n'a ni chiffrement ni authentification (protocole PLAINTEXT), ce qui n'est
+admissible que sur un réseau Docker local. L'image de MinIO est figée : le projet amont est archivé et elle ne recevra
+plus de correctif. Airflow 2 a atteint sa fin de vie le 22 avril 2026 ; il est gardé parce que son exécuteur local tient
+dans un seul conteneur et que cette version est éprouvée, ses ports restant fermés vers l'extérieur.
+\end{limite}
+
+\section{Ce qui changerait pour une mise en production}
+\label{sec-r2-production}
+
+La plateforme est un prototype complet, pas un système de production. Le \cref{tab-r2-production} résume les écarts
+connus et ce qu'il faudrait faire pour chacun.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Du prototype à la production : écarts connus.}
+  \label{tab-r2-production}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Sujet & Prototype & Production \\
+    \midrule
+    Kafka & Un seul nœud, à la fois courtier et contrôleur ; aucune réplication & Trois contrôleurs au moins et des
+      courtiers séparés : la documentation déconseille le mode combiné pour un déploiement critique
+      \cite{kafka44kraft} ; facteur de réplication 3 \\
+    Sécurité du réseau & PLAINTEXT, ports sur 127.0.0.1 & TLS et authentification SASL pour Kafka, TLS pour
+      PostgreSQL et le stockage objet \\
+    Secrets & Fichier \code{.env} tiré au hasard & Coffre de secrets, rotation des clés, clés des employés dans un
+      module matériel \\
+    Spark & Mode local, un processus par conteneur & Grappe de calcul (Kubernetes ou Spark autonome), plusieurs
+      exécuteurs \\
+    Stockage du lac & MinIO figé, identifiants racine & Stockage objet maintenu, un utilisateur par service \\
+    Orchestration & Airflow 2.10.5, exécuteur local & Airflow 3, exécuteur distribué \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{aretenir}
+VigieInterne n'a qu'une chaîne de données, rejouable depuis Kafka : la même logique sert au flux, aux travaux par lot et
+au recalcul de l'historique. Le mode léger fait tenir la plateforme sur une machine de 7,7~Go en ne démarrant qu'un groupe
+de services à la fois. Aucun conteneur n'a accès à Docker, et aucun port n'est ouvert vers l'extérieur.
+\end{aretenir}

@@ -1,0 +1,78 @@
+% Chapitre 14 (rapport2) : conclusion générale. Aucun résultat chiffré écrit à la main : les chiffres sont au chapitre 13
+% et dans les chapitres de méthode, par \mesure.
+\chapter{Conclusion générale}
+\label{chap-conclusion}
+
+\section{Ce qui a été construit}
+
+VigieInterne répond à une question décisionnelle précise : quelles journées de quels comptes un analyste doit-il
+examiner en premier (\cref{sec-question-decisionnelle}) ? Pour y répondre, le projet a construit une plateforme Big Data
+complète, de la donnée brute jusqu'au tableau de bord.
+\begin{itemize}
+  \item \textbf{Une seule chaîne de données.} Les activités, chiffrées par employé, et les changements RH, capturés par
+        Debezium dans le journal de PostgreSQL, entrent dans Kafka selon un contrat unique. Spark les transforme en flux,
+        et le même code sert au lot et au recalcul de l'historique par rejeu (\cref{chap-architecture,chap-ingestion}).
+  \item \textbf{Un lac contrôlé.} Bronze garde tout, Silver contrôle chaque ligne et isole les défauts en quarantaine, et
+        une porte qualité refuse de publier ce qui n'a pas été contrôlé (\cref{chap-traitements}).
+  \item \textbf{Un entrepôt décisionnel.} Un schéma en étoile qui garde l'état de chaque employé à la date de chaque
+        fait, un cube masqué sous cinq personnes et des indicateurs, publiés en une transaction (\cref{chap-entrepot}).
+  \item \textbf{Un modèle jugé honnêtement.} Un découpage dans le temps, des fuites recherchées une à une, une règle
+        simple comme référence, un seuil fixé par un budget d'alertes et un test lu une seule fois (\cref{chap-modele}).
+  \item \textbf{Une détection en continu.} Un état par employé dans Spark, des écritures qui rendent une panne sans
+        effet et une parité vérifiée entre le flux et le lot (\cref{chap-temps-reel}).
+  \item \textbf{Une exploitation sûre.} Airflow lance les travaux sans accès à Docker ; MLflow garde chaque essai ;
+        Prometheus, Grafana et Superset disent si la plateforme fonctionne et ce qu'il faut examiner
+        (\cref{chap-orchestration}).
+\end{itemize}
+
+Les résultats chiffrés de ces étapes sont réunis au \cref{chap-tests} ; ils viennent tous des fichiers de mesures de
+l'exécution réelle. Conformément à la démarche fixée au départ, ils sont rapportés tels qu'ils sont, sans cible choisie
+après coup (\cref{sec-objectifs}).
+
+\section{Limites}
+\label{sec-r2-limites}
+
+Plusieurs limites encadrent la portée de ces résultats.
+\begin{itemize}
+  \item \textbf{Des données synthétiques.} Les journaux CERT sortent d'un générateur, et la version 4.2 compte bien plus
+        d'initiés qu'une entreprise réelle \cite{jurisic2026cert}. Un bon score sur ces données garantit peu le
+        comportement sur des données réelles.
+  \item \textbf{Une part simulée par le projet.} Les droits USB, leurs changements et le délai d'enquête de 14 jours sont
+        des conventions du projet, pas des données du jeu : la règle sur l'usage USB sans droit dépend de cette
+        simulation.
+  \item \textbf{Trois journaux sur cinq.} La navigation Web et les courriels sont exclus (décision D2), alors qu'ils
+        portent \mesure{donnees_corrige_part_ecartes} des événements malveillants du corrigé (\cref{sec-sources}).
+  \item \textbf{Peu de personnes.} La validation compte \mesure{apprentissage_v1_regle_simple_val_personnes} personnes
+        malveillantes et le test \mesure{evaluation_v1_regle_simple_test_personnes} : les intervalles restent larges, et un
+        scénario représenté par une seule personne ne permet aucune conclusion.
+  \item \textbf{Une seule machine.} Le mode léger tient sur une machine de 7,7~Go en ne démarrant qu'un groupe de
+        services à la fois ; le mode complet n'a jamais été exécuté de bout en bout (décision D4). Kafka n'a qu'un nœud, ni
+        réplication, ni chiffrement (\cref{sec-r2-production}).
+  \item \textbf{Des essais encore manquants.} Aucun test automatique ne vérifie encore les contraintes de la base
+        \code{enquete}, et l'aire sous la courbe ROC n'est pas calculée.
+\end{itemize}
+
+\section{Perspectives}
+\label{sec-r2-perspectives}
+
+Quatre suites prolongeraient naturellement ce travail.
+\begin{enumerate}
+  \item \textbf{Mesurer ce que le modèle apprend vraiment.} Une étude d'ablation, sans les variables liées aux clés USB,
+        et un essai qui retire un scénario entier de l'apprentissage diraient si le modèle généralise ou s'il retrouve
+        seulement la définition des scénarios. Un test sur des employés jamais vus pendant l'apprentissage compléterait
+        le test chronologique.
+  \item \textbf{Passer à un jeu plus réaliste.} La version r6.2 du jeu CERT, jugée plus réaliste par la revue de 2026
+        \cite{jurisic2026cert}, compte beaucoup moins d'initiés : elle mettrait à l'épreuve le budget d'alertes.
+  \item \textbf{Rendre l'équité visible.} Un système fondé sur les horaires peut viser davantage les équipes de nuit. Le
+        taux de fausses alertes par groupe d'employés devrait être publié à côté des autres mesures.
+  \item \textbf{Préparer la production.} Les changements du \cref{tab-r2-production} : Kafka répliqué et chiffré, un
+        coffre de secrets, Spark sur une grappe de machines et Airflow~3.
+\end{enumerate}
+
+\section{Mot de la fin}
+
+Ce projet a été réalisé avec l'aide de l'assistant Claude Code, selon la méthode et les garde-fous décrits au
+\cref{sec-methode} : des tests automatiques, des chiffres produits par des exécutions réelles, des sources relues et des
+décisions écrites. VigieInterne montre qu'une plateforme de détection peut être à la fois complète et prudente : chaque
+chiffre est mesuré, chaque choix est justifié, et chaque alerte reste une question posée à un humain, jamais une réponse
+sur une personne.

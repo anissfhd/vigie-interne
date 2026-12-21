@@ -1,0 +1,226 @@
+% Chapitre 10 (rapport2) : détection en temps réel. La méthode est celle du code (vigie/traitements/score.py, etat.py,
+% flux.py, parite.py ; vigie/regles.py). Les durées et la latence passent par \mesure : parite_v1.json, variables_v1.json
+% et chaine_cert.json (tests/integration/chaine.sh, qui lit la latence dans Prometheus).
+% Les captures sont produites par : python outils/captures.py --sortie preuves/captures
+\providecommand{\capturereelle}[3]{%
+  \begin{figure}[htbp]
+    \centering
+    \IfFileExists{../preuves/captures/#1}%
+      {\includegraphics[width=\linewidth, height=0.42\textheight, keepaspectratio]{../preuves/captures/#1}}%
+      {\fbox{\parbox[c][3.2cm][c]{0.9\linewidth}{\centering\color{brique}\bfseries TODO : capture réelle attendue\\[3pt]
+        \normalfont\ttfamily preuves/captures/\detokenize{#1}}}}%
+    \caption{#2}
+    \label{#3}
+  \end{figure}}
+\chapter{Détection en temps réel}
+\label{chap-temps-reel}
+
+Le conteneur \code{spark-flux} fait tourner en continu les requêtes de Bronze, de Silver et du score. Ce chapitre décrit la
+requête \code{score} : comment elle garde le profil de chaque employé, dans quel ordre elle écrit pour qu'une panne ne
+crée ni perte ni doublon, comment les signaux deviennent des alertes, et comment on vérifie qu'elle donne exactement ce
+que donne le calcul par lot.
+
+\section{La requête score}
+\label{sec-r2-score}
+
+La requête lit \code{silver.activites} en flux, toutes les 5 secondes, en partant de la position où s'arrêtent les
+profils calculés par lot (\code{gold.profils}). Elle traite au plus 1\,000 fichiers de Silver par micro-lot : assez pour
+qu'un ajout de Silver ne soit jamais coupé en deux lots, si bien que les événements d'un employé arrivent dans l'ordre.
+Pour chaque événement, elle ajoute l'état RH valable à sa date, fait avancer le profil de l'employé, calcule son score
+avec le modèle en service, puis ses motifs. La \cref{fig-r2-microlot} montre les étapes d'un micro-lot.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/r2-microlot}
+  \caption{Les étapes d'un micro-lot de la requête \texttt{score}, dans l'ordre des écritures.}
+  \label{fig-r2-microlot}
+\end{figure}
+
+\subsection{Un état par employé : transformWithStateInPandas}
+
+Le profil d'un employé (\cref{sec-r2-variables}) doit survivre d'un micro-lot à l'autre. Spark garde cet état avec
+l'opérateur \code{transformWithStateInPandas} : les nouvelles lignes sont regroupées par employé, et une classe Python,
+\code{Profileur}, reçoit pour chaque employé ses lignes et son état, puis rend les variables calculées. L'état est rangé
+dans RocksDB, une base clé-valeur embarquée, et enregistré dans le point de reprise à chaque micro-lot. Ce choix a quatre
+raisons.
+\begin{enumerate}
+  \item \textbf{Le même code que le lot.} Le \code{Profileur} appelle \code{profil.avancer}, la fonction qui sert à
+        l'apprentissage (décision D5). Un opérateur écrit en SQL ou en Scala obligerait à programmer les variables une
+        seconde fois.
+  \item \textbf{Un état de départ venu du lot.} L'opérateur accepte un état initial : chaque profil est amorcé depuis
+        \code{gold.profils}. Le flux ne relit donc jamais l'historique, et démarre là où le lot s'est arrêté.
+  \item \textbf{Une mémoire bornée.} Un profil ne garde que 60 journées et 64 postes ; RocksDB garde les états hors du tas
+        Java, et sa mémoire est bornée à 128~Mo (\code{infra/spark/conf/spark-defaults.conf}). Le plus gros profil mesuré occupe \mesure{variables_v1_profil_octets_max}
+        octets, le profil médian \mesure{variables_v1_profil_octets_median}.
+  \item \textbf{Aucun filigrane.} L'état d'un employé ne doit jamais expirer : l'opérateur tourne sans horloge
+        (\code{timeMode="None"}) et ne rend que les lignes nouvelles (\code{outputMode="Update"}).
+\end{enumerate}
+
+L'état garde aussi les 200 derniers identifiants d'événement de l'employé : un message renvoyé par le producteur après
+une coupure est reconnu et ignoré. Un événement qui arrive en retard reçoit des variables mais ne modifie aucun compteur,
+et il est compté : le profil ne remonte jamais le temps. Enfin, chaque état porte la version de son format ; si le code
+change ce format, le flux refuse l'ancien état et demande un nouvel amorçage.
+
+\begin{limite}
+Le calcul passe par Python pour chaque événement, ce qui est plus lent qu'une fonction native de Spark : c'est le coût
+accepté de la décision D5. L'opérateur est récent, et peu de retours d'expérience existent. Un repli a été étudié
+pendant la conception, sans être programmé : garder les profils dans une table Delta, relue et réécrite à chaque
+micro-lot.
+\end{limite}
+
+\section{Écrire sans perte ni doublon}
+\label{sec-r2-ordre}
+
+Spark Structured Streaming peut rejouer un micro-lot après une panne. Pour qu'un rejeu ne change rien, la requête écrit
+dans un ordre fixe.
+\begin{enumerate}
+  \item les scores, puis les signaux, dans \code{gold.scores_flux} et \code{gold.signaux_flux} ;
+  \item les alertes des journées touchées, recalculées à partir de \emph{tous} leurs signaux, anciens et nouveaux : le
+        résultat ne dépend pas du découpage en lots ;
+  \item les messages Kafka, envoyés puis confirmés par le courtier ;
+  \item les alertes, avec leur gravité publiée, dans \code{gold.alertes_flux} ;
+  \item enfin, Spark valide l'état, c'est-à-dire les profils.
+\end{enumerate}
+Chaque ajout dans une table Delta porte l'identifiant de la requête et le numéro du micro-lot : Delta ignore un ajout déjà
+fait \cite{armbrust2020delta}. Si le lot est rejoué, les profils n'ont pas bougé, et tout est recalculé à l'identique.
+Le seul effet visible d'une panne est un message d'alerte envoyé deux fois, entre l'étape 3 et l'étape 4. Le
+destinataire le reconnaît au couple (identifiant d'alerte, gravité). C'est la garantie «~au moins une fois~» de Kafka,
+rendue sans effet par un identifiant stable.
+
+\section{Des signaux aux alertes}
+\label{sec-r2-alertes}
+
+Un \emph{signal} est un événement qui porte au moins un motif ; une \emph{alerte} réunit tous les signaux d'un compte pour
+un jour (décision D7). Les règles sont écrites une seule fois, en Python pur, dans \code{vigie/regles.py}, et servent au
+lot comme au flux. Le \cref{tab-r2-motifs} donne les quatre motifs.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Motifs d'un signal (\texttt{regles.motifs}).}
+  \label{tab-r2-motifs}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Motif & Condition \\
+    \midrule
+    \code{score_modele} & Score au moins égal au seuil, et au moins 20 journées actives dans le profil : un nouveau
+      compte n'a pas encore d'habitudes \\
+    \code{compte_parti} & Statut «~parti~» à la date de l'événement \\
+    \code{usb_sans_habilitation} & Branchement d'une clé USB sans droit USB actif à cette date ; la règle ne s'applique
+      pas tant qu'aucune décision sur les droits n'existe \\
+    \code{poste_autrui_hors_horaires} & Connexion au poste d'un collègue, hors horaires, rare pour cet employé et sur un
+      poste presque jamais utilisé, hors administrateurs \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+La gravité d'une alerte suit l'ordre faible, moyenne, élevée, critique. Elle est \emph{critique} pour un compte parti, ou
+pour un score au-dessus du seuil critique accompagné d'une règle ; \emph{élevée} pour un score au-dessus du seuil
+critique, ou pour un score accompagné d'une règle ; \emph{moyenne} pour un score seul ou un usage USB sans droit ;
+\emph{faible} pour le seul motif du poste d'autrui. L'identifiant d'une alerte est une empreinte SHA-256 du compte, du
+jour et de la version des variables : rejouer les mêmes événements ne crée pas de seconde alerte.
+
+Un message part dans \code{alertes.menaces} à l'ouverture de l'alerte, puis seulement si sa gravité augmente. Une alerte
+portée par une seule règle de conformité n'est pas republiée si le même motif a déjà été publié pour ce compte dans les
+7 derniers jours ; le signal reste enregistré. Ce silence ne s'applique ni au score ni au compte parti. Le message ne
+contient ni nom, ni identifiant en clair, ni nom de fichier ; il porte le pseudonyme, la gravité, les motifs et jusqu'à
+trois explications lisibles, par exemple «~clé USB presque jamais utilisée auparavant~». Une alerte ouvre un examen
+humain ; elle ne prouve rien et ne sanctionne personne (\cref{sec-decision-humaine}).
+
+\section{Latence de bout en bout}
+\label{sec-r2-latence}
+
+La latence d'une alerte est le temps réel écoulé entre l'arrivée dans Kafka du premier événement qui la fait publier et
+l'écriture du message d'alerte par le courtier. Le topic \code{alertes.menaces} est réglé pour dater chaque message à son arrivée
+chez le courtier (\code{LogAppendTime}), et chaque alerte garde l'heure d'arrivée de son premier signal
+(\code{recue_le}) : la latence est leur différence. Les deux dates viennent de la même horloge, celle du courtier : aucun
+décalage d'horloge ne s'y mêle. Elle additionne l'attente du déclencheur de Silver, le micro-lot de Silver, l'attente du
+déclencheur du score et le micro-lot du score. L'exportateur range chaque latence dans un histogramme à seuils fixes (1,
+2, 5, 10, 15, 30, 60, 120 et 300~secondes), et l'exécution complète en tire la médiane et le 95\textsuperscript{e}
+centile : ce sont des estimations par intervalle, pas des valeurs exactes.
+
+La mesure distingue deux origines (\cref{tab-r2-latence}). Les alertes de l'activité simulée par le générateur, menace
+comprise, mesurent le temps réel. Celles de la période de test, rejouée d'un coup dans Kafka, mesurent surtout le temps de
+rattrapage du retard : elles ne disent rien de la latence en régime normal.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption[Latence de bout en bout des alertes]{Latence de bout en bout des alertes pendant l'exécution complète
+    (fichier \texttt{chaine\_cert.json}).}
+  \label{tab-r2-latence}
+  \begin{tabular}{@{}l>{\raggedleft\arraybackslash}p{3.6cm}@{}}
+    \toprule
+    Mesure & Valeur \\
+    \midrule
+    \multicolumn{2}{@{}l}{\emph{Activité simulée par le générateur}} \\
+    Alertes mesurées & \mesure{chaine_cert_latence_generateur_nb} \\
+    Latence moyenne & \mesure{chaine_cert_latence_generateur_moyenne_s} \\
+    Médiane estimée & \mesure{chaine_cert_latence_generateur_p50_s} \\
+    {95\textsuperscript{e}} centile estimé & \mesure{chaine_cert_latence_generateur_p95_s} \\
+    \midrule
+    \multicolumn{2}{@{}l}{\emph{Période de test rejouée d'un coup}} \\
+    Alertes mesurées & \mesure{chaine_cert_latence_rejeu_nb} \\
+    Médiane estimée & \mesure{chaine_cert_latence_rejeu_p50_s} \\
+    {95\textsuperscript{e}} centile estimé & \mesure{chaine_cert_latence_rejeu_p95_s} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+L'interface de Spark montre, pour chaque requête continue, le débit d'entrée, le débit de traitement et la durée des
+micro-lots (\cref{fig-r2-capture-spark}).
+
+% TODO capture : preuves/captures/spark-flux.png (outils/captures.py --seulement simples), prise pendant la démonstration.
+\capturereelle{spark-flux.png}{Capture réelle : requêtes continues dans l'interface de Spark du conteneur
+  \texttt{spark-flux}.}{fig-r2-capture-spark}
+
+\section{Le flux donne-t-il ce que donne le lot ?}
+\label{sec-r2-parite}
+
+Le même événement doit recevoir le même score en flux et en lot (objectif O4, \cref{tab-objectifs}). Le travail
+\code{parite} compare les tables du flux à celles du travail \code{notation}, sur la plage d'événements commune : les
+scores des événements notés par la même version du modèle, à $10^{-9}$ près ; les signaux, leurs motifs et leur alerte ;
+enfin les alertes des seules journées dont tous les événements sont comparables, car une alerte réunit tous les signaux
+de sa journée. Une ligne en double dans une table du flux compte comme un écart. Le travail rend le code 2 au moindre
+écart, ou si rien n'a pu être comparé : la parité n'est alors pas démontrée (\cref{tab-r2-parite}).
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Parité entre le flux et le lot, réglage v1 (fichier \texttt{parite\_v1.json}).}
+  \label{tab-r2-parite}
+  \begin{tabular}{@{}l>{\raggedleft\arraybackslash}p{3.6cm}@{}}
+    \toprule
+    Mesure & Valeur \\
+    \midrule
+    Événements comparés & \mesure{parite_v1_nb_evenements_compares} \\
+    Scores différents & \mesure{parite_v1_nb_ecarts_scores} \\
+    Plus grand écart de score & \mesure{parite_v1_ecart_score_max} \\
+    Signaux comparés & \mesure{parite_v1_nb_signaux_compares} \\
+    Signaux différents & \mesure{parite_v1_nb_ecarts_signaux} \\
+    Alertes comparées & \mesure{parite_v1_nb_alertes_comparees} \\
+    Alertes différentes & \mesure{parite_v1_nb_ecarts_alertes} \\
+    Lignes en double dans le flux & \mesure{parite_v1_nb_doublons_flux} \\
+    \midrule
+    Écarts au total & \mesure{parite_v1_nb_ecarts} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Un flux qui se surveille et se relance}
+\label{sec-r2-supervision-flux}
+
+Le programme \code{vigie.traitements.flux} fait tourner les trois groupes de requêtes dans une seule session Spark. Avant
+de démarrer un groupe, il prend un verrou PostgreSQL par point de reprise : un travail par lot qui voudrait écrire au
+même endroit le trouve pris. Une requête en échec arrête son groupe, qui repart après une attente doublée à chaque échec,
+de 5 secondes à 5 minutes. Un écouteur Spark note l'état de chaque requête et un battement toutes les 15 secondes dans
+\code{supervision.flux_etat}, et chaque micro-lot dans \code{supervision.lots_flux} : durée, lignes lues, positions Kafka
+atteintes. Ces écritures sont faites au mieux : une panne de PostgreSQL n'arrête pas le flux. À l'arrêt demandé par
+Docker, chaque requête termine son micro-lot avant de s'arrêter. Enfin, quand la version en service change
+(\cref{sec-r2-rejeu}), le programme relance Silver et le score avec le nouveau réglage.
+
+\begin{aretenir}
+Le flux garde le profil de chaque employé dans l'état de Spark, amorcé par le lot et calculé par le même code Python. Ses
+écritures suivent un ordre qui rend un micro-lot rejoué sans effet, au doublon de message près, que le destinataire
+reconnaît. Le travail de parité vérifie que le flux et le lot donnent les mêmes scores, signaux et alertes.
+\end{aretenir}

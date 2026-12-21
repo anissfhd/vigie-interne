@@ -1,0 +1,231 @@
+% Chapitre 8 (rapport2) : entrepôt décisionnel. Les contrôles G1 à G6, le seuil de masquage (5 employés) et la publication
+% sont ceux du code (vigie/traitements/gold.py et publication.py) ; les comptes et les durées passent par \mesure
+% (fichiers gold_v1.json et publication_v1.json). Le temps de réponse du cube n'a pas encore de programme : ses clés sont
+% déclarées dans mesures_attendues-r2.txt.
+\chapter{Entrepôt décisionnel}
+\label{chap-entrepot}
+
+Gold sert deux publics. Le modèle y trouve ses variables, ses scores et ses alertes (\cref{chap-modele,chap-temps-reel}) ;
+les analystes et le RSSI y trouvent un entrepôt décisionnel, objet de ce chapitre : un schéma en étoile, un cube et des
+indicateurs, publiés dans la base PostgreSQL \code{analytics} que lit Superset.
+
+\section{Le schéma en étoile}
+\label{sec-r2-etoile}
+
+Un entrepôt de données organise les faits à analyser autour d'axes d'analyse. Dans un \emph{schéma en étoile}, une table
+de faits centrale porte les mesures et une clé vers chaque table de dimension ; chaque dimension décrit un axe, par
+exemple le temps ou l'employé \cite{chaudhuri1997olap}. Le \emph{grain} d'une table de faits est ce que représente une
+de ses lignes. La \cref{fig-r2-etoile} montre l'étoile de VigieInterne : quatre dimensions et deux tables de faits.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/r2-etoile}
+  \caption{Schéma en étoile de Gold. Les tables en pointillé sont calculées à partir des faits.}
+  \label{fig-r2-etoile}
+\end{figure}
+
+\subsection{Les dimensions}
+
+\begin{description}
+  \item[\code{dim_temps}] Une ligne par heure, du 1\textsuperscript{er} janvier de la première année des données au
+        31~décembre de la dernière. Sa clé, \code{temps_id}, s'écrit année, mois, jour et heure (\code{2010031514}) : elle
+        se lit sans jointure. La colonne \code{est_ouvree} suit la définition des heures ouvrées du réglage ; il y a donc
+        une table par réglage, \code{dim_temps} et \code{dim_temps_v2}.
+  \item[\code{dim_employe}] Une ligne par version datée d'un employé, avec sa fonction, son département et son statut.
+        Une nouvelle ligne s'ajoute à chaque changement, ce qu'on appelle une dimension à évolution lente de type~2 : un
+        fait garde la fonction et le département que l'employé avait au moment du fait. La clé de substitution
+        \code{employe_sk} est une empreinte (\code{xxhash64}) du pseudonyme et de la date de début de la version ; la
+        même version garde donc la même clé d'un calcul à l'autre, et les faits v1 et v2 retrouvent leur ligne dans
+        cette dimension commune aux deux réglages.
+  \item[\code{dim_poste}] Un poste par ligne, dans son dernier état, avec son type (attribué ou partagé) mais sans son
+        titulaire : un poste attribué désigne une personne.
+  \item[\code{dim_activite}] Les cinq types d'événement du contrat : connexion, déconnexion, branchement et retrait d'une
+        clé USB, copie de fichier.
+\end{description}
+
+Les dimensions des employés et des postes ont un membre \emph{inconnu}, de clé $-1$. Un fait dont l'employé n'a pas de
+version connue à sa date, ou dont le poste est absent du référentiel, pointe vers ce membre au lieu de disparaître d'une
+jointure.
+
+\subsection{Les faits}
+
+La table \code{fait_activites} a pour grain un événement. Elle porte les quatre clés, la relation au poste (personnel,
+partagé, autrui ou inconnu), l'indicateur hors horaires, l'extension du fichier copié, l'origine (rejeu ou générateur)
+et l'indicateur \code{est_signale}, vrai si l'événement a produit au moins un signal. La version d'employé retenue est
+celle qui est valable à l'heure de l'événement : \code{valide_du <= horodatage < valide_au}. La table
+\code{fait_alertes} a pour grain une alerte, c'est-à-dire un compte et un jour (\cref{chap-temps-reel}) ; elle est
+rattachée à la version de l'employé valable au premier signal de la journée.
+
+\subsection{Protéger les petits groupes}
+
+Une fonction tenue par une seule personne la désigne aussi sûrement qu'un nom. Avant le calcul des dimensions, toute
+fonction, tout département ou toute unité portés par moins de cinq personnes sont donc regroupés sous la valeur
+\code{AUTRE} ou \code{AUTRES}. Le même seuil de cinq personnes protège le cube.
+
+\section{Le cube}
+\label{sec-r2-cube}
+
+L'opérateur CUBE calcule en une requête les agrégats d'un ensemble d'axes pour toutes leurs combinaisons : avec trois
+axes, les $2^3 = 8$ niveaux, du détail complet au total général \cite{chaudhuri1997olap}. La table \code{cube_activite}
+résulte de \code{GROUP BY CUBE (mois, departement, type_evenement)}. La colonne \code{niveau_agregat} dit quels axes sont
+agrégés : elle vaut \( 4\,g_{\text{mois}} + 2\,g_{\text{département}} + g_{\text{type}} \), où \(g\) vaut 1 pour un axe
+agrégé ; le niveau 5, par exemple, donne un total par département, tous mois et tous types confondus. Chaque cellule
+porte cinq mesures : employés distincts, employés signalés, événements, événements hors horaires et signaux. Pour que
+le comptage distinct reste léger, Spark agrège d'abord par employé, puis calcule le cube ; le résultat tient en quelques
+milliers de cellules.
+
+Le cube ne compte que l'historique rejoué. Les événements du générateur de démonstration restent dans les faits, mais
+n'entrent jamais dans un agrégat : ils fausseraient les tendances.
+
+\subsection{Masquer les cellules trop petites}
+
+Une cellule qui compte moins de cinq employés distincts est masquée : ses cinq mesures valent NULL et la colonne
+\code{masque} est vraie. Ce \emph{masquage primaire} ne suffit pas. Une ligne du cube est un total et les cellules qui le
+composent le long d'un axe ; si une seule de ces cellules est masquée et que le total reste visible, une soustraction
+la révèle. Le programme masque donc aussi la plus petite des autres cellules de la ligne, puis recommence jusqu'à ce que
+plus rien ne change : c'est le \emph{masquage complémentaire}. L'ordre de parcours est fixe, si bien que deux calculs
+sur les mêmes données masquent les mêmes cellules.
+
+\begin{limite}
+Ce masquage traite les soustractions le long d'une ligne. Des combinaisons de plusieurs lignes peuvent encore donner un
+encadrement d'une valeur masquée. Les tableaux de pilotage ne montrent que des agrégats, et le tableau qui montre des
+pseudonymes n'est ouvert qu'à l'analyste et au délégué à la protection des données (\cref{sec-r2-superset}).
+\end{limite}
+
+\section{Indicateurs}
+\label{sec-r2-indicateurs}
+
+La table \code{indicateurs_jour} donne, pour chaque jour métier, le nombre d'événements, d'employés actifs, d'événements
+hors horaires, de branchements USB, de copies, de connexions au poste d'autrui, de signaux et d'alertes. Le
+\cref{tab-r2-indicateurs} présente les indicateurs suivis à partir de ces tables. Une cible n'est donnée que lorsque la
+conception en fixe une ; les autres indicateurs sont suivis sans cible, pour éclairer une décision.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Indicateurs suivis, formule, cible et action attendue.}
+  \label{tab-r2-indicateurs}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{3.3cm}@{}}
+    \toprule
+    Indicateur & Formule & Cible & Action si écart \\
+    \midrule
+    Alertes par jour ouvré & alertes ÷ jours ouvrés de la période & au plus le budget, 5 par défaut & Revoir le seuil,
+      réapprendre le modèle \\
+    Part des employés signalés, par département & 100 × employés avec un signal ÷ employés actifs (cube, niveau 5) &
+      suivi, sans cible & Cibler la prévention \\
+    Taux de rejet par règle & lignes rejetées ÷ lignes contrôlées, par jour & seuil de la règle : 0, 1~\% ou 5~\% &
+      Corriger la source, ou dérogation écrite \\
+    Activité hors horaires & événements hors horaires ÷ événements, par jour & suivi, sans cible & Contexte pour
+      l'analyste \\
+    Connexions au poste d'autrui & connexions dont la relation au poste est «~autrui~», par jour & suivi, sans cible &
+      Contexte pour l'analyste \\
+    Événements sans version d'employé & faits de clé employé $-1$ ÷ faits & au plus 0,1~\% (contrôle G4) & Vérifier la
+      capture RH \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Contrôles avant écriture}
+\label{sec-r2-controles-gold}
+
+Gold lit \code{silver.activites} à la version jugée par la porte qualité : un lot arrivé après le jugement n'y entre pas.
+Toutes les tables sont ensuite calculées, puis contrôlées \emph{avant} la première écriture (\cref{tab-r2-gold}). Si un
+contrôle échoue, rien n'est écrit, l'ancienne étoile reste en place et le travail rend le code 2. Chaque écriture porte
+la même étiquette dans le journal Delta, faite du réglage et d'un identifiant d'exécution : la publication vérifiera ainsi
+que les tables qu'elle copie viennent toutes du même calcul.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Contrôles de Gold (\texttt{gold.py}) et chiffres du dernier calcul v1 (fichier \texttt{gold\_v1.json}).}
+  \label{tab-r2-gold}
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Code & Contrôle (nombre de lignes fautives qui doit être nul) \\
+    \midrule
+    G1 & Autant de faits que de lignes Silver lues \\
+    G2 & Identifiants d'événement et d'alerte uniques \\
+    G3 & Chaque clé de fait existe dans sa dimension \\
+    G4 & Au plus 0,1~\% d'événements sans version d'employé connue \\
+    G5 & Total du cube et somme de son détail égaux au nombre de faits rejoués \\
+    G6 & Versions d'un même employé disjointes, clés uniques \\
+    \midrule
+    \multicolumn{2}{@{}l}{Contrôles faux au dernier calcul : \mesure{gold_v1_nb_controles_faux}} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Contenu de l'étoile v1 après le dernier calcul (fichier \texttt{gold\_v1.json}).}
+  \label{tab-r2-gold-chiffres}
+  \begin{tabular}{@{}l>{\raggedleft\arraybackslash}p{3.6cm}@{}}
+    \toprule
+    Mesure & Valeur \\
+    \midrule
+    Lignes Silver lues (version jugée) & \mesure{gold_v1_nb_silver} \\
+    Faits d'activité & \mesure{gold_v1_nb_faits_activites} \\
+    dont événements signalés & \mesure{gold_v1_nb_faits_signales} \\
+    Faits d'alerte & \mesure{gold_v1_nb_faits_alertes} \\
+    Versions d'employé (\code{dim_employe}) & \mesure{gold_v1_nb_dim_employe} \\
+    Postes (\code{dim_poste}) & \mesure{gold_v1_nb_dim_poste} \\
+    Heures (\code{dim_temps}) & \mesure{gold_v1_nb_dim_temps} \\
+    Événements sans version d'employé connue & \mesure{gold_v1_part_employe_inconnu} \\
+    Cellules du cube & \mesure{gold_v1_cube_nb_cellules} \\
+    dont masquées & \mesure{gold_v1_cube_nb_masquees} \\
+    dont masquées par complément & \mesure{gold_v1_cube_nb_masquees_complement} \\
+    Durée du calcul & \mesure{gold_v1_duree_s} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Publication vers PostgreSQL}
+\label{sec-r2-publication}
+
+Superset ne lit pas le lac : il lit la base \code{analytics}. Le travail \code{publication} y copie les résultats de Gold
+en trois temps.
+\begin{enumerate}
+  \item \textbf{Contrôles avant tout envoi.} Les tables de l'étoile existent et portent la même étiquette de calcul ;
+        chaque alerte retrouve son employé dans \code{dim_employe}. Sinon, le code 2, et rien ne change dans PostgreSQL.
+  \item \textbf{Calcul des tables publiques.} Spark calcule les petites tables agrégées et les ramène au pilote :
+        quelques milliers de lignes au plus. Une seule table publiée porte un pseudonyme, \code{alertes}, que lit la file
+        d'examen. Les résultats de détection par personne ne sont jamais publiés : seuls des comptes par scénario et par
+        budget d'alertes le sont.
+  \item \textbf{Une seule transaction.} Pour chaque table, DELETE puis INSERT ; le statut de chaque alerte est repris des
+        décisions des analystes (\code{enquete.decisions}) ; une ligne par table s'ajoute à \code{public.publications}.
+        Jusqu'à la validation, les lecteurs voient l'ancienne version, car PostgreSQL garde plusieurs versions d'une ligne
+        le temps d'une transaction ; TRUNCATE les bloquerait. Au moindre écart, contrainte violée ou nombre de lignes
+        différent de Gold, tout est annulé et l'ancienne version reste en service.
+\end{enumerate}
+La dernière publication v1 a copié \mesure{publication_v1_nb_alertes} alertes et
+\mesure{publication_v1_nb_cube_activite} cellules du cube, en \mesure{publication_v1_duree_s}.
+
+\section{Temps de réponse}
+\label{sec-r2-temps-reponse}
+
+Un cube précalculé sert à répondre vite. Pour le vérifier, la même question, la part des employés signalés par
+département, est posée de deux façons : à la table \code{public.cube_activite} de PostgreSQL, comme le fait Superset, et
+à la table \code{gold.fait_activites}, en recalculant l'agrégat avec Spark. Chaque requête est lancée une première fois
+pour chauffer les caches, puis cinq fois ; on retient la médiane (\cref{tab-r2-temps-reponse}).
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Temps de réponse d'une même question, médiane de cinq exécutions.}
+  \label{tab-r2-temps-reponse}
+  \begin{tabular}{@{}ll>{\raggedleft\arraybackslash}p{3.6cm}@{}}
+    \toprule
+    Source & Moteur & Temps (ms) \\
+    \midrule
+    Cube précalculé (\code{public.cube_activite}) & PostgreSQL & \mesure{cube_requete_cube_ms} \\
+    Faits détaillés (\code{gold.fait_activites}) & Spark & \mesure{cube_requete_detail_ms} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{aretenir}
+L'étoile de Gold garde l'état de chaque employé au moment de chaque fait, et ne publie jamais une cellule de moins de
+cinq personnes. Rien n'est écrit si l'un des six contrôles échoue, et la publication vers PostgreSQL remplace toutes les
+tables en une transaction : un tableau de bord ne voit jamais un état à moitié chargé.
+\end{aretenir}

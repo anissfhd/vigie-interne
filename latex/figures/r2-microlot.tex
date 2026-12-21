@@ -1,0 +1,21 @@
+% Figure (rapport2) : un micro-lot de la requête continue «~score~» (src/vigie/traitements/score.py), dans l'ordre des écritures.
+% Chapitre 10 et présentation.
+\begin{tikzpicture}[font=\small]
+  \tikzset{etape/.style={bloc, text width=2.9cm, minimum height=1.55cm, font=\scriptsize},
+           numero/.style={circle, fill=ambre, text=white, font=\scriptsize\bfseries, inner sep=1.2pt}}
+  \node[etape] (e1) at (1.75, 2.0) {\textbf{Lire} les lignes nouvelles de silver.activites, après la coupure du lot};
+  \node[etape] (e2) at (5.85, 2.0) {\textbf{Joindre} l'état RH valable à la date : statut, droit USB, administrateur};
+  \node[etape, fill=nuit!10] (e3) at (9.95, 2.0) {\textbf{Faire avancer} le profil de chaque employé (état RocksDB) :
+    24 variables};
+  \node[etape] (e4) at (14.05, 2.0) {\textbf{Noter} avec le modèle en service ; écrire gold.scores\_flux};
+  \node[etape] (e5) at (14.05, -0.2) {\textbf{Signaux} : motifs des règles ; écrire gold.signaux\_flux};
+  \node[etape] (e6) at (9.95, -0.2) {\textbf{Alertes} recalculées sur tous les signaux des journées touchées};
+  \node[etape, bloc alerte, font=\scriptsize] (e7) at (5.85, -0.2) {\textbf{Publier} ouverture ou aggravation dans
+    alertes.menaces, puis gold.alertes\_flux};
+  \node[etape, bloc fort, font=\scriptsize] (e8) at (1.75, -0.2) {\textbf{Valider} l'état et les positions Kafka : en dernier};
+  \foreach \i [count=\j from 2] in {1,...,7} { \draw[flux] (e\i) -- (e\j); }
+  \foreach \i in {1,...,8} { \node[numero] at (e\i.north west) {\i}; }
+  \node[note, text width=14.5cm] at (7.9, -1.65) {Une panne entre deux étapes rejoue tout le micro-lot : les ajouts Delta portent le
+    numéro du lot et ne sont faits qu'une fois ; au pire, un message part deux fois et le lecteur le reconnaît à
+    (id\_alerte, gravite).};
+\end{tikzpicture}

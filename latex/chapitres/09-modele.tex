@@ -1,0 +1,441 @@
+% Chapitre 9 (rapport2) : modèle de détection. La méthode est celle du code (vigie/profil.py, vigie/mesures.py,
+% vigie/promotion.py, vigie/modele/*.py) ; tous les résultats passent par \mesure (fichiers apprentissage_v1.json,
+% promotion_v1.json, evaluation_v1.json, etiquettes.json). Les réglages de la grille et les budgets sont des paramètres.
+\chapter{Modèle de détection}
+\label{chap-modele}
+
+Ce chapitre décrit comment chaque événement reçoit un score : ce que le modèle prédit, les variables qu'il reçoit, les
+précautions contre les fuites d'information, le découpage dans le temps, l'apprentissage et la façon de juger un modèle.
+Il se termine par les tableaux de résultats sur la validation et sur le test.
+
+\section{Ce que le modèle prédit}
+\label{sec-r2-unite}
+
+Trois niveaux coexistent, du plus technique au plus utile.
+\begin{description}
+  \item[L'événement.] Chaque ligne de \code{silver.activites} reçoit un score dès son arrivée : c'est ce que fait le flux.
+  \item[La journée de compte.] Un compte et un jour civil. Son score est le plus haut score de ses événements ; elle est
+        malveillante si au moins un de ses événements l'est. C'est ce qu'un analyste examine.
+  \item[La personne.] Un acteur malveillant du corrigé. Ce n'est pas toujours le titulaire du compte : dans le
+        scénario~3, un administrateur agit sous le compte de son responsable (\cref{tab-scenarios}).
+\end{description}
+Les modèles sont choisis sur la journée de compte, parce qu'elle correspond au travail de l'analyste ; la personne mesure
+ce qui intéresse l'entreprise. Une personne n'est comptée comme retrouvée que si l'un de ses événements malveillants
+dépasse le seuil : une fausse alerte sur son compte ne compte pas (décision D7).
+
+\subsection{Les étiquettes}
+
+Un événement est positif s'il figure dans le corrigé (\cref{sec-corrige}), négatif sinon. Le travail \code{etiquettes}
+charge le corrigé préparé dans \code{silver.etiquettes}, avec les mêmes pseudonymes que le reste du lac ; les étiquettes
+ne passent jamais par Kafka ni par Bronze, et n'entrent jamais dans l'étoile (décision D6). Le travail s'arrête si une
+étiquette ne retrouve pas son événement dans Silver, avec la même date et le même compte. Il a chargé
+\mesure{etiquettes_nb_lignes} étiquettes, soit \mesure{etiquettes_nb_incidents} incidents ;
+\mesure{etiquettes_nb_comptes_differents} étiquettes sont portées par le compte d'une autre personne que le responsable.
+
+Dans une entreprise, on n'apprend qu'un acte était malveillant qu'à la fin d'une enquête. Chaque étiquette porte donc
+une date à laquelle elle devient connue : la fin de l'incident plus un délai d'enquête de 14 jours. Ce délai est une
+convention du projet, pas une donnée du jeu. Une étiquette ne sert à l'apprentissage que si elle est connue à la date de
+mise en service du modèle ; une assertion arrête l'apprentissage dans le cas contraire.
+
+\section{Les 24 variables}
+\label{sec-r2-variables}
+
+Les variables décrivent l'événement courant et le passé de l'employé, rien d'autre : ni futur, ni identité, ni date. Elles
+sont calculées par le module \code{vigie/profil.py}, en Python pur, appelé à l'identique par le lot et par le flux. Le
+\emph{profil} d'un employé garde ses 60 dernières journées actives closes (une journée est active si elle contient au
+moins un événement), les 64 derniers postes utilisés et les compteurs des 24 dernières heures. Deux outils reviennent dans
+les formules :
+\begin{itemize}
+  \item la \emph{part} des journées du profil qui vérifient une propriété, lissée en \((k + 0{,}5)/(n + 1)\), qui vaut
+        0,5 sans historique ;
+  \item l'\emph{excès} d'un comptage \(N\) sur son habitude \(m\), \((N - m)/\sqrt{m + 1}\), borné entre $-5$ et 20.
+\end{itemize}
+Le \cref{tab-r2-variables} présente les variables par famille.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Les 24 variables du modèle (\texttt{profil.VARIABLES}), par famille.}
+  \label{tab-r2-variables}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{5.6cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Famille & Variables & Ce qu'elles mesurent \\
+    \midrule
+    Type d'action & \code{est_connexion}, \code{est_usb}, \code{est_copie}, \code{est_fermeture} & Le risque dépend du type
+      d'action \\
+    Horaires & \code{hors_horaires}, \code{est_weekend}, \code{rarete_heure}, \code{hors_horaires_inhabituel} & Une heure
+      inhabituelle pour cet employé ; un travailleur de nuit ne doit pas déclencher \\
+    Clé USB & \code{nb_usb_24h}, \code{exces_usb}, \code{exces_usb_7j}, \code{rarete_usb},
+      \code{usb_inhabituel_hors_horaires} & Volume récent, écart à l'habitude, première clé \\
+    Copies & \code{nb_copies_24h}, \code{exces_copies}, \code{est_executable}, \code{rarete_executable} & Volume de
+      copies, programme exécutable inhabituel \\
+    Postes & \code{poste_autrui}, \code{rarete_poste}, \code{nb_postes_24h} & Poste d'un collègue, poste rarement
+      utilisé \\
+    Activité & \code{nb_connexions_24h}, \code{exces_connexions}, \code{log_pause} & Intensité, reprise après une longue
+      absence \\
+    Fonction & \code{est_admin} & Un administrateur change normalement de poste \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Certaines informations sont écartées exprès : le pseudonyme et le poste, qui reviennent à l'identité ; la date, le mois
+et l'ancienneté, qui apprendraient le calendrier des incidents ; le statut et la date de départ (\cref{sec-annuaire}) ;
+la fonction détaillée et le département, trop proches de l'identité ; le droit USB, que le projet simule et qui ne sert
+qu'à une règle ; le contenu des fichiers. Les variables sont toutes des nombres réels jamais nuls : la chaîne de
+traitement refuse une valeur manquante au lieu de l'inventer.
+
+\section{Les fuites d'information}
+\label{sec-r2-fuites}
+
+Une \emph{fuite} est une information présente pendant l'apprentissage ou l'évaluation mais absente au moment réel de la
+décision. Elle rend les résultats trop optimistes ; Arp et ses coauteurs comptent parmi les erreurs les plus fréquentes
+en sécurité la fouille des données de test et l'oubli de l'ordre du temps \cite{arp2022dos}. Le \cref{tab-r2-fuites}
+liste les fuites identifiées dans ce projet et la parade de chacune.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Fuites d'information identifiées et parades.}
+  \label{tab-r2-fuites}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Fuite & Risque & Parade \\
+    \midrule
+    Départ futur & Les personnes malveillantes partent toutes (\cref{sec-annuaire}) & Ni statut ni date de départ dans les
+      variables ; le statut sert à une règle, lu à la date de l'événement \\
+    Identité & Un modèle qui reconnaît les personnes, pas les comportements & Ni compte ni poste dans les variables \\
+    Calendrier & Aucun positif avant le \mesure{donnees_premier_positif} & Aucune date dans les variables ; deux mois de
+      chauffe exclus \\
+    Étiquette connue trop tôt & Apprendre ce que l'enquête n'a pas encore établi & Étiquette utilisée seulement si elle est
+      connue à la mise en service \\
+    Étiquette dans le flux & Le flux verrait la réponse & Aucun champ d'étiquette dans les messages (décision D6) \\
+    Postes déduits avec le futur & Le référentiel contiendrait l'avenir & Référentiel construit avec janvier 2010
+      seulement (\cref{sec-postes}) \\
+    Activité simulée & Le générateur recopie de vraies journées & Apprentissage et mesures sur l'origine «~rejeu~»
+      seulement \\
+    Test lu pendant les choix & Un score de test flatteur & Programme séparé, lancé après la décision ; toute mesure
+      \code{test_} refusée par la règle de promotion \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Le découpage dans le temps}
+\label{sec-r2-decoupage}
+
+Les données sont découpées en cinq périodes successives (\cref{fig-r2-decoupage}), fixées dans \code{conf/cert.json} et
+jamais dans le code. Un découpage au hasard mélangerait le passé et l'avenir d'un même employé : le modèle reconnaîtrait
+alors des journées voisines de celles qu'il a apprises, ce qui gonfle les résultats \cite{arp2022dos}. Les outils de
+validation croisée de Spark (\code{CrossValidator}, \code{TrainValidationSplit}) découpent au hasard : ils ne sont pas
+utilisés, et la grille est parcourue à la main.
+
+\begin{figure}[htbp]
+  \centering
+  \input{figures/r2-decoupage}
+  \caption{Découpage temporel des données CERT (\texttt{conf/cert.json}). Chaque période commence à la date indiquée et
+    s'arrête la veille de la suivante.}
+  \label{fig-r2-decoupage}
+\end{figure}
+
+\begin{description}
+  \item[Chauffe] Deux mois qui ne servent qu'à remplir les profils : au début des journaux, chaque employé semble brancher
+        sa première clé.
+  \item[Apprentissage] Les mois de mars à octobre 2010 : le modèle y apprend.
+  \item[Validation] Du 1\textsuperscript{er} novembre au 19 décembre 2010 : on y choisit l'algorithme et ses réglages, et
+        on y fixe le seuil.
+        La coupure du 1\textsuperscript{er} novembre a été choisie pour qu'aucun incident ne soit à cheval sur deux
+        périodes.
+  \item[Attente] Jusqu'au 23 janvier 2011 ; le modèle entre en service le lendemain. À cette date, toutes les enquêtes de
+        l'apprentissage et de la validation sont closes. Les profils continuent d'avancer, mais aucune mesure n'y est faite.
+  \item[Test] Du 24 janvier au 17 mai 2011 : lu une seule fois, à la fin (\cref{sec-r2-test-unique}).
+\end{description}
+
+Deux corrections complètent le découpage. Dans l'apprentissage, les événements non étiquetés d'un compte situés entre son
+premier et son dernier positif forment une \emph{zone grise} : par exemple des copies faites pendant une session USB
+malveillante. Leur étiquette est douteuse ; ils sont retirés de l'apprentissage, mais restent négatifs dans les mesures.
+Dans l'évaluation, les événements d'une personne dont les actes commencent avant la période et se poursuivent dedans sont
+retirés : le modèle a pu voir ses débuts.
+
+\section{L'apprentissage}
+\label{sec-r2-apprentissage}
+
+\subsection{Des classes très déséquilibrées}
+
+Les positifs sont une très petite part des événements : \mesure{donnees_part_positifs} (\cref{sec-corrige}). Sans
+précaution, un modèle peut tout classer comme négatif et paraître juste. Le fichier de décisions du projet de référence
+indique que la pondération des classes est exigée par le cahier des charges du module \cite{fraudstream}. Chaque ligne d'apprentissage
+reçoit donc un poids, selon l'un de deux schémas. Avec \(N\) lignes, \(N^+\) positifs, \(N^-\) négatifs, \(P\) personnes
+et \(n_p\) positifs pour la personne \(p\) :
+\begin{itemize}
+  \item schéma \code{classe} : un négatif pèse \(N/(2N^-)\), un positif \(N/(2N^+)\) ; les deux classes ont le même poids
+        total ;
+  \item schéma \code{personne} : un négatif pèse \(N/(2N^-)\), un positif de \(p\) pèse \(N/(2P\max(n_p, 8))\) ; chaque
+        personne malveillante a à peu près le même poids total. Sans cela, quelques personnes aux actes très nombreux
+        domineraient l'apprentissage.
+\end{itemize}
+Elkan montre que rééquilibrer les classes de l'apprentissage revient à déplacer le seuil de décision
+\cite{elkan2001cost}. La sortie du modèle pondéré est donc un \emph{score} qui sert à classer, pas une probabilité de
+malveillance. En mode léger, un négatif sur trois est gardé, choisi par une empreinte de son identifiant, et son poids est
+multiplié par trois ; la validation et le test ne sont jamais échantillonnés.
+
+\subsection{Trois algorithmes et une règle simple}
+
+Trois algorithmes de Spark MLlib sont essayés : la régression logistique, la forêt aléatoire et le gradient boosting
+d'arbres. Chacun reçoit les 24 variables réunies en un vecteur. La grille complète compte 12 essais : deux réglages par
+algorithme (régularisation 0,01 ou 0,1 ; 100 arbres de profondeur 6 ou 10 ; 60 itérations de profondeur 3 ou 5), chacun
+avec les deux schémas de poids. La grille réduite, utilisée par défaut sauf en mode complet sur les données CERT, compte
+un essai par algorithme avec le schéma \code{personne}. La grille reste petite à dessein : avec si peu de personnes en validation
+(\cref{tab-r2-validation}), multiplier les essais reviendrait à apprendre la validation. Toutes les graines sont fixées, et les données sont réparties et triées de
+la même façon à chaque exécution. Chaque essai est une exécution MLflow, avec ses réglages, ses mesures de validation et
+le découpage utilisé ; le meilleur essai de chaque algorithme entre au registre des modèles avec ses seuils.
+
+Une \emph{règle simple}, sans apprentissage, sert de référence. Elle ne regarde que les branchements USB et prend le plus
+grand de deux signes : un usage rare à une heure inhabituelle (\code{usb_inhabituel_hors_horaires}), ou un excès de
+branchements sur l'habitude, ramené entre 0 et 1. Elle passe par les mêmes mesures, le même budget et le même calcul de
+seuil que les modèles. Un modèle qui ne la bat pas n'est jamais mis en service.
+
+Pour l'apprentissage v1, la grille \mesure{apprentissage_v1_grille} a été utilisée sur
+\mesure{apprentissage_v1_nb_evenements} événements, dont \mesure{apprentissage_v1_nb_positifs} positifs portés par
+\mesure{apprentissage_v1_nb_personnes} personnes ; \mesure{apprentissage_v1_nb_retires_zone_grise} événements de zone
+grise ont été retirés, et \mesure{apprentissage_v1_nb_lignes_apprises} lignes ont été apprises. La session a duré
+\mesure{apprentissage_v1_duree_s}.
+
+\section{Juger un modèle}
+\label{sec-r2-mesures}
+
+\subsection{L'AUC-PR, calculée par le projet}
+
+La \emph{précision} est la part d'alertes justes ; le \emph{rappel} est la part de positifs retrouvés. L'AUC-PR est
+l'aire sous la courbe qui les relie quand le seuil varie. Pour une classe rare, elle renseigne mieux que l'aire sous la
+courbe ROC, qui peut rester élevée alors que presque toutes les alertes sont fausses \cite{saito2015precision}. Pour un
+classement au hasard, l'AUC-PR vaut la part de positifs \cite{saito2015precision} : c'est la ligne «~hasard~» des
+tableaux. Le choix a une limite : McDermott et ses coauteurs montrent que l'AUC-PR favorise les progrès sur les
+sous-groupes où les positifs sont fréquents \cite{mcdermott2024closer}. Les résultats sont donc aussi donnés par scénario
+et par personne.
+
+L'AUC-PR est calculée par \code{vigie/mesures.py}, en Python, sur les scores ramenés au pilote : la somme, sur les seuils
+successifs, du gain de rappel multiplié par la précision, les scores égaux formant un seul point. L'évaluateur de Spark
+(\code{BinaryClassificationEvaluator}) n'est pas utilisé : par défaut, il regroupe la courbe en 1\,000 paquets avant de
+calculer l'aire (paramètre \code{numBins}), ce qui fausse le résultat quand les positifs sont rares.
+
+\subsection{Un seuil fixé par un budget d'alertes}
+
+Un analyste ne peut examiner qu'un nombre limité de journées par jour ouvré. Le seuil d'alerte se déduit donc d'un
+\emph{budget} : c'est le plus petit score tel que le nombre de journées de compte de la validation qui l'atteignent ne
+dépasse pas le budget multiplié par le nombre de jours ouvrés. Le budget vaut 5 par défaut ; les mesures sont aussi
+données pour 1, 2, 10 et 20, et le budget de 1 fixe le seuil de la gravité critique. Ce calcul n'utilise aucune
+étiquette : il pourrait être refait en production. Pour le test, le seuil reste celui de la validation, et le nombre
+d'alertes réellement observé est publié, même s'il s'écarte du budget.
+
+Un budget borne aussi la précision possible. Si les 5 alertes quotidiennes sont toutes utilisées sur le test, la
+précision ne peut pas dépasser le nombre de journées malveillantes, \mesure{evaluation_v1_regle_simple_test_journees_malveillantes},
+divisé par 5 fois le nombre de jours ouvrés, \mesure{evaluation_v1_regle_simple_test_jours_ouvres}, même pour un modèle
+parfait. Une précision faible n'est donc pas, à elle seule, un mauvais résultat.
+
+\subsection{L'incertitude}
+
+Avec si peu de personnes par période, un résultat varie beaucoup d'un échantillon à l'autre. La part de personnes
+retrouvées reçoit un intervalle exact de Clopper-Pearson à 95~\% : avec si peu de cas, une approximation normale serait
+fausse. L'AUC-PR reçoit un intervalle par rééchantillonnage : 1\,000 tirages avec remise d'employés entiers, et non
+d'événements, car les événements d'une même personne se ressemblent.
+
+\section{Le choix et la mise en service}
+\label{sec-r2-promotion}
+
+Le choix se fait en deux temps, sur la validation seulement. Dans une session, le \emph{candidat} est le modèle qui a la
+meilleure AUC-PR par journée ; à égalité, celui qui retrouve le plus de personnes, puis le plus simple. Le travail
+\code{promotion} recalcule ensuite, sur les mêmes événements de validation, les mesures du candidat, du modèle en service
+(avec ses propres variables) et de la règle simple. On ne compare jamais avec une mesure ancienne. La fonction
+\code{promotion.decider} applique alors les règles suivantes, dans l'ordre :
+\begin{enumerate}
+  \item toute mesure dont le nom ne commence pas par \code{val_} est refusée : le test ne peut pas entrer dans la
+        décision ;
+  \item une validation de moins de 50\,000 événements ou de moins de 5 personnes arrête tout : on ne conclut rien ;
+  \item un candidat qui ne bat pas la règle simple est refusé ;
+  \item sans modèle en service, un candidat meilleur que la règle est promu ;
+  \item sinon, il est refusé s'il retrouve moins de personnes que le modèle en service, ou si son AUC-PR ne gagne pas au
+        moins 0,01.
+\end{enumerate}
+Une promotion ajoute une ligne dans \code{supervision.versions_actives}, que lisent la notation et le flux, et déplace
+l'alias \code{champion} du registre MLflow. Pour la session v1, la décision a été \mesure{promotion_v1_decision}
+(\mesure{promotion_v1_raison}), pour le candidat \mesure{promotion_v1_candidat_algorithme}.
+
+\subsection{Un test lu une seule fois}
+\label{sec-r2-test-unique}
+
+Choisir un modèle d'après son score de test rendrait ce score flatteur : le test deviendrait une seconde validation, et
+plus rien ne mesurerait la performance sur des données vraiment nouvelles \cite{arp2022dos}. Le travail
+\code{evaluation} ne s'ouvre donc qu'après une décision, promotion ou refus, sur la session (décision D9). Il lit le test
+pour la règle et pour chaque modèle enregistré de la session, avec les seuils de la validation : rien n'y est choisi ni
+réglé. Une seconde lecture pour la même session demande l'option \code{--confirmer-test}, et toutes les lectures sont
+comptées. Le DAG \code{vigie_evaluation}, lancé à la main, exécute ce travail sans reprise automatique
+(\cref{sec-r2-dag}). Le test a été lu \mesure{evaluation_v1_nb_lectures_test} fois en tout, dont
+\mesure{evaluation_v1_nb_lectures_session} pour cette session.
+
+\section{Résultats}
+\label{sec-r2-resultats-modele}
+
+Les \cref{tab-r2-validation,tab-r2-test} donnent les mesures de la validation et du test, au budget de 5 alertes par jour
+ouvré. La ligne «~hasard~» est la part de journées malveillantes, que vaut l'AUC-PR d'un classement au hasard.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Validation, réglage v1 (fichier \texttt{apprentissage\_v1.json}). AUC-PR par journée avec son intervalle à 95~\%,
+    personnes retrouvées au budget de 5.}
+  \label{tab-r2-validation}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}X>{\raggedleft\arraybackslash}p{2.2cm}*{2}{>{\raggedleft\arraybackslash}p{2.1cm}}@{}}
+    \toprule
+    Score & AUC-PR journée [intervalle] & AUC-PR événement & Personnes & Alertes / jour \\
+    \midrule
+    Hasard & \mesure{apprentissage_v1_regle_simple_val_taux_positifs_journee} & & & \\
+    Règle simple & \mesure{apprentissage_v1_regle_simple_val_aucpr_journee}
+      [\mesure{apprentissage_v1_regle_simple_val_aucpr_journee_basse} ;
+      \mesure{apprentissage_v1_regle_simple_val_aucpr_journee_haute}]
+      & \mesure{apprentissage_v1_regle_simple_val_aucpr_evenement}
+      & \mesure{apprentissage_v1_regle_simple_val_personnes_detectees}
+      & \mesure{apprentissage_v1_regle_simple_val_alertes_par_jour_ouvre} \\
+    Régression logistique & \mesure{apprentissage_v1_regression_logistique_val_aucpr_journee}
+      [\mesure{apprentissage_v1_regression_logistique_val_aucpr_journee_basse} ;
+      \mesure{apprentissage_v1_regression_logistique_val_aucpr_journee_haute}]
+      & \mesure{apprentissage_v1_regression_logistique_val_aucpr_evenement}
+      & \mesure{apprentissage_v1_regression_logistique_val_personnes_detectees}
+      & \mesure{apprentissage_v1_regression_logistique_val_alertes_par_jour_ouvre} \\
+    Forêt aléatoire & \mesure{apprentissage_v1_foret_aleatoire_val_aucpr_journee}
+      [\mesure{apprentissage_v1_foret_aleatoire_val_aucpr_journee_basse} ;
+      \mesure{apprentissage_v1_foret_aleatoire_val_aucpr_journee_haute}]
+      & \mesure{apprentissage_v1_foret_aleatoire_val_aucpr_evenement}
+      & \mesure{apprentissage_v1_foret_aleatoire_val_personnes_detectees}
+      & \mesure{apprentissage_v1_foret_aleatoire_val_alertes_par_jour_ouvre} \\
+    Gradient boosting & \mesure{apprentissage_v1_gradient_boosting_val_aucpr_journee}
+      [\mesure{apprentissage_v1_gradient_boosting_val_aucpr_journee_basse} ;
+      \mesure{apprentissage_v1_gradient_boosting_val_aucpr_journee_haute}]
+      & \mesure{apprentissage_v1_gradient_boosting_val_aucpr_evenement}
+      & \mesure{apprentissage_v1_gradient_boosting_val_personnes_detectees}
+      & \mesure{apprentissage_v1_gradient_boosting_val_alertes_par_jour_ouvre} \\
+    \midrule
+    \multicolumn{5}{@{}>{\raggedright\arraybackslash}p{\linewidth}@{}}{Personnes malveillantes présentes dans la validation :
+      \mesure{apprentissage_v1_regle_simple_val_personnes}} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Test, réglage v1, seuils de la validation (fichier \texttt{evaluation\_v1.json}).}
+  \label{tab-r2-test}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}X>{\raggedleft\arraybackslash}p{2.2cm}*{2}{>{\raggedleft\arraybackslash}p{2.1cm}}@{}}
+    \toprule
+    Score & AUC-PR journée [intervalle] & Personnes & Alertes / jour & Délai médian \\
+    \midrule
+    Hasard & \mesure{evaluation_v1_regle_simple_test_taux_positifs_journee} & & & \\
+    Règle simple & \mesure{evaluation_v1_regle_simple_test_aucpr_journee}
+      [\mesure{evaluation_v1_regle_simple_test_aucpr_journee_basse} ;
+      \mesure{evaluation_v1_regle_simple_test_aucpr_journee_haute}]
+      & \mesure{evaluation_v1_regle_simple_test_personnes_detectees}
+      & \mesure{evaluation_v1_regle_simple_test_alertes_par_jour_ouvre}
+      & \mesure{evaluation_v1_regle_simple_test_delai_median_heures} \\
+    Régression logistique & \mesure{evaluation_v1_regression_logistique_test_aucpr_journee}
+      [\mesure{evaluation_v1_regression_logistique_test_aucpr_journee_basse} ;
+      \mesure{evaluation_v1_regression_logistique_test_aucpr_journee_haute}]
+      & \mesure{evaluation_v1_regression_logistique_test_personnes_detectees}
+      & \mesure{evaluation_v1_regression_logistique_test_alertes_par_jour_ouvre}
+      & \mesure{evaluation_v1_regression_logistique_test_delai_median_heures} \\
+    Forêt aléatoire & \mesure{evaluation_v1_foret_aleatoire_test_aucpr_journee}
+      [\mesure{evaluation_v1_foret_aleatoire_test_aucpr_journee_basse} ;
+      \mesure{evaluation_v1_foret_aleatoire_test_aucpr_journee_haute}]
+      & \mesure{evaluation_v1_foret_aleatoire_test_personnes_detectees}
+      & \mesure{evaluation_v1_foret_aleatoire_test_alertes_par_jour_ouvre}
+      & \mesure{evaluation_v1_foret_aleatoire_test_delai_median_heures} \\
+    Gradient boosting & \mesure{evaluation_v1_gradient_boosting_test_aucpr_journee}
+      [\mesure{evaluation_v1_gradient_boosting_test_aucpr_journee_basse} ;
+      \mesure{evaluation_v1_gradient_boosting_test_aucpr_journee_haute}]
+      & \mesure{evaluation_v1_gradient_boosting_test_personnes_detectees}
+      & \mesure{evaluation_v1_gradient_boosting_test_alertes_par_jour_ouvre}
+      & \mesure{evaluation_v1_gradient_boosting_test_delai_median_heures} \\
+    \midrule
+    \multicolumn{5}{@{}>{\raggedright\arraybackslash}p{\linewidth}@{}}{Personnes malveillantes présentes dans le test :
+      \mesure{evaluation_v1_regle_simple_test_personnes}} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Le \cref{tab-r2-scenarios} détaille les personnes retrouvées par scénario, et le \cref{tab-r2-budgets} montre comment
+leur nombre varie avec le budget. Un scénario représenté par une seule personne ne permet aucune conclusion générale : on
+écrit alors «~retrouvée~» ou «~manquée~», jamais un pourcentage.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Test : personnes retrouvées par scénario au budget de 5, sur le nombre de personnes du scénario.}
+  \label{tab-r2-scenarios}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.4cm}*{3}{>{\centering\arraybackslash}X}@{}}
+    \toprule
+    Score & Scénario 1 & Scénario 2 & Scénario 3 \\
+    \midrule
+    Personnes présentes & \mesure{evaluation_v1_regle_simple_test_personnes_s1}
+      & \mesure{evaluation_v1_regle_simple_test_personnes_s2} & \mesure{evaluation_v1_regle_simple_test_personnes_s3} \\
+    Règle simple & \mesure{evaluation_v1_regle_simple_test_personnes_detectees_b5_s1}
+      & \mesure{evaluation_v1_regle_simple_test_personnes_detectees_b5_s2}
+      & \mesure{evaluation_v1_regle_simple_test_personnes_detectees_b5_s3} \\
+    Régression logistique & \mesure{evaluation_v1_regression_logistique_test_personnes_detectees_b5_s1}
+      & \mesure{evaluation_v1_regression_logistique_test_personnes_detectees_b5_s2}
+      & \mesure{evaluation_v1_regression_logistique_test_personnes_detectees_b5_s3} \\
+    Forêt aléatoire & \mesure{evaluation_v1_foret_aleatoire_test_personnes_detectees_b5_s1}
+      & \mesure{evaluation_v1_foret_aleatoire_test_personnes_detectees_b5_s2}
+      & \mesure{evaluation_v1_foret_aleatoire_test_personnes_detectees_b5_s3} \\
+    Gradient boosting & \mesure{evaluation_v1_gradient_boosting_test_personnes_detectees_b5_s1}
+      & \mesure{evaluation_v1_gradient_boosting_test_personnes_detectees_b5_s2}
+      & \mesure{evaluation_v1_gradient_boosting_test_personnes_detectees_b5_s3} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Test : personnes retrouvées selon le budget d'alertes par jour ouvré.}
+  \label{tab-r2-budgets}
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.2cm}*{5}{>{\centering\arraybackslash}X}@{}}
+    \toprule
+    Score & 1 & 2 & 5 & 10 & 20 \\
+    \midrule
+    Règle simple & \mesure{evaluation_v1_regle_simple_test_personnes_detectees_b1}
+      & \mesure{evaluation_v1_regle_simple_test_personnes_detectees_b2}
+      & \mesure{evaluation_v1_regle_simple_test_personnes_detectees_b5}
+      & \mesure{evaluation_v1_regle_simple_test_personnes_detectees_b10}
+      & \mesure{evaluation_v1_regle_simple_test_personnes_detectees_b20} \\
+    Régression logistique & \mesure{evaluation_v1_regression_logistique_test_personnes_detectees_b1}
+      & \mesure{evaluation_v1_regression_logistique_test_personnes_detectees_b2}
+      & \mesure{evaluation_v1_regression_logistique_test_personnes_detectees_b5}
+      & \mesure{evaluation_v1_regression_logistique_test_personnes_detectees_b10}
+      & \mesure{evaluation_v1_regression_logistique_test_personnes_detectees_b20} \\
+    Forêt aléatoire & \mesure{evaluation_v1_foret_aleatoire_test_personnes_detectees_b1}
+      & \mesure{evaluation_v1_foret_aleatoire_test_personnes_detectees_b2}
+      & \mesure{evaluation_v1_foret_aleatoire_test_personnes_detectees_b5}
+      & \mesure{evaluation_v1_foret_aleatoire_test_personnes_detectees_b10}
+      & \mesure{evaluation_v1_foret_aleatoire_test_personnes_detectees_b20} \\
+    Gradient boosting & \mesure{evaluation_v1_gradient_boosting_test_personnes_detectees_b1}
+      & \mesure{evaluation_v1_gradient_boosting_test_personnes_detectees_b2}
+      & \mesure{evaluation_v1_gradient_boosting_test_personnes_detectees_b5}
+      & \mesure{evaluation_v1_gradient_boosting_test_personnes_detectees_b10}
+      & \mesure{evaluation_v1_gradient_boosting_test_personnes_detectees_b20} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{limite}
+Ces résultats ont quatre limites. Les journaux sont synthétiques, et la version 4.2 du jeu compte bien plus d'initiés
+qu'une entreprise réelle : une revue de 2026 juge les scores obtenus sur cette version souvent gonflés
+\cite{jurisic2026cert}. Les scénarios 1 et 2 sont définis par l'usage d'une clé USB, que mesurent justement plusieurs
+variables : un bon score montre que le système retrouve ces définitions, pas qu'il détecterait toute menace ; c'est
+pourquoi la règle simple, qui applique ces définitions sans apprentissage, sert de référence. Le test compte peu de
+personnes, d'où des intervalles larges. Enfin, l'aire sous la courbe ROC n'est pas calculée : la comparaison avec les
+articles qui la publient reste impossible, ce qui est voulu (\cref{sec-retenu}).
+\end{limite}
+
+\begin{aretenir}
+Le modèle note des événements, mais il est jugé sur des journées de compte et des personnes, dans un budget d'alertes
+fixé. Tout se choisit sur la validation : l'algorithme, ses réglages et le seuil. Le test n'est lu qu'une fois, après la
+décision, et chaque lecture est comptée. Un modèle qui ne bat pas la règle simple n'est jamais mis en service.
+\end{aretenir}

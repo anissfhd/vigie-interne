@@ -1,0 +1,34 @@
+% Figure (rapport2) : schéma en étoile de Gold (4 dimensions, 2 faits) et les deux agrégats tirés des faits. Chapitre 8.
+\begin{tikzpicture}[font=\small]
+  \tikzset{
+    table/.style={draw=nuit, fill=white, rounded corners=2pt, align=left, inner sep=4pt, font=\scriptsize, text width=#1},
+    table/.default=3.1cm,
+  }
+  \node[table=3.3cm, fill=nuit!8, draw=nuit, very thick] (faits) at (7.3, 0)
+    {\textbf{\small fait\_activites}\\un événement par ligne\\[2pt]
+     temps\_id, employe\_sk, poste\_sk, activite\_id\\hors\_horaires, relation\_poste, est\_signale, origine};
+  \node[table] (temps) at (7.3, 2.75)
+    {\textbf{\small dim\_temps}\\une ligne par heure\\[2pt] jour, heure, semaine, mois, trimestre, week\_end, est\_ouvree};
+  \node[table] (employe) at (2.0, 1.2)
+    {\textbf{\small dim\_employe}\\une ligne par version datée\\[2pt] employe\_pseudo, role\_metier, departement, statut,
+     valide\_du, valide\_au, est\_courant};
+  \node[table] (poste) at (12.6, 1.4)
+    {\textbf{\small dim\_poste}\\[2pt] poste (pseudonyme), type\_poste};
+  \node[table] (activite) at (7.3, -2.75)
+    {\textbf{\small dim\_activite}\\[2pt] type\_evenement, journal, famille, est\_fermeture};
+  \node[table=3.3cm, fill=ambre!10, draw=ambre] (alertes) at (2.0, -2.55)
+    {\textbf{\small fait\_alertes}\\une alerte (compte, jour) par ligne\\[2pt] temps\_id, employe\_sk, gravite, motif\_principal,
+     score\_max, nb\_signaux};
+  \node[table=3.1cm, fill=brume, draw=ardoise, dashed] (cube) at (12.6, -0.75)
+    {\textbf{\small cube\_activite}\\CUBE (mois, departement, type\_evenement), cellules de moins de 5 employés masquées};
+  \node[table=3.1cm, fill=brume, draw=ardoise, dashed] (indicateurs) at (12.6, -2.85)
+    {\textbf{\small indicateurs\_jour}\\un jour par ligne : événements, actifs, signaux, alertes};
+  \draw[thick, draw=nuit] (faits) -- (temps);
+  \draw[thick, draw=nuit] (faits) -- (employe);
+  \draw[thick, draw=nuit] (faits) -- (poste);
+  \draw[thick, draw=nuit] (faits) -- (activite);
+  \draw[thick, draw=ambre] (alertes) -- (employe);
+  \draw[thick, draw=ambre] (alertes.north east) -- (temps.south west);
+  \draw[flux, dashed] (faits.east) -- (cube.west);
+  \draw[flux, dashed] (faits.south east) -- (indicateurs.west);
+\end{tikzpicture}
