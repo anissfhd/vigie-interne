@@ -139,6 +139,7 @@ services:
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
+      MINIO_DEFAULT_BUCKETS: lac  # compartiment du lac (Bronze, Silver, Gold, modèles MLflow), créé au premier démarrage
     ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
     volumes: ["minio_donnees:/bitnami/minio/data"]
     healthcheck:

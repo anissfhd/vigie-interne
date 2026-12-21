@@ -41,7 +41,7 @@ print(next((l["state"] for l in lignes if l.get("run_id") == sys.argv[1]), ""))'
 etape "images vigie-spark et vigie-outils"
 ./vigie.sh compose build spark-lots outils
 mkdir -p donnees preuves/mesures
-chmod -R a+rwX donnees preuves  # les conteneurs tournent sous un autre utilisateur
+chmod -R a+rwX donnees preuves 2>/dev/null || true  # les conteneurs tournent sous un autre utilisateur ; leurs fichiers restent les leurs
 
 etape "PostgreSQL, MinIO, spark-lots (lanceur) et Airflow"
 ./vigie.sh compose up -d --wait postgres spark-lots airflow

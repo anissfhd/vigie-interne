@@ -90,10 +90,11 @@ groupe() { # <groupe> : démarre ce groupe de services en mode léger (les autre
   tail -n 5 /tmp/vigie_demarrer.log
 }
 outil() { ./vigie.sh outil "$@"; }
-travail() { # <nom> [param=valeur...] : lance un travail Spark par le lanceur, comme Airflow
+travail() { # <nom> [param=valeur...] : lance un travail Spark par le lanceur, comme Airflow (journal recopié en direct)
   local debut=$SECONDS code=0
   ./vigie.sh travail "$@" || code=$?
   info "travail $1 : code $code en $((SECONDS - debut)) s"
+  noter "travail_${1}_${ETAPE_EN_COURS}_s" $((SECONDS - debut))
   return $code
 }
 airflow() { ./vigie.sh compose exec -T airflow airflow "$@"; }
@@ -131,7 +132,19 @@ dag() { # <dag> <conf JSON> <minutes au plus> : déclenche le DAG à la main et 
   etats_taches "$nom" "$id"
   noter "dag_${nom}_${ETAPE_EN_COURS}_s" $((SECONDS - debut))
   info "DAG $nom : $etat en $((SECONDS - debut)) s"
-  [ "$etat" = success ] || { ./vigie.sh travail --liste 2>/dev/null | tail -n 12 || true; return 1; }
+  [ "$etat" = success ] || { journaux_travaux; return 1; }
+}
+journaux_travaux() { # derniers travaux du lanceur, puis la fin du journal du dernier travail en échec de chaque nom
+  local liste vus="" id nom
+  liste=$(./vigie.sh travail --liste 2>/dev/null || true)
+  echo "$liste" | head -n 15
+  while read -r id _ nom etat _; do
+    [ "$etat" = echoue ] || continue
+    case " $vus " in *" $nom "*) continue ;; esac
+    vus="$vus $nom"
+    echo "----- journal du travail $nom ($id), fin"
+    ./vigie.sh travail --suivre "$id" 2>&1 | tail -n 60 || true
+  done <<< "$liste"
 }
 derniers_journaux() { # en cas d'échec : fin des journaux des services (le workflow masque les identifiants CERT)
   ./vigie.sh compose ps -a || true
@@ -186,7 +199,7 @@ else
   PYTHONPATH=src python3 -m vigie.sources.preparer --brut donnees/cert/brut --sortie donnees/cert/prepare --conf conf/cert.json
 fi
 python3 outils/mesures_donnees.py --jeu "$JEU"
-chmod -R a+rwX donnees preuves # les conteneurs tournent sous un autre utilisateur
+chmod -R a+rwX donnees preuves 2>/dev/null || true # les conteneurs tournent sous un autre utilisateur ; leurs fichiers restent les leurs
 
 etape 2 images "construction des images"
 ./vigie.sh construire > /tmp/vigie_construire.log 2>&1 || { tail -n 60 /tmp/vigie_construire.log; echouer "construction des images"; }

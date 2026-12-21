@@ -19,7 +19,7 @@ rm -rf donnees/essai
 PYTHONPATH=src python3 -m vigie.sources.jeu_essai --sortie donnees/essai --conf conf/essai.json
 PYTHONPATH=src python3 -m vigie.sources.preparer --brut donnees/essai/brut --sortie donnees/essai/prepare --conf donnees/essai/conf.json
 mkdir -p preuves/mesures
-chmod -R a+rwX donnees preuves  # le conteneur outils tourne sous un autre utilisateur
+chmod -R a+rwX donnees preuves 2>/dev/null || true  # le conteneur outils tourne sous un autre utilisateur ; ses fichiers restent les siens
 
 etape "amorçage, puis relance qui ne change rien"
 outils python -m vigie.sources.amorcer
