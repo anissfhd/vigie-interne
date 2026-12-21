@@ -208,6 +208,102 @@ class Lanceur(unittest.TestCase):
         self.assertEqual(self.essai.json("DELETE", f"/travaux/{travail['id']}")[0], 200, "déjà fini : rien à faire")
         self.assertEqual(self.essai.json("DELETE", "/travaux/ffffffffffff")[0], 404)
 
+    # --- Disque plein, lancement impossible
+
+    def test_fin_du_journal_non_ecrite(self):
+        """Disque plein à la fin du travail : il quitte quand même « en_cours », et le lanceur reste libre."""
+        vrai = self.essai.lanceur._noter
+
+        def noter(ident, texte):
+            if texte.startswith("fin du travail"):
+                raise OSError(28, "No space left on device")
+            vrai(ident, texte)
+
+        with mock.patch.object(self.essai.lanceur, "_noter", noter):
+            travail = self.finir("bronze", {"code": "2"})
+        self.assertEqual((travail["etat"], travail["code_retour"]), ("echoue", 2))
+        self.assertIsNone(self.essai.lanceur.actif)
+        self.assertTrue(any("fin du journal" in m and "non écrite" in m for m in self.essai.messages), self.essai.messages)
+        relu = json.loads((self.essai.dossier / "etat" / f"{travail['id']}.json").read_text(encoding="utf-8"))
+        self.assertEqual(relu["etat"], "echoue", "état final écrit malgré le journal incomplet")
+        self.assertEqual(self.finir("silver")["etat"], "reussi", "le travail suivant est accepté")
+
+    def test_etat_final_non_ecrit(self):
+        """L'état final reste en mémoire ; après un redémarrage, le travail est noté « interrompu »."""
+        vrai = self.essai.lanceur._ecrire
+
+        def ecrire(travail):
+            if travail["etat"] != "en_cours":
+                raise OSError(28, "No space left on device")
+            vrai(travail)
+
+        with mock.patch.object(self.essai.lanceur, "_ecrire", ecrire):
+            travail = self.finir("bronze")
+        self.assertEqual(travail["etat"], "reussi")
+        self.assertIsNone(self.essai.lanceur.actif)
+        self.assertTrue(any("état final" in m and "non écrit" in m for m in self.essai.messages), self.essai.messages)
+        self.assertEqual(self.finir("silver")["etat"], "reussi")
+        relu = lanceur.Lanceur(essai.catalogue(), self.essai.dossier / "etat", dire=lambda _: None)
+        self.assertEqual(relu.etat(travail["id"])["etat"], "interrompu")
+
+    def test_etat_initial_non_ecrit(self):
+        """Disque plein au lancement : le travail tourne déjà, son suivi commence quand même."""
+        vrai = self.essai.lanceur._ecrire
+
+        def ecrire(travail):
+            if travail["etat"] == "en_cours":
+                raise OSError(28, "No space left on device")
+            vrai(travail)
+
+        with mock.patch.object(self.essai.lanceur, "_ecrire", ecrire):
+            travail = self.finir("bronze", {"code": "99"})
+        self.assertEqual(travail["etat"], "rien_de_nouveau")
+        self.assertIsNone(self.essai.lanceur.actif)
+
+    def test_elagage_meme_si_la_fin_du_journal_echoue(self):
+        """Disque plein : l'élagage libère quand même de la place (historique de un travail)."""
+        petit = LanceurEssai(garder=1)
+        self.addCleanup(petit.fermer)
+        _, premier = petit.json("POST", "/travaux", {"travail": "bronze", "parametres": {}})
+        petit.attendre_fin(premier["id"])
+        vrai = petit.lanceur._noter
+
+        def noter(ident, texte):
+            if texte.startswith("fin du travail"):
+                raise OSError(28, "No space left on device")
+            vrai(ident, texte)
+
+        with mock.patch.object(petit.lanceur, "_noter", noter):
+            _, second = petit.json("POST", "/travaux", {"travail": "silver", "parametres": {}})
+            self.assertEqual(petit.attendre_fin(second["id"])["etat"], "reussi")
+        self.assertEqual(petit.json("GET", f"/travaux/{premier['id']}")[0], 404, "le plus ancien est élagué")
+        self.assertEqual(sorted(p.name for p in (petit.dossier / "etat").iterdir()),
+                         sorted(f"{second['id']}{extension}" for extension in (".json", ".log")))
+
+    def test_redemarrage_sur_un_disque_plein(self):
+        """Le lanceur redémarre même si l'état « interrompu » ne peut pas être écrit ; il le corrige en mémoire."""
+        en_cours = self.lancer("bronze", {"attendre": "quatre"})
+        messages = []
+        with mock.patch.object(lanceur.Lanceur, "_ecrire", side_effect=OSError(28, "No space left on device")):
+            relu = lanceur.Lanceur(essai.catalogue(), self.essai.dossier / "etat", dire=messages.append)
+        self.assertEqual(relu.etat(en_cours["id"])["etat"], "interrompu")
+        self.assertIsNone(relu.actif)
+        self.assertTrue(any("non écrit sur le disque" in m for m in messages), messages)
+        self.essai.signaler("quatre")
+        self.assertEqual(self.essai.attendre_fin(en_cours["id"])["etat"], "reussi")
+
+    def test_lancement_impossible_sans_journal_orphelin(self):
+        dossier = self.essai.dossier / "casse"
+        casse = lanceur.Lanceur(essai.catalogue(), dossier, commande=[str(dossier / "python-absent")],
+                                dire=lambda _: None)
+        with self.assertRaises(lanceur.Refus) as refus:
+            casse.soumettre("bronze", {"code": "0"})
+        self.assertEqual(refus.exception.code, 500)
+        self.assertIn("lancement impossible", refus.exception.corps["erreur"])
+        self.assertEqual(sorted(p.name for p in dossier.iterdir()), [], "ni état ni journal laissé dans le dossier")
+        self.assertIsNone(casse.actif)
+        self.assertEqual(casse.liste(), [])
+
     def test_arret_du_lanceur_interrompt_le_travail(self):
         travail = self.lancer("bronze", {"attendre": "jamais"})
         self.essai.lanceur.arreter()

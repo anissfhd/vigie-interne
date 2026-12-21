@@ -1,12 +1,15 @@
 """Superset : chaque graphique porte sur des colonnes qui existent dans analytics (DDL de infra/postgres/30-analytics.sql),
-le paquet d'import est cohérent, et aucun rôle ne voit une table qu'il ne doit pas lire."""
+le paquet d'import est cohérent, aucun rôle ne voit une table qu'il ne doit pas lire, et le compte pilotage (captures du
+jeu cert) n'a que le rôle vigie_pilotage."""
 import importlib.util
 import io
+import os
 import re
 import sys
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 import yaml
 
@@ -29,6 +32,9 @@ def module(nom: str):
 
 paquet = module("paquet")
 controler = module("controler")
+comptes = module("comptes")
+initialiser = module("initialiser")  # les modules de Superset ne sont importés que dans ses fonctions
+MDP_ADMIN = "mdp-admin-des-essais-" + "z" * 24  # fictif, pour les essais seulement
 
 
 def tables_publiques() -> dict[str, dict[str, str]]:
@@ -159,6 +165,105 @@ class TestRoles(unittest.TestCase):
         self.assertEqual({j["table"] for j in definition["jeux"]}, set(roles["vigie_analyste"]))
 
 
+class FauxRole:
+    def __init__(self, nom: str):
+        self.name = nom
+
+
+class FauxUtilisateur:
+    def __init__(self, nom: str, roles: list, mdp: str):
+        self.id, self.username, self.roles, self.active, self.mdp = 7, nom, roles, False, mdp
+
+
+class FauxGestionnaire:
+    """Ce que compte_pilotage demande au gestionnaire de sécurité de Superset (Flask-AppBuilder 4) : add_user crée un
+    compte actif et rend False en cas d'échec ; update_user rend None, ou False en cas d'échec."""
+
+    def __init__(self, roles=("Admin", "Gamma", "vigie_pilotage", "vigie_analyste"), utilisateur=None,
+                 enregistre=True):
+        self.roles = {nom: FauxRole(nom) for nom in roles}
+        self.utilisateur, self.courriels, self.enregistre = utilisateur, [], enregistre
+
+    def find_role(self, nom):
+        return self.roles.get(nom)
+
+    def find_user(self, username):
+        return self.utilisateur if self.utilisateur and self.utilisateur.username == username else None
+
+    def add_user(self, username, first_name, last_name, email, role, password=""):
+        self.utilisateur = FauxUtilisateur(username, role if isinstance(role, list) else [role], password)
+        self.utilisateur.active = True
+        self.courriels.append(email)
+        return self.utilisateur
+
+    def update_user(self, utilisateur):
+        return None if self.enregistre else False
+
+    def reset_password(self, ident, mdp):
+        assert ident == self.utilisateur.id
+        self.utilisateur.mdp = mdp
+
+
+class TestComptePilotage(unittest.TestCase):
+    def setUp(self):
+        environnement = mock.patch.dict(os.environ, {"MDP_SUPERSET_WEB": MDP_ADMIN, "ADMIN_WEB": "admin"})
+        environnement.start()
+        self.addCleanup(environnement.stop)
+
+    def test_mot_de_passe_derive(self):
+        mdp = comptes.mot_de_passe_pilotage(MDP_ADMIN)
+        self.assertRegex(mdp, r"^[0-9a-f]{64}$")
+        self.assertEqual(mdp, comptes.mot_de_passe_pilotage(MDP_ADMIN), "même .env, même mot de passe")
+        self.assertNotEqual(mdp, comptes.mot_de_passe_pilotage(MDP_ADMIN + "x"))
+        self.assertNotIn(MDP_ADMIN, mdp)
+        for vide in ("", None):
+            with self.assertRaises(ValueError):
+                comptes.mot_de_passe_pilotage(vide)
+
+    def test_le_role_du_compte_ne_lit_pas_les_alertes(self):
+        roles = paquet.charger()["roles"]
+        self.assertIn(comptes.ROLE_PILOTAGE, roles)
+        self.assertNotIn("alertes", roles[comptes.ROLE_PILOTAGE])
+
+    def test_compte_cree_avec_le_seul_role_pilotage(self):
+        sm = FauxGestionnaire()
+        with mock.patch("builtins.print"):
+            utilisateur = initialiser.compte_pilotage(sm)
+        self.assertEqual(utilisateur.username, comptes.COMPTE_PILOTAGE)
+        self.assertEqual([r.name for r in utilisateur.roles], ["vigie_pilotage"])
+        self.assertEqual(utilisateur.mdp, comptes.mot_de_passe_pilotage(MDP_ADMIN))
+        self.assertTrue(sm.courriels[0].endswith("@vigie.invalid"), "aucune vraie adresse")
+
+    def test_compte_existant_remis_a_son_seul_role(self):
+        """Un rôle ajouté à la main (Admin) et un ancien mot de passe ne survivent pas au démarrage."""
+        ancien = FauxUtilisateur(comptes.COMPTE_PILOTAGE, [FauxRole("Admin"), FauxRole("vigie_analyste")], "ancien")
+        sm = FauxGestionnaire(utilisateur=ancien)
+        with mock.patch("builtins.print"):
+            initialiser.compte_pilotage(sm)
+        self.assertEqual([r.name for r in ancien.roles], ["vigie_pilotage"])
+        self.assertTrue(ancien.active)
+        self.assertEqual(ancien.mdp, comptes.mot_de_passe_pilotage(MDP_ADMIN))
+
+    def test_role_absent(self):
+        with self.assertRaisesRegex(RuntimeError, "vigie_pilotage absent"):
+            initialiser.compte_pilotage(FauxGestionnaire(roles=("Admin", "Gamma")))
+
+    def test_role_non_enregistre(self):
+        """Le rôle n'a pas été écrit dans la base : le démarrage s'arrête, aucune capture ne passera par ce compte."""
+        ancien = FauxUtilisateur(comptes.COMPTE_PILOTAGE, [FauxRole("Admin")], "ancien")
+        with self.assertRaisesRegex(RuntimeError, "rôle non enregistré"):
+            initialiser.compte_pilotage(FauxGestionnaire(utilisateur=ancien, enregistre=False))
+
+    def test_administrateur_du_meme_nom_jamais_retrograde(self):
+        """ADMIN_WEB=pilotage : le compte de l'administrateur perdrait son rôle Admin. Superset s'arrête avant."""
+        admin = FauxUtilisateur(comptes.COMPTE_PILOTAGE, [FauxRole("Admin")], MDP_ADMIN)
+        for nom in ("pilotage", "Pilotage"):
+            with mock.patch.dict(os.environ, {"ADMIN_WEB": nom}), self.assertRaisesRegex(RuntimeError, "ADMIN_WEB"):
+                initialiser.compte_pilotage(FauxGestionnaire(utilisateur=admin))
+        self.assertEqual([r.name for r in admin.roles], ["Admin"])
+        self.assertEqual(admin.mdp, MDP_ADMIN)
+
+
 class TestControle(unittest.TestCase):
     def setUp(self):
         definition = paquet.charger()
@@ -197,9 +302,17 @@ class TestImage(unittest.TestCase):
         dockerfile = (SUPERSET / "Dockerfile").read_text(encoding="utf-8")
         self.assertRegex(dockerfile, r"FROM apache/superset:4\.1\.2@sha256:[0-9a-f]{64}\n")
         self.assertIn("psycopg2-binary==2.9.10", dockerfile)
+        copies = set()
         for fichier in re.findall(r"COPY [^\n]*", dockerfile):
             for nom in fichier.split()[2:-1]:
                 self.assertTrue((SUPERSET / nom).exists(), nom)
+                copies.add(nom)
+        # chaque module du dossier importé par initialiser.py doit être dans l'image, à côté de lui
+        importes = re.findall(r"^import (\w+)", (SUPERSET / "initialiser.py").read_text(encoding="utf-8"), flags=re.M)
+        for nom in importes:
+            if (SUPERSET / f"{nom}.py").exists():
+                self.assertIn(f"{nom}.py", copies, nom)
+        self.assertIn("comptes", importes)
         compose = (RACINE / "compose.yaml").read_text(encoding="utf-8")
         bloc = compose.split("\n  superset:\n")[1].split("\n  prometheus:\n")[0]
         for variable in ("ADMIN_WEB", "MDP_SUPERSET_WEB", "VIGIE_PG_LECTURE_MDP", "SUPERSET_SECRET_KEY"):

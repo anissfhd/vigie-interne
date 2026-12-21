@@ -2,7 +2,9 @@
 
 Prometheus : cibles outils et prometheus en marche, quatre règles chargées, métriques de l'exportateur conformes aux lignes
 fictives de restitution_donnees.sql. Grafana : source de données et tableau de bord provisionnés (administrateur de .env).
-Superset : tableau de bord et ses dix graphiques, chaque graphique rejoué par l'API et comparé au SQL (controler.py).
+Superset : tableau de bord et ses dix graphiques, chaque graphique rejoué par l'API et comparé au SQL (controler.py) ;
+compte pilotage des captures du jeu cert : il voit le tableau de bord et ses graphiques agrégés, mais aucune donnée de la
+table alertes (pseudonymes).
 """
 from __future__ import annotations
 
@@ -12,6 +14,7 @@ import time
 import requests
 
 sys.path.insert(0, "/opt/vigie/infra/superset")
+import comptes  # noqa: E402
 import controler  # noqa: E402
 import paquet  # noqa: E402
 
@@ -99,11 +102,40 @@ def verifier_grafana(utilisateur: str, mot_de_passe: str) -> None:
     print(f"Grafana : source Prometheus joignable, tableau « {tableau['title']} » de {len(tableau['panels'])} panneaux")
 
 
-def verifier_superset(utilisateur: str, mot_de_passe: str) -> None:
+def verifier_superset(utilisateur: str, mot_de_passe: str) -> controler.Superset:
     api = controler.Superset(SUPERSET, utilisateur, mot_de_passe)
     defauts = controler.controler(api, paquet.charger())
     assert not defauts, "\n".join(defauts)
     print("Superset : tableau de bord complet, chaque graphique rend les mêmes nombres que le SQL")
+    return api
+
+
+def verifier_compte_pilotage(admin: controler.Superset, mot_de_passe_admin: str) -> None:
+    """Le compte des captures du jeu cert voit le tableau de bord ; chaque graphique d'une table de son rôle rend des
+    lignes, chaque graphique de la table alertes lui est refusé."""
+    definition = paquet.charger()
+    permises = set(definition["roles"][comptes.ROLE_PILOTAGE])
+    graphiques = {g["titre"]: g for g in definition["graphiques"]}
+    pilotage = controler.Superset(SUPERSET, comptes.COMPTE_PILOTAGE, comptes.mot_de_passe_pilotage(mot_de_passe_admin))
+    titres = {t["dashboard_title"] for t in pilotage.lire("/api/v1/dashboard/?q=(page_size:20)")["result"]}
+    attendus = {tb["titre"] for tb in definition["tableaux"]}
+    assert attendus <= titres, f"tableaux invisibles pour le compte {comptes.COMPTE_PILOTAGE} : {attendus - titres}"
+    refuses, lus = [], []
+    for tb in definition["tableaux"]:
+        for c in admin.lire(f"/api/v1/dashboard/{tb['cle']}/charts")["result"]:
+            g = graphiques[c["slice_name"]]
+            id_jeu = int(str(c["form_data"]["datasource"]).split("__")[0])
+            contexte = controler.requete_superset(id_jeu, {"adhoc_filters": [], **g["params"]})
+            reponse = pilotage.session.post(f"{pilotage.url}/api/v1/chart/data", json=contexte, timeout=120)
+            if g["table"] in permises:
+                assert reponse.status_code == 200, f"{g['cle']} refusé au pilotage : {reponse.status_code} {reponse.text[:300]}"
+                assert reponse.json()["result"][0]["data"], f"{g['cle']} : aucune ligne pour le pilotage"
+                lus.append(g["cle"])
+            else:
+                assert reponse.status_code >= 400, f"{g['cle']} (table {g['table']}) lisible par le pilotage"
+                refuses.append(f"{g['cle']} (HTTP {reponse.status_code})")
+    assert refuses, "aucun graphique de la table alertes dans le tableau de bord : contrôle sans objet"
+    print(f"Superset : compte {comptes.COMPTE_PILOTAGE} : {len(lus)} graphiques lus, refusés : {', '.join(refuses)}")
 
 
 def main() -> int:
@@ -112,7 +144,8 @@ def main() -> int:
     utilisateur = os.environ["ADMIN_WEB"]
     verifier_prometheus()
     verifier_grafana(utilisateur, os.environ["MDP_GRAFANA_WEB"])
-    verifier_superset(utilisateur, os.environ["MDP_SUPERSET_WEB"])
+    admin = verifier_superset(utilisateur, os.environ["MDP_SUPERSET_WEB"])
+    verifier_compte_pilotage(admin, os.environ["MDP_SUPERSET_WEB"])
     print("restitution : toutes les vérifications sont passées")
     return 0
 

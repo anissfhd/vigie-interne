@@ -1,15 +1,19 @@
 """Captures d'écran réelles des interfaces, pour le rapport et la présentation.
 
-    python outils/captures.py --sortie preuves/captures [--seulement superset,grafana]
+    python outils/captures.py --sortie preuves/captures [--seulement superset,grafana] [--jeu cert|essai]
 
 À lancer sur la machine où tournent les conteneurs (ports ouverts sur 127.0.0.1). Les mots de passe sont lus dans .env.
-Chaque capture est indépendante : une interface absente est notée dans index.json, sans arrêter les autres.
+Chaque capture est indépendante : une interface absente est notée dans index.json, sans arrêter les autres. La chaîne
+appelle ce programme plusieurs fois : index.json garde les captures de tous les appels.
+Superset : avec le jeu cert (VIGIE_JEU, par défaut), les captures passent par le compte pilotage, qui ne voit aucun
+pseudonyme ; avec le jeu d'essai, fictif, par l'administrateur, qui voit tout le tableau de bord.
 Demande Playwright : pip install playwright==1.49.1 && python -m playwright install --with-deps chromium
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import time
@@ -18,6 +22,11 @@ from pathlib import Path
 import requests
 
 RACINE = Path(__file__).resolve().parent.parent
+if str(RACINE / "infra" / "superset") not in sys.path:
+    sys.path.insert(0, str(RACINE / "infra" / "superset"))
+
+import comptes  # noqa: E402 - infra/superset/comptes.py, partagé avec le conteneur Superset
+
 TAILLE = {"width": 1600, "height": 1000}
 
 
@@ -48,11 +57,27 @@ def connexion_formulaire(page, url: str, utilisateur: str, mdp: str) -> None:
     attendre(page, 3)
 
 
-def superset(page, env, sortie: Path) -> list[str]:
+def compte_superset(env: dict, jeu: str) -> tuple[str, str]:
+    """(utilisateur, mot de passe) des captures de Superset. Une capture pleine page de l'administrateur montrerait la
+    partie « Examen des alertes » (jour, score, pseudonyme, département, fonction, explication), réservée à l'analyste,
+    dans un artefact public : sauf pour le jeu d'essai, fictif, on prend le compte pilotage (rôle vigie_pilotage seul),
+    pour qui les graphiques de la table alertes restent vides."""
+    if jeu == "essai":
+        return env["ADMIN_WEB"], env["MDP_SUPERSET_WEB"]
+    return comptes.COMPTE_PILOTAGE, comptes.mot_de_passe_pilotage(env.get("MDP_SUPERSET_WEB", ""))
+
+
+def superset(page, env, sortie: Path, jeu: str = "cert") -> list[str]:
     base, faites = "http://127.0.0.1:8088", []
-    connexion_formulaire(page, base + "/login/", env["ADMIN_WEB"], env["MDP_SUPERSET_WEB"])
+    utilisateur, mdp = compte_superset(env, jeu)
+    connexion_formulaire(page, base + "/login/", utilisateur, mdp)
     reponse = page.request.get(base + "/api/v1/dashboard/?q=(page_size:20)")
-    for tableau in reponse.json().get("result", []):
+    if not reponse.ok:  # connexion refusée : aucune capture, jamais un repli sur l'administrateur
+        raise RuntimeError(f"Superset refuse le compte {utilisateur} (HTTP {reponse.status})")
+    tableaux = reponse.json().get("result", [])
+    if not tableaux:
+        raise RuntimeError(f"aucun tableau de bord visible pour le compte {utilisateur}")
+    for tableau in tableaux:
         page.goto(base + tableau["url"] + "?standalone=1", wait_until="domcontentloaded")
         attendre(page, 15)
         nom = "superset-" + re.sub(r"[^a-z0-9]+", "-", tableau["dashboard_title"].lower()).strip("-")
@@ -107,6 +132,40 @@ def pages_simples(page, sortie: Path) -> list[str]:
     return faites
 
 
+def noms_des_captures(entree) -> list[str]:
+    """Liste « captures » d'une entrée de l'index ; vide si l'entrée est abîmée."""
+    captures = entree.get("captures") if isinstance(entree, dict) else None
+    return [c for c in captures if isinstance(c, str)] if isinstance(captures, list) else []
+
+
+def fusionner(ancien: dict, bilan: dict) -> dict:
+    """Index du dossier : celui des appels précédents, complété par le bilan de cet appel. Les images d'un appel
+    précédent restent dans le dossier, donc dans l'index ; pour chaque interface reprise, l'erreur notée est celle de
+    cet appel, ou aucune s'il a réussi."""
+    index = {nom: dict(entree) for nom, entree in ancien.items() if isinstance(entree, dict)}
+    for nom, resultat in bilan.items():
+        captures = noms_des_captures(index.get(nom))
+        captures += [c for c in noms_des_captures(resultat) if c not in captures]
+        index[nom] = {"captures": captures}
+        if "erreur" in resultat:
+            index[nom]["erreur"] = resultat["erreur"]
+    return index
+
+
+def ecrire_index(sortie: Path, bilan: dict) -> dict:
+    """Ajoute le bilan de cet appel à index.json (écriture atomique). Un index illisible repart de zéro."""
+    chemin = sortie / "index.json"
+    try:
+        ancien = json.loads(chemin.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        ancien = {}
+    index = fusionner(ancien if isinstance(ancien, dict) else {}, bilan)
+    temporaire = chemin.with_suffix(".tmp")
+    temporaire.write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(temporaire, chemin)
+    return index
+
+
 def main(argv=None) -> int:
     from playwright.sync_api import sync_playwright
 
@@ -114,10 +173,13 @@ def main(argv=None) -> int:
     parametres.add_argument("--sortie", type=Path, default=RACINE / "preuves" / "captures")
     parametres.add_argument("--env", type=Path, default=RACINE / ".env")
     parametres.add_argument("--seulement", default="superset,grafana,airflow,simples")
+    parametres.add_argument("--jeu", choices=("cert", "essai"), default=os.environ.get("VIGIE_JEU", "cert"),
+                            help="jeu affiché par les interfaces (défaut : VIGIE_JEU, sinon cert)")
     options = parametres.parse_args(argv)
     options.sortie.mkdir(parents=True, exist_ok=True)
     env, bilan = lire_env(options.env), {}
-    interfaces = {"superset": superset, "grafana": grafana, "airflow": airflow, "simples": lambda p, e, s: pages_simples(p, s)}
+    interfaces = {"superset": lambda p, e, s: superset(p, e, s, options.jeu), "grafana": grafana, "airflow": airflow,
+                  "simples": lambda p, e, s: pages_simples(p, s)}
     with sync_playwright() as p:
         navigateur = p.chromium.launch()
         for nom in options.seulement.split(","):
@@ -129,7 +191,7 @@ def main(argv=None) -> int:
                 bilan[nom] = {"erreur": f"{type(erreur).__name__}: {erreur}"[:300]}
             contexte.close()
         navigateur.close()
-    (options.sortie / "index.json").write_text(json.dumps(bilan, ensure_ascii=False, indent=1), encoding="utf-8")
+    ecrire_index(options.sortie, bilan)
     print(json.dumps(bilan, ensure_ascii=False, indent=1))
     return 0 if any("captures" in v and v["captures"] for v in bilan.values()) else 2
 

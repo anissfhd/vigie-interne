@@ -77,10 +77,17 @@ function Initialize-Vigie {
         elseif ($ligne -cmatch '^[A-Z].*=$') { $ligne + (New-Hexa 24) }
         else { $ligne }
     }
-    # Fins de ligne LF et pas de BOM : Compose lit .env tel quel.
+    # Fins de ligne LF et pas de BOM : Compose lit .env tel quel. .env.nouveau porte deja tous les secrets : en cas
+    # d'echec, il est efface (secrets jamais servis) et le script s'arrete, sans jamais annoncer un .env cree.
     $nouveau = Join-Path $Racine '.env.nouveau'
-    [IO.File]::WriteAllText($nouveau, (($lignes -join "`n") + "`n"), $SansBom)
-    Move-Item -LiteralPath $nouveau -Destination $fichierEnv -Force
+    try {
+        [IO.File]::WriteAllText($nouveau, (($lignes -join "`n") + "`n"), $SansBom)
+        Move-Item -LiteralPath $nouveau -Destination $fichierEnv -Force -ErrorAction Stop
+    }
+    catch {
+        Remove-Item -LiteralPath $nouveau -Force -ErrorAction SilentlyContinue
+        Stop-Vigie ".env non cree : $($_.Exception.Message)"
+    }
     Write-Output '.env cree. Ne jamais le mettre dans Git.'
 }
 

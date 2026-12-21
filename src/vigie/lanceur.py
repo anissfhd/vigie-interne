@@ -7,7 +7,9 @@ maximale du fichier. Aucun conteneur n'a accès à docker.sock (décision D10) :
 vers Spark, et sa surface d'attaque se limite à une liste fermée de noms.
 
 L'état et le journal de chaque travail sont écrits dans DOSSIER_LANCEUR, sur un volume : après un redémarrage du
-conteneur, l'historique reste lisible et un travail qui tournait est marqué « interrompu ».
+conteneur, l'historique reste lisible et un travail qui tournait est marqué « interrompu ». Une écriture impossible
+(disque plein) est signalée dans le journal du conteneur, mais n'empêche jamais un travail de finir et de libérer le
+lanceur, ni le lanceur de redémarrer.
 
   GET    /sante                              sans jeton : {"etat": "ok", "travail_en_cours": null}
   GET    /metrics                            sans jeton : format Prometheus
@@ -183,8 +185,11 @@ class Lanceur:
             if travail.get("etat") == "en_cours":
                 travail.update(etat="interrompu", fin=maintenant(),
                                cause="le lanceur a redémarré pendant le travail (conteneur arrêté ou relancé)")
-                self._noter(ident, f"travail {travail['travail']} interrompu : redémarrage du lanceur")
-                self._ecrire(travail)
+                try:
+                    self._noter(ident, f"travail {travail['travail']} interrompu : redémarrage du lanceur")
+                    self._ecrire(travail)
+                except OSError as erreur:  # disque plein : le lanceur démarre quand même, état corrigé en mémoire
+                    self.dire(f"lanceur : état interrompu du travail {ident} non écrit sur le disque : {erreur}")
             self.travaux[ident] = travail
         self._elaguer()
 
@@ -270,15 +275,24 @@ class Lanceur:
             "etat": "en_cours", "debut": maintenant(), "debut_ns": time.time_ns(), "fin": None, "duree_s": None,
             "code_retour": None, "cause": None, "limite_min": definition["minutes"],
         }
-        self._noter(ident, f"début du travail {nom} (id {ident}) : {travail['commande']}")
-        with open(self._chemin(ident, ".log"), "ab") as journal:
-            try:
+        chemin_journal = self._chemin(ident, ".log")
+        try:
+            self._noter(ident, f"début du travail {nom} (id {ident}) : {travail['commande']}")
+            with open(chemin_journal, "ab") as journal:
                 processus = subprocess.Popen([*self.commande, definition["module"], *arguments], stdin=subprocess.DEVNULL,
                                              stdout=journal, stderr=subprocess.STDOUT, env=self.env, **SESSION)
-            except (OSError, ValueError) as erreur:
-                raise Refus(500, f"lancement impossible : {erreur}") from None
+        except (OSError, ValueError) as erreur:
+            # Aucun travail n'existe : son journal, que rien n'effacerait (_elaguer ne connaît que les travaux), part aussi.
+            try:
+                chemin_journal.unlink(missing_ok=True)
+            except OSError:
+                pass
+            raise Refus(500, f"lancement impossible : {erreur}") from None
         self.travaux[ident], self.actif, self.processus = travail, ident, processus
-        self._ecrire(travail)
+        try:
+            self._ecrire(travail)
+        except OSError as erreur:  # disque plein : le travail tourne déjà, son suivi doit commencer quand même
+            self.dire(f"lanceur : état du travail {ident} non écrit sur le disque : {erreur}")
         self.fil = threading.Thread(target=self._attendre_fin, args=(travail, processus), daemon=True,
                                     name=f"travail-{ident}")
         self.fil.start()
@@ -297,17 +311,30 @@ class Lanceur:
             demande = self.demandes.pop(travail["id"], None)
         etat, cause = self._issue(travail, code, depasse, demande)
         duree = round((time.time_ns() - travail["debut_ns"]) / 1e9, 1)
-        # Journal complet et historique élagué avant que l'état ne devienne final : qui lit l'état final lit tout.
-        self._noter(travail["id"], f"fin du travail {travail['travail']} : code {code}, état {etat}, "
-                                   f"durée {duree_lisible(duree)}" + (f" ; {cause}" if cause else ""))
-        self._elaguer()
+        try:
+            # Journal complet et historique élagué avant que l'état ne devienne final : qui lit l'état final lit tout.
+            try:
+                self._noter(travail["id"], f"fin du travail {travail['travail']} : code {code}, état {etat}, "
+                                           f"durée {duree_lisible(duree)}" + (f" ; {cause}" if cause else ""))
+            except OSError as erreur:  # disque plein : journal incomplet, l'élagage qui suit libère de la place
+                self.dire(f"lanceur : fin du journal du travail {travail['id']} non écrite : {erreur}")
+            self._elaguer()
+        finally:
+            # Quoi qu'il arrive (disque plein, état illisible...), le travail quitte « en_cours » : sinon le lanceur
+            # resterait occupé jusqu'au redémarrage (409 à chaque demande) et le client attendrait sans fin.
+            self._finir(travail, etat, code, duree, cause)
+
+    def _finir(self, travail: dict, etat: str, code, duree: float, cause: str | None) -> None:
         with self.verrou:
             travail.update(etat=etat, code_retour=code, fin=maintenant(), duree_s=duree, cause=cause)
             if self.actif == travail["id"]:
                 self.actif = self.processus = None
             cle = (travail["travail"], etat)
             self.compteurs[cle] = self.compteurs.get(cle, 0) + 1
-            self._ecrire(travail)
+            try:
+                self._ecrire(travail)
+            except OSError as erreur:  # état final en mémoire seulement : après un redémarrage, travail « interrompu »
+                self.dire(f"lanceur : état final du travail {travail['id']} non écrit sur le disque : {erreur}")
         self.dire(f"lanceur : travail {travail['travail']} ({travail['id']}) terminé : {etat}, code {code}, "
                   f"{duree_lisible(duree)}")
 

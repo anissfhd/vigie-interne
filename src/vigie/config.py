@@ -99,7 +99,15 @@ def ecrire_mesures(nom: str, mesures: dict) -> Path:
     """Dépose preuves/mesures/<nom>.json pour le rapport (outils/mesures_latex.py). Remplace le fichier précédent.
 
     Une clé ne doit apparaître que dans un seul fichier : un travail lancé avec deux réglages met le réglage dans `nom`.
+    Le rapport ne montre que les chiffres du jeu cert. Avec un autre jeu, dans le dossier preuves par défaut (celui du
+    projet), le nom du fichier et chaque clé commencent par le nom du jeu (essai_<nom>.json, clés essai_...) : ils ne
+    remplacent jamais les fichiers du rapport, et mesures_latex.py les écarte. Dans un autre dossier, donné par
+    VIGIE_PREUVES (les essais automatiques), les noms restent tels quels : ce dossier ne sert jamais au rapport.
     """
+    if jeu() != "cert" and dossier_preuves().resolve() == Path("preuves").resolve():
+        prefixe = f"{jeu()}_"
+        nom = nom if nom.startswith(prefixe) else prefixe + nom  # outils/mesures_donnees.py met déjà le préfixe
+        mesures = {(cle if cle.startswith(prefixe) else prefixe + cle): valeur for cle, valeur in mesures.items()}
     dossier = dossier_preuves() / "mesures"
     dossier.mkdir(parents=True, exist_ok=True)
     chemin = dossier / f"{nom}.json"

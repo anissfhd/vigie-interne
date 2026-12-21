@@ -1,7 +1,8 @@
 """vigie.ps1 et vigie.cmd sous Windows PowerShell 5.1, avec un faux docker : aide, refus, .env, demarrer, arguments.
 
 Aucun vrai Docker : le PATH des essais ne contient que le faux docker et les dossiers de Windows. Ailleurs que sous
-Windows, ces essais sont sautés (vigie.sh y sert).
+Windows, ces essais sont sautés (vigie.sh y sert). Le dernier essai, partout : Git ignore .env et ses fichiers
+intermédiaires, mais pas le modèle .env.exemple.
 """
 import base64
 import json
@@ -103,6 +104,19 @@ class VigiePs1(unittest.TestCase):
         self.assertIn("existe deja", self.initialiser())
         self.assertEqual((self.projet / ".env").read_bytes(), brut, "un .env existant n'est jamais remplacé")
 
+    def test_initialiser_arrete_si_env_ne_peut_etre_cree(self):
+        """.env.nouveau tenu ouvert : Move-Item échoue, le script s'arrête avec un message et n'annonce aucun .env."""
+        nouveau = self.projet / ".env.nouveau"
+        nouveau.write_bytes(b"")
+        with open(nouveau, "rb"):  # sous Windows, un fichier ouvert ne peut être ni renommé ni effacé
+            code, sortie, erreurs = self.vigie("initialiser")
+        self.assertEqual(code, 1, sortie)
+        self.assertIn("ERREUR : .env non cree", erreurs)
+        self.assertNotIn(".env cree", sortie)
+        self.assertFalse((self.projet / ".env").exists())
+        self.assertIn(".env cree", self.initialiser(), "une fois le fichier libéré, initialiser réussit")
+        self.assertFalse(nouveau.exists())
+
     def test_refus_de_demarrer(self):
         self.initialiser()
         cas = {("demarrer",): "mode attendu : leger ou complet",
@@ -180,6 +194,23 @@ class VigiePs1(unittest.TestCase):
         """PowerShell 5.1 lirait un script UTF-8 sans BOM dans le code page de Windows."""
         texte = (RACINE / "vigie.ps1").read_bytes()
         self.assertIsNone(re.search(rb"[^\x00-\x7f]", texte))
+
+
+@unittest.skipUnless(shutil.which("git") and (RACINE / ".git").exists(), "git ou dépôt absent")
+class Gitignore(unittest.TestCase):
+    """« initialiser » (vigie.ps1, vigie.sh) écrit d'abord .env.nouveau, qui porte déjà tous les secrets."""
+
+    def ignore(self, chemin: str) -> bool:
+        fin = subprocess.run(["git", "check-ignore", "-q", "--no-index", chemin], cwd=RACINE, capture_output=True,
+                             timeout=60)
+        self.assertIn(fin.returncode, (0, 1), fin.stderr.decode("utf-8", "replace"))
+        return fin.returncode == 0
+
+    def test_secrets_ignores_modele_suivi(self):
+        for chemin in (".env", ".env.nouveau", ".env.tmp", ".env.local"):
+            self.assertTrue(self.ignore(chemin), chemin)
+        for chemin in (".env.exemple", "modes/leger.env", "modes/complet.env"):
+            self.assertFalse(self.ignore(chemin), chemin)
 
 
 if __name__ == "__main__":

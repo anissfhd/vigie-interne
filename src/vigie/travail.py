@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 URL_DEFAUT = "http://spark-lots:8070"
+MARGE_SUIVI_S = 300.0  # le lanceur arrête lui-même un travail trop long : au-delà de cette marge, il est bloqué
 OUVREUR = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # jamais de mandataire : le lanceur est interne
 COUPURES = (OSError, http.client.HTTPException)  # URLError, refus de connexion, délai dépassé, réponse coupée
 LIBELLES = {
@@ -196,12 +197,19 @@ class Client:
             self.dire(f"lanceur occupé ({reponse.erreur()}) : nouvelle demande dans {self.pause_place:.0f} s")
             time.sleep(self.pause_place)
 
-    def suivre(self, ident: str, ecrire, depuis: int = 0) -> dict:
-        """Recopie le journal ligne par ligne avec `ecrire` jusqu'à la fin du travail, puis rend son état final."""
+    def suivre(self, ident: str, ecrire, depuis: int = 0, marge_s: float = MARGE_SUIVI_S) -> dict:
+        """Recopie le journal ligne par ligne avec `ecrire` jusqu'à la fin du travail, puis rend son état final.
+
+        Le lanceur arrête lui-même un travail qui dépasse sa durée maximale (limite_min). Un travail encore « en_cours »
+        `marge_s` secondes après cette durée, comptée depuis le début du suivi, veut dire un lanceur bloqué : le suivi
+        s'arrête alors avec Injoignable, au lieu d'attendre sans fin."""
         decodeur = codecs.getincrementaldecoder("utf-8")(errors="replace")  # un caractère peut être coupé en deux
-        reste, position = "", depuis
+        reste, position, limite = "", depuis, None
+        debut = time.monotonic()
         while True:
             travail = self.etat(ident)  # l'état d'abord : s'il est final, le journal lu ensuite est complet
+            if limite is None and travail.get("limite_min") is not None:
+                limite = debut + float(travail["limite_min"]) * 60 + marge_s
             while True:
                 octets, position, taille = self.morceau(ident, position)
                 *lignes, reste = (reste + decodeur.decode(octets)).split("\n")
@@ -214,6 +222,9 @@ class Client:
                 if reste:
                     ecrire(reste.rstrip("\r"))
                 return travail
+            if limite is not None and time.monotonic() > limite:
+                raise Injoignable(f"travail {travail['travail']} ({ident}) toujours en cours bien après sa durée maximale "
+                                  f"({travail['limite_min']} min) : lanceur bloqué ? voir « ./vigie.sh journal spark-lots »")
             time.sleep(self.pause)
 
 

@@ -93,9 +93,20 @@ Requêtes continues suivies dans `supervision.flux_etat` et `supervision.lots_fl
 | `VIGIE_CLE_POSTES`, `VIGIE_CLE_REGISTRE` | clés HMAC des postes et du registre d'effacement, en hexadécimal |
 | `VIGIE_JEU` | `cert` (vraies données) ou `essai` (jeu fictif) |
 | `VIGIE_CONF` | dossier `conf/` du projet |
+| `VIGIE_PREUVES` | dossier des preuves (`preuves` par défaut) ; les tests en donnent un autre, jamais lu par le rapport |
 | `URL_LANCEUR`, `JETON_LANCEUR`, `DOSSIER_LANCEUR` | lanceur de travaux |
 
 ## 7. Mesures
 
 Chaque programme qui produit un chiffre du rapport l'écrit dans `preuves/mesures/<nom>.json`. `outils/mesures_latex.py` les réunit dans
 `latex/commun/mesures.tex`. Une mesure absente s'affiche en rouge dans le rapport.
+
+Le rapport ne montre que les chiffres du jeu `cert`. Avec le jeu d'essai, `config.ecrire_mesures` écrit dans le dossier `preuves`
+du projet un fichier `essai_<nom>.json` dont chaque clé commence par `essai_` (un dossier donné par `VIGIE_PREUVES` garde les noms) ;
+la chaîne complète écrit `chaine_<jeu>.json`, et les programmes des sources ne déposent rien. `outils/mesures_latex.py` écarte, avec
+un avertissement, tout fichier ou toute clé dont l'un des mots séparés par `_` est `essai`. Les nombres de tests (`tests.json`, clés
+`tests_*`, `outils/bilan_tests.py`) ne dépendent d'aucun jeu : ils vont au rapport.
+
+Captures d'écran : `outils/captures.py` les dépose dans `preuves/captures`, avec `index.json`, qui garde les captures de tous ses
+appels. Pour le jeu `cert`, Superset est capturé par le compte `pilotage` (rôle `vigie_pilotage` seul, mot de passe dérivé de
+`MDP_SUPERSET_WEB`, voir `infra/superset/comptes.py`) : la partie « Examen des alertes », qui montre des pseudonymes, y reste vide.
