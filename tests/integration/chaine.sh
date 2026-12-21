@@ -216,7 +216,7 @@ groupe collecte
 outil vigie.chaine choisir-efface | outil vigie.sources.effacer --employe - --demande DEM-CHAINE-1
 travail bronze || echouer "Bronze après l'effacement"
 travail silver reglage=v2 || echouer "Silver après l'effacement"
-travail effacement || echouer "travail effacement"
+travail effacement immediat=oui || echouer "travail effacement"
 
 # --- 8. Restitution ---------------------------------------------------------------------------------------------------
 etape 9 restitution "tableaux de bord et captures d'écran"

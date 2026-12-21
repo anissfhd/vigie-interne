@@ -242,9 +242,11 @@ def effacer(spark: SparkSession, retention_heures: int) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Retire du lac les lignes des personnes inscrites au registre des effacements.")
-    parser.add_argument("--immediat", action="store_true",
+    # « --immediat » seul, ou « --immediat=oui » tel que l'écrit le lanceur de travaux (conf/travaux.json).
+    parser.add_argument("--immediat", nargs="?", const="oui", default="non", choices=("oui", "non"),
                         help="VACUUM sans délai (démonstration) ; refusé si un flux tourne encore")
     args = parser.parse_args(argv)
+    args.immediat = args.immediat == "oui"
     try:
         with c.verrou("effacement"):
             return effacer(c.session("effacement"), 0 if args.immediat else RETENTION_NORMALE)

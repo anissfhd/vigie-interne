@@ -84,6 +84,11 @@ def attendre_flux(minutes: float, calme: float) -> int:
             if all(r == 0 for r in retards.values()) and silence >= calme:
                 print(f"flux à jour : {total} messages lus par {', '.join(FLUX_KAFKA)}", flush=True)
                 return 0
+            if retards["bronze_activites"] == 0 and silence >= max(calme, 180):
+                # Bronze a tout lu et plus rien ne bouge : les derniers messages non notés sont en quarantaine, en
+                # double ou d'une personne effacée (ils n'entrent jamais dans silver.activites).
+                print(f"flux à jour : {total} messages dans Bronze, {retards['score']} sans note (hors Silver)", flush=True)
+                return 0
             if time.monotonic() > fin:
                 print(f"délai dépassé : retards {retards}", file=sys.stderr)
                 return 2
