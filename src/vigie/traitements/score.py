@@ -32,7 +32,7 @@ from pyspark.sql.streaming import StreamingQuery
 from vigie import config, regles
 from vigie.modele import service
 from vigie.traitements import commun, etat, signaux
-from vigie.traitements.flux import decider, en_cles, partitions
+from vigie.traitements.flux import decider, en_cles, partitions, retenir
 
 NOM = "score"
 TOPIC_ALERTES = "alertes.menaces"   # lu à chaque démarrage : un essai le remplace par un topic à lui
@@ -402,10 +402,7 @@ class Lot:
             self.positions[partition] = max(self.positions.get(partition, 0), int(ligne["fin"]) + 1)
         if self.positions != avant:
             ecrire_json(self.dossier / POSITIONS, en_cles(self.positions))
-        lots = SUIVI.setdefault("positions", {})
-        lots[int(id_lot)] = en_cles(self.positions)
-        for ancien in sorted(lots)[:-LOTS_SUIVIS]:  # l'écouteur lit le lot qui vient de finir : inutile d'en garder plus
-            del lots[ancien]
+        retenir(SUIVI.setdefault("positions", {}), int(id_lot), en_cles(self.positions), LOTS_SUIVIS)
 
 
 # --- Requête continue ---------------------------------------------------------------------------------------------------

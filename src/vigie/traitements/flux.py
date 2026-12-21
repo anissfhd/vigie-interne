@@ -121,6 +121,18 @@ def message(alerte: dict, action: str, reglage: str, emise_le: str) -> dict:
     }
 
 
+def retenir(lots: dict, id_lot: int, positions: dict, garder: int) -> None:
+    """Positions atteintes à la fin d'un lot, gardées pour l'écouteur, qui lit le lot qui vient de finir.
+
+    On oublie les plus anciennes, dans l'ordre d'arrivée et non par numéro : après une bascule, la nouvelle requête
+    repart du lot 0 alors que l'ancienne était bien plus loin ; trier par numéro effacerait tout de suite ses lots.
+    """
+    lots.pop(id_lot, None)  # un numéro réutilisé passe en dernier
+    lots[id_lot] = positions
+    while len(lots) > garder:
+        del lots[next(iter(lots))]
+
+
 def derniers_jours(jours: dict[str, list[int]], avant: int) -> dict[str, int]:
     """Dernier jour publié de chaque motif, strictement avant le jour `avant` : ce que lit regles.action_a_publier."""
     sortie = {}

@@ -117,6 +117,19 @@ class TestPositions(unittest.TestCase):
             self.assertEqual(flux.millisecondes(moment) % 1000, int(texte[-4:-1]))
             self.assertEqual(datetime.fromtimestamp(flux.millisecondes(moment) // 1000, timezone.utc), moment.replace(microsecond=0))
 
+    def test_positions_retenues_apres_une_bascule(self):
+        lots = {}
+        for numero in range(950, 1000):  # ancienne requête « score »
+            flux.retenir(lots, numero, {"activites.brutes|0": numero}, 50)
+        flux.retenir(lots, 0, {"activites.brutes|0": 2000}, 50)  # nouvelle requête, après la bascule
+        flux.retenir(lots, 1, {"activites.brutes|0": 2010}, 50)
+        self.assertEqual(len(lots), 50)
+        self.assertEqual((lots[0], lots[1]), ({"activites.brutes|0": 2000}, {"activites.brutes|0": 2010}))
+        self.assertNotIn(950, lots)
+        self.assertIn(999, lots)
+        flux.retenir(lots, 999, {"activites.brutes|0": 1}, 50)  # numéro réutilisé : gardé, comme le plus récent
+        self.assertEqual(list(lots)[-1], 999)
+
     def test_message_borne(self):
         self.assertIsNone(flux.court(None))
         self.assertEqual(flux.court("court"), "court")
