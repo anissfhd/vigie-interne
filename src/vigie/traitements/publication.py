@@ -320,8 +320,11 @@ def publier(spark: SparkSession, reglage: str, avant_validation: Callable | None
     except Refus as refus:
         print(f"Publication refusée : {refus}. L'ancienne publication reste en service.")
         return 2
-    except (Ecart, psycopg2.Error) as erreur:
+    except Ecart as erreur:
         print(f"Publication annulée : {erreur}. L'ancienne publication reste en service.")
+        return 2
+    except psycopg2.Error as erreur:  # jamais le message de PostgreSQL : il cite les valeurs de la ligne refusée
+        print(f"Publication annulée : erreur PostgreSQL ({config.erreur_pg(erreur)}). L'ancienne publication reste en service.")
         return 2
     mesures = {f"publication_{reglage}_nb_{table}": n for table, n in nombres.items()}
     mesures[f"publication_{reglage}_duree_s"] = {"valeur": round(time.monotonic() - debut, 1), "decimales": 1, "unite": "s"}

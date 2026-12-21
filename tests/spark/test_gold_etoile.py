@@ -6,6 +6,8 @@ département le 1er mars, vers un département où il est seul : l'historique de
 départements et le masquage du cube sont ainsi exercés. Les valeurs attendues sont recalculées ici en Python pur.
 Sur GitHub Actions, PostgreSQL tourne à côté : la publication est essayée dans la vraie base analytics.
 """
+import contextlib
+import io
 import json
 import os
 import unittest
@@ -405,7 +407,13 @@ class TestGoldEtPublication(unittest.TestCase):
         def casser(curseur):
             curseur.execute("UPDATE public.alertes SET score_max = 2")  # viole une contrainte : tout est annulé
 
-        self.assertEqual(publication.publier(self.spark, "v1", casser), 2)
+        with contextlib.redirect_stdout(io.StringIO()) as sortie:
+            self.assertEqual(publication.publier(self.spark, "v1", casser), 2)
+        message = sortie.getvalue()
+        self.assertIn("SQLSTATE 23514", message)  # check_violation
+        self.assertIn("table alertes", message)
+        self.assertNotIn("Failing row", message, "la ligne refusée (pseudonyme, département) ne va pas au journal")
+        self.assertNotIn("DETAIL", message)
         self.assertEqual({t: lire_pg(f"SELECT count(*) FROM public.{t}")[0][0] for t in avant}, avant)
         self.assertEqual(lire_pg("SELECT max(score_max) <= 1 FROM public.alertes"), [(True,)])
 

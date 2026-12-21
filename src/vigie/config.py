@@ -90,6 +90,19 @@ def pg(base: str, role: str | None = None, mdp: str | None = None):
         connect_timeout=10, application_name="vigie")
 
 
+def erreur_pg(erreur: BaseException) -> str:
+    """Erreur de PostgreSQL décrite sans aucune valeur de ligne, pour un journal qui peut être public. Le message et son
+    DETAIL citent les valeurs en cause (« Failing row contains (...) », « Key (...)=(...) ») : un pseudonyme, un
+    département ou une fonction de l'annuaire. Restent la classe, le code SQLSTATE et les noms du schéma."""
+    diag = getattr(erreur, "diag", None)
+    parties = [f"{type(erreur).__name__}, SQLSTATE {getattr(erreur, 'pgcode', None) or 'inconnu'}"]
+    for libelle, champ in (("table", "table_name"), ("colonne", "column_name"), ("contrainte", "constraint_name")):
+        nom = getattr(diag, champ, None)
+        if nom:
+            parties.append(f"{libelle} {nom}")
+    return ", ".join(parties)
+
+
 def suivi_actif() -> bool:
     """Faux seulement dans les tests sans PostgreSQL (VIGIE_SUIVI=non)."""
     return os.environ.get("VIGIE_SUIVI", "oui") != "non"
