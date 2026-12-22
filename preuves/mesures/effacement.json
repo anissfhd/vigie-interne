@@ -1,0 +1,20 @@
+{
+ "effacement_bronze_rh": 1,
+ "effacement_duree_s": {
+  "decimales": 1,
+  "unite": "s",
+  "valeur": 180.8
+ },
+ "effacement_nb_alertes_publiees": 0,
+ "effacement_nb_fichiers_retires": 928,
+ "effacement_nb_lignes": 7348,
+ "effacement_nb_lignes_bronze": 810,
+ "effacement_nb_lignes_gold": 4926,
+ "effacement_nb_lignes_silver": 1612,
+ "effacement_nb_personnes": 1,
+ "effacement_nb_points_score_supprimes": 1,
+ "effacement_nb_postes_liberes": 0,
+ "effacement_nb_restantes": 0,
+ "effacement_nb_tables": 30,
+ "effacement_retention_heures": 0
+}

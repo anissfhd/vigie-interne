@@ -1,0 +1,27 @@
+{
+ "panne_doublons_bronze": 0,
+ "panne_doublons_score": 0,
+ "panne_doublons_silver": 0,
+ "panne_duree_panne_s": {
+  "decimales": 0,
+  "unite": "s",
+  "valeur": 242
+ },
+ "panne_flux_delai_alerte_s": {
+  "decimales": 0,
+  "unite": "s",
+  "valeur": 175.6
+ },
+ "panne_nb_alertes_en_double": 0,
+ "panne_nb_alertes_messages": 0,
+ "panne_nb_bronze": 1850,
+ "panne_nb_doublons": 0,
+ "panne_nb_messages": 1850,
+ "panne_nb_perdus": 0,
+ "panne_nb_quarantaine": 0,
+ "panne_nb_scores": 1850,
+ "panne_nb_silver": 1850,
+ "panne_perdus_bronze": 0,
+ "panne_perdus_score": 0,
+ "panne_perdus_silver": 0
+}

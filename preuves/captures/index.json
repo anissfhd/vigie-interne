@@ -1,0 +1,29 @@
+{
+ "panne": {
+  "captures": [
+   "prometheus-alertes-panne"
+  ]
+ },
+ "grafana": {
+  "captures": [
+   "grafana-vigie-sante"
+  ]
+ },
+ "simples": {
+  "captures": [
+   "prometheus-alertes",
+   "prometheus-cibles",
+   "spark-flux",
+   "mlflow-experiences",
+   "mlflow-modele"
+  ]
+ },
+ "airflow": {
+  "captures": [
+   "airflow-vigie_quotidien-grid",
+   "airflow-vigie_quotidien-graph",
+   "airflow-vigie_entrainement-grid",
+   "airflow-vigie_entrainement-graph"
+  ]
+ }
+}

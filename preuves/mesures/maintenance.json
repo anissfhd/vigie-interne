@@ -1,0 +1,23 @@
+{
+ "maintenance_duree_s": {
+  "decimales": 1,
+  "unite": "s",
+  "valeur": 141.3
+ },
+ "maintenance_fichiers_actifs_apres": 90,
+ "maintenance_fichiers_actifs_avant": 401,
+ "maintenance_fichiers_apres": 909,
+ "maintenance_fichiers_avant": 854,
+ "maintenance_fichiers_vacuum": 0,
+ "maintenance_lignes_purgees": 0,
+ "maintenance_lignes_trop_anciennes": 2012206,
+ "maintenance_nb_echecs": 0,
+ "maintenance_nb_tables": 26,
+ "maintenance_octets_apres": 2581342287,
+ "maintenance_octets_avant": 1901257989,
+ "maintenance_octets_bronze": 1328727255,
+ "maintenance_octets_gold": 879239560,
+ "maintenance_octets_silver": 373375472,
+ "maintenance_purge_appliquee": 0,
+ "maintenance_retention_heures": 168
+}

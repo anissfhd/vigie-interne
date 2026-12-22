@@ -1,0 +1,16 @@
+{
+ "notation_v2_duree_s": 66.3,
+ "notation_v2_nb_alertes": 1869,
+ "notation_v2_nb_alertes_critique": 92,
+ "notation_v2_nb_alertes_elevee": 213,
+ "notation_v2_nb_alertes_faible": 32,
+ "notation_v2_nb_alertes_moyenne": 1532,
+ "notation_v2_nb_scores": 1707931,
+ "notation_v2_nb_signaux": 6645,
+ "notation_v2_nb_signaux_compte_parti": 32,
+ "notation_v2_nb_signaux_poste_autrui_hors_horaires": 32,
+ "notation_v2_nb_signaux_score_modele": 6536,
+ "notation_v2_nb_signaux_usb_sans_habilitation": 372,
+ "notation_v2_version_gold_variables": 1,
+ "notation_v2_version_modele": "5"
+}

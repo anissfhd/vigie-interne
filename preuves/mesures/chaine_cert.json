@@ -1,0 +1,68 @@
+{
+ "chaine_cert_bascule_v2": "acceptee",
+ "chaine_cert_dag_vigie_bascule_kappa_s": 80,
+ "chaine_cert_dag_vigie_entrainement_lots_v1_s": 913,
+ "chaine_cert_dag_vigie_evaluation_evaluation_s": 177,
+ "chaine_cert_dag_vigie_evaluation_kappa_s": 177,
+ "chaine_cert_dag_vigie_quotidien_evaluation_s": 522,
+ "chaine_cert_dag_vigie_quotidien_lots_v1_s": 696,
+ "chaine_cert_dag_vigie_rejeu_kappa_s": 1245,
+ "chaine_cert_duree_collecte_s": 126,
+ "chaine_cert_duree_donnees_s": 50,
+ "chaine_cert_duree_effacement_s": 427,
+ "chaine_cert_duree_evaluation_s": 856,
+ "chaine_cert_duree_images_s": 97,
+ "chaine_cert_duree_kappa_s": 1541,
+ "chaine_cert_duree_lots_v1_s": 1673,
+ "chaine_cert_duree_restitution_s": 619,
+ "chaine_cert_duree_temps_reel_s": 1332,
+ "chaine_cert_duree_totale_s": 6725,
+ "chaine_cert_kafka_nb_activites": 1707944,
+ "chaine_cert_latence_generateur_moyenne_s": {
+  "decimales": 1,
+  "unite": "s",
+  "valeur": 33.723999977111816
+ },
+ "chaine_cert_latence_generateur_nb": 1,
+ "chaine_cert_latence_generateur_p50_s": {
+  "decimales": 1,
+  "unite": "s",
+  "valeur": 45.0
+ },
+ "chaine_cert_latence_generateur_p95_s": {
+  "decimales": 1,
+  "unite": "s",
+  "valeur": 58.5
+ },
+ "chaine_cert_latence_rejeu_moyenne_s": {
+  "decimales": 1,
+  "unite": "s",
+  "valeur": 116.52948482397831
+ },
+ "chaine_cert_latence_rejeu_nb": 330,
+ "chaine_cert_latence_rejeu_p50_s": {
+  "decimales": 1,
+  "unite": "s",
+  "valeur": 116.89655172413794
+ },
+ "chaine_cert_latence_rejeu_p95_s": {
+  "decimales": 1,
+  "unite": "s",
+  "valeur": 280.96153846153845
+ },
+ "chaine_cert_machine_coeurs": 4,
+ "chaine_cert_machine_memoire_mo": 16759,
+ "chaine_cert_memoire_complet_mo": 4969,
+ "chaine_cert_panne_delai_alerte_s": 175.6,
+ "chaine_cert_panne_duree_s": 242,
+ "chaine_cert_panne_generateur_nb_messages": 2051,
+ "chaine_cert_spark_coeurs": 4,
+ "chaine_cert_travail_anomalies_evaluation_s": 27,
+ "chaine_cert_travail_bronze_effacement_s": 33,
+ "chaine_cert_travail_effacement_oui_effacement_s": 189,
+ "chaine_cert_travail_panne_evaluation_s": 31,
+ "chaine_cert_travail_parite_evaluation_s": 38,
+ "chaine_cert_travail_silver_v1_effacement_s": 50,
+ "chaine_cert_travail_silver_v2_effacement_s": 141,
+ "chaine_cert_travail_temps_cube_evaluation_s": 28
+}

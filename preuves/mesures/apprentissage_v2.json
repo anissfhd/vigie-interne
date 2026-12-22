@@ -1,0 +1,1917 @@
+{
+ "apprentissage_v2_dernier_evenement": "2010-10-31 20:36:00",
+ "apprentissage_v2_duree_s": {
+  "decimales": 0,
+  "unite": "s",
+  "valeur": 545.7
+ },
+ "apprentissage_v2_foret_aleatoire_val_alertes": 175,
+ "apprentissage_v2_foret_aleatoire_val_alertes_b1": 35,
+ "apprentissage_v2_foret_aleatoire_val_alertes_b10": 350,
+ "apprentissage_v2_foret_aleatoire_val_alertes_b2": 70,
+ "apprentissage_v2_foret_aleatoire_val_alertes_b20": 700,
+ "apprentissage_v2_foret_aleatoire_val_alertes_b5": 175,
+ "apprentissage_v2_foret_aleatoire_val_alertes_par_jour_ouvre": {
+  "decimales": 2,
+  "valeur": 5.0
+ },
+ "apprentissage_v2_foret_aleatoire_val_alertes_par_jour_ouvre_b1": {
+  "decimales": 2,
+  "valeur": 1.0
+ },
+ "apprentissage_v2_foret_aleatoire_val_alertes_par_jour_ouvre_b10": {
+  "decimales": 2,
+  "valeur": 10.0
+ },
+ "apprentissage_v2_foret_aleatoire_val_alertes_par_jour_ouvre_b2": {
+  "decimales": 2,
+  "valeur": 2.0
+ },
+ "apprentissage_v2_foret_aleatoire_val_alertes_par_jour_ouvre_b20": {
+  "decimales": 2,
+  "valeur": 20.0
+ },
+ "apprentissage_v2_foret_aleatoire_val_alertes_par_jour_ouvre_b5": {
+  "decimales": 2,
+  "valeur": 5.0
+ },
+ "apprentissage_v2_foret_aleatoire_val_aucpr_evenement": {
+  "decimales": 3,
+  "valeur": 0.33169333967962383
+ },
+ "apprentissage_v2_foret_aleatoire_val_aucpr_evenement_basse": {
+  "decimales": 3,
+  "valeur": 0.15515147920491934
+ },
+ "apprentissage_v2_foret_aleatoire_val_aucpr_evenement_haute": {
+  "decimales": 3,
+  "valeur": 0.49844976201416125
+ },
+ "apprentissage_v2_foret_aleatoire_val_aucpr_evenement_s1": {
+  "decimales": 3,
+  "valeur": 0.40871783290569186
+ },
+ "apprentissage_v2_foret_aleatoire_val_aucpr_evenement_s2": {
+  "decimales": 3,
+  "valeur": 0.2774056280023366
+ },
+ "apprentissage_v2_foret_aleatoire_val_aucpr_evenement_s3": {
+  "decimales": 3,
+  "valeur": 0.014258953536140996
+ },
+ "apprentissage_v2_foret_aleatoire_val_aucpr_journee": {
+  "decimales": 3,
+  "valeur": 0.407096604447988
+ },
+ "apprentissage_v2_foret_aleatoire_val_aucpr_journee_basse": {
+  "decimales": 3,
+  "valeur": 0.23709078346917373
+ },
+ "apprentissage_v2_foret_aleatoire_val_aucpr_journee_haute": {
+  "decimales": 3,
+  "valeur": 0.5844200732739071
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_max_heures": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 290.22444444444443
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_max_heures_b1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 7.118055555555555
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_max_heures_b10": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 120.23611111111111
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_max_heures_b2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 6.2925
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_max_heures_b20": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 119.07555555555555
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_max_heures_b5": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 290.22444444444443
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_median_heures": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.5494444444444444
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_median_heures_b1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.8822222222222222
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_median_heures_b10": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.5494444444444444
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_median_heures_b10_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_median_heures_b10_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 2.8081944444444447
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_median_heures_b10_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_median_heures_b1_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_median_heures_b1_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 5.932777777777778
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_median_heures_b2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.8822222222222222
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_median_heures_b20": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_median_heures_b20_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_median_heures_b20_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 1.8779166666666667
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_median_heures_b20_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 14.09875
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_median_heures_b2_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_median_heures_b2_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 4.2243055555555555
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_median_heures_b2_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.05611111111111111
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_median_heures_b5": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.5494444444444444
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_median_heures_b5_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_median_heures_b5_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 4.191944444444444
+ },
+ "apprentissage_v2_foret_aleatoire_val_delai_median_heures_b5_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.05611111111111111
+ },
+ "apprentissage_v2_foret_aleatoire_val_evenements": 157207,
+ "apprentissage_v2_foret_aleatoire_val_journees": 30764,
+ "apprentissage_v2_foret_aleatoire_val_journees_malveillantes": 50,
+ "apprentissage_v2_foret_aleatoire_val_jours_ouvres": 35,
+ "apprentissage_v2_foret_aleatoire_val_part_evitable_moyenne": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7202690865868931
+ },
+ "apprentissage_v2_foret_aleatoire_val_part_evitable_moyenne_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.4615451388888889
+ },
+ "apprentissage_v2_foret_aleatoire_val_part_evitable_moyenne_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7989870699923766
+ },
+ "apprentissage_v2_foret_aleatoire_val_part_evitable_moyenne_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6141257802077378
+ },
+ "apprentissage_v2_foret_aleatoire_val_part_evitable_moyenne_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.813992030309837
+ },
+ "apprentissage_v2_foret_aleatoire_val_part_evitable_moyenne_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7202690865868931
+ },
+ "apprentissage_v2_foret_aleatoire_val_part_personnes": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9166666666666666
+ },
+ "apprentissage_v2_foret_aleatoire_val_part_personnes_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.5833333333333334
+ },
+ "apprentissage_v2_foret_aleatoire_val_part_personnes_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9166666666666666
+ },
+ "apprentissage_v2_foret_aleatoire_val_part_personnes_b10_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6152038348490558
+ },
+ "apprentissage_v2_foret_aleatoire_val_part_personnes_b10_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9978924067681398
+ },
+ "apprentissage_v2_foret_aleatoire_val_part_personnes_b1_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.2766696856821059
+ },
+ "apprentissage_v2_foret_aleatoire_val_part_personnes_b1_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8483477701915698
+ },
+ "apprentissage_v2_foret_aleatoire_val_part_personnes_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.75
+ },
+ "apprentissage_v2_foret_aleatoire_val_part_personnes_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "apprentissage_v2_foret_aleatoire_val_part_personnes_b20_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7353515306029486
+ },
+ "apprentissage_v2_foret_aleatoire_val_part_personnes_b20_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "apprentissage_v2_foret_aleatoire_val_part_personnes_b2_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.4281415381218109
+ },
+ "apprentissage_v2_foret_aleatoire_val_part_personnes_b2_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9451393554720073
+ },
+ "apprentissage_v2_foret_aleatoire_val_part_personnes_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9166666666666666
+ },
+ "apprentissage_v2_foret_aleatoire_val_part_personnes_b5_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6152038348490558
+ },
+ "apprentissage_v2_foret_aleatoire_val_part_personnes_b5_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9978924067681398
+ },
+ "apprentissage_v2_foret_aleatoire_val_part_personnes_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6152038348490558
+ },
+ "apprentissage_v2_foret_aleatoire_val_part_personnes_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9978924067681398
+ },
+ "apprentissage_v2_foret_aleatoire_val_personnes": 12,
+ "apprentissage_v2_foret_aleatoire_val_personnes_detectees": 11,
+ "apprentissage_v2_foret_aleatoire_val_personnes_detectees_b1": 7,
+ "apprentissage_v2_foret_aleatoire_val_personnes_detectees_b10": 11,
+ "apprentissage_v2_foret_aleatoire_val_personnes_detectees_b10_s1": 4,
+ "apprentissage_v2_foret_aleatoire_val_personnes_detectees_b10_s2": 6,
+ "apprentissage_v2_foret_aleatoire_val_personnes_detectees_b10_s3": 1,
+ "apprentissage_v2_foret_aleatoire_val_personnes_detectees_b1_s1": 4,
+ "apprentissage_v2_foret_aleatoire_val_personnes_detectees_b1_s2": 3,
+ "apprentissage_v2_foret_aleatoire_val_personnes_detectees_b1_s3": 0,
+ "apprentissage_v2_foret_aleatoire_val_personnes_detectees_b2": 9,
+ "apprentissage_v2_foret_aleatoire_val_personnes_detectees_b20": 12,
+ "apprentissage_v2_foret_aleatoire_val_personnes_detectees_b20_s1": 4,
+ "apprentissage_v2_foret_aleatoire_val_personnes_detectees_b20_s2": 6,
+ "apprentissage_v2_foret_aleatoire_val_personnes_detectees_b20_s3": 2,
+ "apprentissage_v2_foret_aleatoire_val_personnes_detectees_b2_s1": 4,
+ "apprentissage_v2_foret_aleatoire_val_personnes_detectees_b2_s2": 4,
+ "apprentissage_v2_foret_aleatoire_val_personnes_detectees_b2_s3": 1,
+ "apprentissage_v2_foret_aleatoire_val_personnes_detectees_b5": 11,
+ "apprentissage_v2_foret_aleatoire_val_personnes_detectees_b5_s1": 4,
+ "apprentissage_v2_foret_aleatoire_val_personnes_detectees_b5_s2": 6,
+ "apprentissage_v2_foret_aleatoire_val_personnes_detectees_b5_s3": 1,
+ "apprentissage_v2_foret_aleatoire_val_personnes_s1": 4,
+ "apprentissage_v2_foret_aleatoire_val_personnes_s2": 6,
+ "apprentissage_v2_foret_aleatoire_val_personnes_s3": 2,
+ "apprentissage_v2_foret_aleatoire_val_positifs": 484,
+ "apprentissage_v2_foret_aleatoire_val_precision_journee": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.2
+ },
+ "apprentissage_v2_foret_aleatoire_val_precision_journee_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6
+ },
+ "apprentissage_v2_foret_aleatoire_val_precision_journee_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.12285714285714286
+ },
+ "apprentissage_v2_foret_aleatoire_val_precision_journee_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.42857142857142855
+ },
+ "apprentissage_v2_foret_aleatoire_val_precision_journee_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.06571428571428571
+ },
+ "apprentissage_v2_foret_aleatoire_val_precision_journee_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.2
+ },
+ "apprentissage_v2_foret_aleatoire_val_rappel_classement": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.74
+ },
+ "apprentissage_v2_foret_aleatoire_val_rappel_classement_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.34
+ },
+ "apprentissage_v2_foret_aleatoire_val_rappel_classement_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.86
+ },
+ "apprentissage_v2_foret_aleatoire_val_rappel_classement_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.5
+ },
+ "apprentissage_v2_foret_aleatoire_val_rappel_classement_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.92
+ },
+ "apprentissage_v2_foret_aleatoire_val_rappel_classement_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.74
+ },
+ "apprentissage_v2_foret_aleatoire_val_rappel_journee": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7
+ },
+ "apprentissage_v2_foret_aleatoire_val_rappel_journee_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.42
+ },
+ "apprentissage_v2_foret_aleatoire_val_rappel_journee_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.86
+ },
+ "apprentissage_v2_foret_aleatoire_val_rappel_journee_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6
+ },
+ "apprentissage_v2_foret_aleatoire_val_rappel_journee_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.92
+ },
+ "apprentissage_v2_foret_aleatoire_val_rappel_journee_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7
+ },
+ "apprentissage_v2_foret_aleatoire_val_seuil": {
+  "decimales": 3,
+  "valeur": 0.791425180523455
+ },
+ "apprentissage_v2_foret_aleatoire_val_seuil_b1": {
+  "decimales": 3,
+  "valeur": 0.9734438915694412
+ },
+ "apprentissage_v2_foret_aleatoire_val_seuil_b10": {
+  "decimales": 3,
+  "valeur": 0.69332918342324
+ },
+ "apprentissage_v2_foret_aleatoire_val_seuil_b2": {
+  "decimales": 3,
+  "valeur": 0.9280400484299455
+ },
+ "apprentissage_v2_foret_aleatoire_val_seuil_b20": {
+  "decimales": 3,
+  "valeur": 0.5474455019847282
+ },
+ "apprentissage_v2_foret_aleatoire_val_seuil_b5": {
+  "decimales": 3,
+  "valeur": 0.791425180523455
+ },
+ "apprentissage_v2_foret_aleatoire_val_seuil_critique": {
+  "decimales": 3,
+  "valeur": 0.9734438915694412
+ },
+ "apprentissage_v2_foret_aleatoire_val_taux_positifs_evenement": {
+  "decimales": 3,
+  "pourcent": true,
+  "valeur": 0.003078743312956802
+ },
+ "apprentissage_v2_foret_aleatoire_val_taux_positifs_journee": {
+  "decimales": 3,
+  "pourcent": true,
+  "valeur": 0.001625276296970485
+ },
+ "apprentissage_v2_foret_aleatoire_version": 5,
+ "apprentissage_v2_gradient_boosting_val_alertes": 175,
+ "apprentissage_v2_gradient_boosting_val_alertes_b1": 35,
+ "apprentissage_v2_gradient_boosting_val_alertes_b10": 350,
+ "apprentissage_v2_gradient_boosting_val_alertes_b2": 70,
+ "apprentissage_v2_gradient_boosting_val_alertes_b20": 698,
+ "apprentissage_v2_gradient_boosting_val_alertes_b5": 175,
+ "apprentissage_v2_gradient_boosting_val_alertes_par_jour_ouvre": {
+  "decimales": 2,
+  "valeur": 5.0
+ },
+ "apprentissage_v2_gradient_boosting_val_alertes_par_jour_ouvre_b1": {
+  "decimales": 2,
+  "valeur": 1.0
+ },
+ "apprentissage_v2_gradient_boosting_val_alertes_par_jour_ouvre_b10": {
+  "decimales": 2,
+  "valeur": 10.0
+ },
+ "apprentissage_v2_gradient_boosting_val_alertes_par_jour_ouvre_b2": {
+  "decimales": 2,
+  "valeur": 2.0
+ },
+ "apprentissage_v2_gradient_boosting_val_alertes_par_jour_ouvre_b20": {
+  "decimales": 2,
+  "valeur": 19.942857142857143
+ },
+ "apprentissage_v2_gradient_boosting_val_alertes_par_jour_ouvre_b5": {
+  "decimales": 2,
+  "valeur": 5.0
+ },
+ "apprentissage_v2_gradient_boosting_val_aucpr_evenement": {
+  "decimales": 3,
+  "valeur": 0.3083724188821117
+ },
+ "apprentissage_v2_gradient_boosting_val_aucpr_evenement_basse": {
+  "decimales": 3,
+  "valeur": 0.14395205834892402
+ },
+ "apprentissage_v2_gradient_boosting_val_aucpr_evenement_haute": {
+  "decimales": 3,
+  "valeur": 0.47935362677547094
+ },
+ "apprentissage_v2_gradient_boosting_val_aucpr_evenement_s1": {
+  "decimales": 3,
+  "valeur": 0.29590959085244056
+ },
+ "apprentissage_v2_gradient_boosting_val_aucpr_evenement_s2": {
+  "decimales": 3,
+  "valeur": 0.2591278929568567
+ },
+ "apprentissage_v2_gradient_boosting_val_aucpr_evenement_s3": {
+  "decimales": 3,
+  "valeur": 0.038534351059034425
+ },
+ "apprentissage_v2_gradient_boosting_val_aucpr_journee": {
+  "decimales": 3,
+  "valeur": 0.37119756025662065
+ },
+ "apprentissage_v2_gradient_boosting_val_aucpr_journee_basse": {
+  "decimales": 3,
+  "valeur": 0.22009804130425173
+ },
+ "apprentissage_v2_gradient_boosting_val_aucpr_journee_haute": {
+  "decimales": 3,
+  "valeur": 0.5340095099285952
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_max_heures": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 119.07555555555555
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_max_heures_b1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 77.17305555555555
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_max_heures_b10": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 119.07555555555555
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_max_heures_b2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 292.2608333333333
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_max_heures_b20": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 119.07555555555555
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_max_heures_b5": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 119.07555555555555
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_median_heures": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 1.7919444444444443
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_median_heures_b1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 2.3244444444444445
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_median_heures_b10": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.8822222222222222
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_median_heures_b10_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_median_heures_b10_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 4.191944444444444
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_median_heures_b10_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_median_heures_b1_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.21875
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_median_heures_b1_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 6.776388888888889
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_median_heures_b1_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 3.7666666666666666
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_median_heures_b2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 3.6658333333333335
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_median_heures_b20": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_median_heures_b20_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_median_heures_b20_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 2.0059722222222223
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_median_heures_b20_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_median_heures_b2_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.21875
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_median_heures_b2_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 42.94444444444444
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_median_heures_b2_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 3.6691666666666665
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_median_heures_b5": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 1.7919444444444443
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_median_heures_b5_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_median_heures_b5_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 5.444583333333334
+ },
+ "apprentissage_v2_gradient_boosting_val_delai_median_heures_b5_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "apprentissage_v2_gradient_boosting_val_evenements": 157207,
+ "apprentissage_v2_gradient_boosting_val_journees": 30764,
+ "apprentissage_v2_gradient_boosting_val_journees_malveillantes": 50,
+ "apprentissage_v2_gradient_boosting_val_jours_ouvres": 35,
+ "apprentissage_v2_gradient_boosting_val_part_evitable_moyenne": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7504503636431704
+ },
+ "apprentissage_v2_gradient_boosting_val_part_evitable_moyenne_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.4484927398989899
+ },
+ "apprentissage_v2_gradient_boosting_val_part_evitable_moyenne_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7728461969765036
+ },
+ "apprentissage_v2_gradient_boosting_val_part_evitable_moyenne_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6173326296999646
+ },
+ "apprentissage_v2_gradient_boosting_val_part_evitable_moyenne_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8091309191987258
+ },
+ "apprentissage_v2_gradient_boosting_val_part_evitable_moyenne_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7504503636431704
+ },
+ "apprentissage_v2_gradient_boosting_val_part_personnes": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9166666666666666
+ },
+ "apprentissage_v2_gradient_boosting_val_part_personnes_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6666666666666666
+ },
+ "apprentissage_v2_gradient_boosting_val_part_personnes_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9166666666666666
+ },
+ "apprentissage_v2_gradient_boosting_val_part_personnes_b10_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6152038348490558
+ },
+ "apprentissage_v2_gradient_boosting_val_part_personnes_b10_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9978924067681398
+ },
+ "apprentissage_v2_gradient_boosting_val_part_personnes_b1_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.34887550641881415
+ },
+ "apprentissage_v2_gradient_boosting_val_part_personnes_b1_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9007539088504166
+ },
+ "apprentissage_v2_gradient_boosting_val_part_personnes_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9166666666666666
+ },
+ "apprentissage_v2_gradient_boosting_val_part_personnes_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9166666666666666
+ },
+ "apprentissage_v2_gradient_boosting_val_part_personnes_b20_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6152038348490558
+ },
+ "apprentissage_v2_gradient_boosting_val_part_personnes_b20_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9978924067681398
+ },
+ "apprentissage_v2_gradient_boosting_val_part_personnes_b2_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6152038348490558
+ },
+ "apprentissage_v2_gradient_boosting_val_part_personnes_b2_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9978924067681398
+ },
+ "apprentissage_v2_gradient_boosting_val_part_personnes_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9166666666666666
+ },
+ "apprentissage_v2_gradient_boosting_val_part_personnes_b5_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6152038348490558
+ },
+ "apprentissage_v2_gradient_boosting_val_part_personnes_b5_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9978924067681398
+ },
+ "apprentissage_v2_gradient_boosting_val_part_personnes_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6152038348490558
+ },
+ "apprentissage_v2_gradient_boosting_val_part_personnes_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9978924067681398
+ },
+ "apprentissage_v2_gradient_boosting_val_personnes": 12,
+ "apprentissage_v2_gradient_boosting_val_personnes_detectees": 11,
+ "apprentissage_v2_gradient_boosting_val_personnes_detectees_b1": 8,
+ "apprentissage_v2_gradient_boosting_val_personnes_detectees_b10": 11,
+ "apprentissage_v2_gradient_boosting_val_personnes_detectees_b10_s1": 4,
+ "apprentissage_v2_gradient_boosting_val_personnes_detectees_b10_s2": 6,
+ "apprentissage_v2_gradient_boosting_val_personnes_detectees_b10_s3": 1,
+ "apprentissage_v2_gradient_boosting_val_personnes_detectees_b1_s1": 4,
+ "apprentissage_v2_gradient_boosting_val_personnes_detectees_b1_s2": 3,
+ "apprentissage_v2_gradient_boosting_val_personnes_detectees_b1_s3": 1,
+ "apprentissage_v2_gradient_boosting_val_personnes_detectees_b2": 11,
+ "apprentissage_v2_gradient_boosting_val_personnes_detectees_b20": 11,
+ "apprentissage_v2_gradient_boosting_val_personnes_detectees_b20_s1": 4,
+ "apprentissage_v2_gradient_boosting_val_personnes_detectees_b20_s2": 6,
+ "apprentissage_v2_gradient_boosting_val_personnes_detectees_b20_s3": 1,
+ "apprentissage_v2_gradient_boosting_val_personnes_detectees_b2_s1": 4,
+ "apprentissage_v2_gradient_boosting_val_personnes_detectees_b2_s2": 6,
+ "apprentissage_v2_gradient_boosting_val_personnes_detectees_b2_s3": 1,
+ "apprentissage_v2_gradient_boosting_val_personnes_detectees_b5": 11,
+ "apprentissage_v2_gradient_boosting_val_personnes_detectees_b5_s1": 4,
+ "apprentissage_v2_gradient_boosting_val_personnes_detectees_b5_s2": 6,
+ "apprentissage_v2_gradient_boosting_val_personnes_detectees_b5_s3": 1,
+ "apprentissage_v2_gradient_boosting_val_personnes_s1": 4,
+ "apprentissage_v2_gradient_boosting_val_personnes_s2": 6,
+ "apprentissage_v2_gradient_boosting_val_personnes_s3": 2,
+ "apprentissage_v2_gradient_boosting_val_positifs": 484,
+ "apprentissage_v2_gradient_boosting_val_precision_journee": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.21714285714285714
+ },
+ "apprentissage_v2_gradient_boosting_val_precision_journee_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.5142857142857142
+ },
+ "apprentissage_v2_gradient_boosting_val_precision_journee_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.11428571428571428
+ },
+ "apprentissage_v2_gradient_boosting_val_precision_journee_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.4
+ },
+ "apprentissage_v2_gradient_boosting_val_precision_journee_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.06160458452722063
+ },
+ "apprentissage_v2_gradient_boosting_val_precision_journee_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.21714285714285714
+ },
+ "apprentissage_v2_gradient_boosting_val_rappel_classement": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.74
+ },
+ "apprentissage_v2_gradient_boosting_val_rappel_classement_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.34
+ },
+ "apprentissage_v2_gradient_boosting_val_rappel_classement_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8
+ },
+ "apprentissage_v2_gradient_boosting_val_rappel_classement_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.52
+ },
+ "apprentissage_v2_gradient_boosting_val_rappel_classement_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.82
+ },
+ "apprentissage_v2_gradient_boosting_val_rappel_classement_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.74
+ },
+ "apprentissage_v2_gradient_boosting_val_rappel_journee": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.76
+ },
+ "apprentissage_v2_gradient_boosting_val_rappel_journee_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.36
+ },
+ "apprentissage_v2_gradient_boosting_val_rappel_journee_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8
+ },
+ "apprentissage_v2_gradient_boosting_val_rappel_journee_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.56
+ },
+ "apprentissage_v2_gradient_boosting_val_rappel_journee_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.86
+ },
+ "apprentissage_v2_gradient_boosting_val_rappel_journee_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.76
+ },
+ "apprentissage_v2_gradient_boosting_val_seuil": {
+  "decimales": 3,
+  "valeur": 0.9214703528025271
+ },
+ "apprentissage_v2_gradient_boosting_val_seuil_b1": {
+  "decimales": 3,
+  "valeur": 0.9716598991843766
+ },
+ "apprentissage_v2_gradient_boosting_val_seuil_b10": {
+  "decimales": 3,
+  "valeur": 0.8483201896698246
+ },
+ "apprentissage_v2_gradient_boosting_val_seuil_b2": {
+  "decimales": 3,
+  "valeur": 0.9600683981679865
+ },
+ "apprentissage_v2_gradient_boosting_val_seuil_b20": {
+  "decimales": 3,
+  "valeur": 0.7215503831071834
+ },
+ "apprentissage_v2_gradient_boosting_val_seuil_b5": {
+  "decimales": 3,
+  "valeur": 0.9214703528025271
+ },
+ "apprentissage_v2_gradient_boosting_val_seuil_critique": {
+  "decimales": 3,
+  "valeur": 0.9716598991843766
+ },
+ "apprentissage_v2_gradient_boosting_val_taux_positifs_evenement": {
+  "decimales": 3,
+  "pourcent": true,
+  "valeur": 0.003078743312956802
+ },
+ "apprentissage_v2_gradient_boosting_val_taux_positifs_journee": {
+  "decimales": 3,
+  "pourcent": true,
+  "valeur": 0.001625276296970485
+ },
+ "apprentissage_v2_gradient_boosting_version": 6,
+ "apprentissage_v2_grille": "reduite",
+ "apprentissage_v2_meilleur_algorithme": "foret_aleatoire",
+ "apprentissage_v2_nb_evenements": 872472,
+ "apprentissage_v2_nb_lignes_apprises": 291762,
+ "apprentissage_v2_nb_negatifs": 870896,
+ "apprentissage_v2_nb_personnes": 41,
+ "apprentissage_v2_nb_positifs": 1576,
+ "apprentissage_v2_nb_retires_zone_grise": 2995,
+ "apprentissage_v2_premier_evenement": "2010-03-01 00:06:49",
+ "apprentissage_v2_regle_simple_val_alertes": 174,
+ "apprentissage_v2_regle_simple_val_alertes_b1": 35,
+ "apprentissage_v2_regle_simple_val_alertes_b10": 350,
+ "apprentissage_v2_regle_simple_val_alertes_b2": 70,
+ "apprentissage_v2_regle_simple_val_alertes_b20": 696,
+ "apprentissage_v2_regle_simple_val_alertes_b5": 174,
+ "apprentissage_v2_regle_simple_val_alertes_par_jour_ouvre": {
+  "decimales": 2,
+  "valeur": 4.9714285714285715
+ },
+ "apprentissage_v2_regle_simple_val_alertes_par_jour_ouvre_b1": {
+  "decimales": 2,
+  "valeur": 1.0
+ },
+ "apprentissage_v2_regle_simple_val_alertes_par_jour_ouvre_b10": {
+  "decimales": 2,
+  "valeur": 10.0
+ },
+ "apprentissage_v2_regle_simple_val_alertes_par_jour_ouvre_b2": {
+  "decimales": 2,
+  "valeur": 2.0
+ },
+ "apprentissage_v2_regle_simple_val_alertes_par_jour_ouvre_b20": {
+  "decimales": 2,
+  "valeur": 19.885714285714286
+ },
+ "apprentissage_v2_regle_simple_val_alertes_par_jour_ouvre_b5": {
+  "decimales": 2,
+  "valeur": 4.9714285714285715
+ },
+ "apprentissage_v2_regle_simple_val_aucpr_evenement": {
+  "decimales": 3,
+  "valeur": 0.12950738113317845
+ },
+ "apprentissage_v2_regle_simple_val_aucpr_evenement_basse": {
+  "decimales": 3,
+  "valeur": 0.05100981834331353
+ },
+ "apprentissage_v2_regle_simple_val_aucpr_evenement_haute": {
+  "decimales": 3,
+  "valeur": 0.22042771507587458
+ },
+ "apprentissage_v2_regle_simple_val_aucpr_evenement_s1": {
+  "decimales": 3,
+  "valeur": 0.06513532921695116
+ },
+ "apprentissage_v2_regle_simple_val_aucpr_evenement_s2": {
+  "decimales": 3,
+  "valeur": 0.11843119369800262
+ },
+ "apprentissage_v2_regle_simple_val_aucpr_evenement_s3": {
+  "decimales": 3,
+  "valeur": 0.0006544861019869774
+ },
+ "apprentissage_v2_regle_simple_val_aucpr_journee": {
+  "decimales": 3,
+  "valeur": 0.27482798280696247
+ },
+ "apprentissage_v2_regle_simple_val_aucpr_journee_basse": {
+  "decimales": 3,
+  "valeur": 0.16277277424636197
+ },
+ "apprentissage_v2_regle_simple_val_aucpr_journee_haute": {
+  "decimales": 3,
+  "valeur": 0.3889950517309883
+ },
+ "apprentissage_v2_regle_simple_val_delai_max_heures": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 150.83555555555554
+ },
+ "apprentissage_v2_regle_simple_val_delai_max_heures_b1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 361.3388888888889
+ },
+ "apprentissage_v2_regle_simple_val_delai_max_heures_b10": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 5.988611111111111
+ },
+ "apprentissage_v2_regle_simple_val_delai_max_heures_b2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 293.93916666666667
+ },
+ "apprentissage_v2_regle_simple_val_delai_max_heures_b20": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 5.988611111111111
+ },
+ "apprentissage_v2_regle_simple_val_delai_max_heures_b5": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 150.83555555555554
+ },
+ "apprentissage_v2_regle_simple_val_delai_median_heures": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 3.3331944444444446
+ },
+ "apprentissage_v2_regle_simple_val_delai_median_heures_b1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 6.947222222222222
+ },
+ "apprentissage_v2_regle_simple_val_delai_median_heures_b10": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 1.905
+ },
+ "apprentissage_v2_regle_simple_val_delai_median_heures_b10_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.5716666666666667
+ },
+ "apprentissage_v2_regle_simple_val_delai_median_heures_b10_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 4.729166666666666
+ },
+ "apprentissage_v2_regle_simple_val_delai_median_heures_b10_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 3.7666666666666666
+ },
+ "apprentissage_v2_regle_simple_val_delai_median_heures_b1_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.5716666666666667
+ },
+ "apprentissage_v2_regle_simple_val_delai_median_heures_b1_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 64.86305555555556
+ },
+ "apprentissage_v2_regle_simple_val_delai_median_heures_b2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 6.5344444444444445
+ },
+ "apprentissage_v2_regle_simple_val_delai_median_heures_b20": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 1.905
+ },
+ "apprentissage_v2_regle_simple_val_delai_median_heures_b20_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.5716666666666667
+ },
+ "apprentissage_v2_regle_simple_val_delai_median_heures_b20_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 4.729166666666666
+ },
+ "apprentissage_v2_regle_simple_val_delai_median_heures_b20_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 3.7666666666666666
+ },
+ "apprentissage_v2_regle_simple_val_delai_median_heures_b2_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.5716666666666667
+ },
+ "apprentissage_v2_regle_simple_val_delai_median_heures_b2_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 8.085
+ },
+ "apprentissage_v2_regle_simple_val_delai_median_heures_b5": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 3.3331944444444446
+ },
+ "apprentissage_v2_regle_simple_val_delai_median_heures_b5_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.5716666666666667
+ },
+ "apprentissage_v2_regle_simple_val_delai_median_heures_b5_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 5.858888888888889
+ },
+ "apprentissage_v2_regle_simple_val_evenements": 157207,
+ "apprentissage_v2_regle_simple_val_journees": 30764,
+ "apprentissage_v2_regle_simple_val_journees_malveillantes": 50,
+ "apprentissage_v2_regle_simple_val_jours_ouvres": 35,
+ "apprentissage_v2_regle_simple_val_part_evitable_moyenne": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6398021020515124
+ },
+ "apprentissage_v2_regle_simple_val_part_evitable_moyenne_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.5289858022611561
+ },
+ "apprentissage_v2_regle_simple_val_part_evitable_moyenne_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7145571491532577
+ },
+ "apprentissage_v2_regle_simple_val_part_evitable_moyenne_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.5735968384995508
+ },
+ "apprentissage_v2_regle_simple_val_part_evitable_moyenne_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7145571491532577
+ },
+ "apprentissage_v2_regle_simple_val_part_evitable_moyenne_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6398021020515124
+ },
+ "apprentissage_v2_regle_simple_val_part_personnes": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8333333333333334
+ },
+ "apprentissage_v2_regle_simple_val_part_personnes_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8333333333333334
+ },
+ "apprentissage_v2_regle_simple_val_part_personnes_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9166666666666666
+ },
+ "apprentissage_v2_regle_simple_val_part_personnes_b10_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6152038348490558
+ },
+ "apprentissage_v2_regle_simple_val_part_personnes_b10_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9978924067681398
+ },
+ "apprentissage_v2_regle_simple_val_part_personnes_b1_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.5158622513140327
+ },
+ "apprentissage_v2_regle_simple_val_part_personnes_b1_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9791374745399075
+ },
+ "apprentissage_v2_regle_simple_val_part_personnes_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8333333333333334
+ },
+ "apprentissage_v2_regle_simple_val_part_personnes_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9166666666666666
+ },
+ "apprentissage_v2_regle_simple_val_part_personnes_b20_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6152038348490558
+ },
+ "apprentissage_v2_regle_simple_val_part_personnes_b20_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9978924067681398
+ },
+ "apprentissage_v2_regle_simple_val_part_personnes_b2_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.5158622513140327
+ },
+ "apprentissage_v2_regle_simple_val_part_personnes_b2_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9791374745399075
+ },
+ "apprentissage_v2_regle_simple_val_part_personnes_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8333333333333334
+ },
+ "apprentissage_v2_regle_simple_val_part_personnes_b5_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.5158622513140327
+ },
+ "apprentissage_v2_regle_simple_val_part_personnes_b5_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9791374745399075
+ },
+ "apprentissage_v2_regle_simple_val_part_personnes_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.5158622513140327
+ },
+ "apprentissage_v2_regle_simple_val_part_personnes_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9791374745399075
+ },
+ "apprentissage_v2_regle_simple_val_personnes": 12,
+ "apprentissage_v2_regle_simple_val_personnes_detectees": 10,
+ "apprentissage_v2_regle_simple_val_personnes_detectees_b1": 10,
+ "apprentissage_v2_regle_simple_val_personnes_detectees_b10": 11,
+ "apprentissage_v2_regle_simple_val_personnes_detectees_b10_s1": 4,
+ "apprentissage_v2_regle_simple_val_personnes_detectees_b10_s2": 6,
+ "apprentissage_v2_regle_simple_val_personnes_detectees_b10_s3": 1,
+ "apprentissage_v2_regle_simple_val_personnes_detectees_b1_s1": 4,
+ "apprentissage_v2_regle_simple_val_personnes_detectees_b1_s2": 6,
+ "apprentissage_v2_regle_simple_val_personnes_detectees_b1_s3": 0,
+ "apprentissage_v2_regle_simple_val_personnes_detectees_b2": 10,
+ "apprentissage_v2_regle_simple_val_personnes_detectees_b20": 11,
+ "apprentissage_v2_regle_simple_val_personnes_detectees_b20_s1": 4,
+ "apprentissage_v2_regle_simple_val_personnes_detectees_b20_s2": 6,
+ "apprentissage_v2_regle_simple_val_personnes_detectees_b20_s3": 1,
+ "apprentissage_v2_regle_simple_val_personnes_detectees_b2_s1": 4,
+ "apprentissage_v2_regle_simple_val_personnes_detectees_b2_s2": 6,
+ "apprentissage_v2_regle_simple_val_personnes_detectees_b2_s3": 0,
+ "apprentissage_v2_regle_simple_val_personnes_detectees_b5": 10,
+ "apprentissage_v2_regle_simple_val_personnes_detectees_b5_s1": 4,
+ "apprentissage_v2_regle_simple_val_personnes_detectees_b5_s2": 6,
+ "apprentissage_v2_regle_simple_val_personnes_detectees_b5_s3": 0,
+ "apprentissage_v2_regle_simple_val_personnes_s1": 4,
+ "apprentissage_v2_regle_simple_val_personnes_s2": 6,
+ "apprentissage_v2_regle_simple_val_personnes_s3": 2,
+ "apprentissage_v2_regle_simple_val_positifs": 484,
+ "apprentissage_v2_regle_simple_val_precision_journee": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.19540229885057472
+ },
+ "apprentissage_v2_regle_simple_val_precision_journee_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.45714285714285713
+ },
+ "apprentissage_v2_regle_simple_val_precision_journee_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.11428571428571428
+ },
+ "apprentissage_v2_regle_simple_val_precision_journee_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.2857142857142857
+ },
+ "apprentissage_v2_regle_simple_val_precision_journee_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.0617816091954023
+ },
+ "apprentissage_v2_regle_simple_val_precision_journee_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.19540229885057472
+ },
+ "apprentissage_v2_regle_simple_val_rappel_classement": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7
+ },
+ "apprentissage_v2_regle_simple_val_rappel_classement_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.28
+ },
+ "apprentissage_v2_regle_simple_val_rappel_classement_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8
+ },
+ "apprentissage_v2_regle_simple_val_rappel_classement_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.48
+ },
+ "apprentissage_v2_regle_simple_val_rappel_classement_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.86
+ },
+ "apprentissage_v2_regle_simple_val_rappel_classement_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7
+ },
+ "apprentissage_v2_regle_simple_val_rappel_journee": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.68
+ },
+ "apprentissage_v2_regle_simple_val_rappel_journee_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.32
+ },
+ "apprentissage_v2_regle_simple_val_rappel_journee_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8
+ },
+ "apprentissage_v2_regle_simple_val_rappel_journee_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.4
+ },
+ "apprentissage_v2_regle_simple_val_rappel_journee_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.86
+ },
+ "apprentissage_v2_regle_simple_val_rappel_journee_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.68
+ },
+ "apprentissage_v2_regle_simple_val_seuil": {
+  "decimales": 3,
+  "valeur": 0.4235319472540738
+ },
+ "apprentissage_v2_regle_simple_val_seuil_b1": {
+  "decimales": 3,
+  "valeur": 0.6074979534458206
+ },
+ "apprentissage_v2_regle_simple_val_seuil_b10": {
+  "decimales": 3,
+  "valeur": 0.32486683662458
+ },
+ "apprentissage_v2_regle_simple_val_seuil_b2": {
+  "decimales": 3,
+  "valeur": 0.5362374820508828
+ },
+ "apprentissage_v2_regle_simple_val_seuil_b20": {
+  "decimales": 3,
+  "valeur": 0.26605321596532183
+ },
+ "apprentissage_v2_regle_simple_val_seuil_b5": {
+  "decimales": 3,
+  "valeur": 0.4235319472540738
+ },
+ "apprentissage_v2_regle_simple_val_seuil_critique": {
+  "decimales": 3,
+  "valeur": 0.6074979534458206
+ },
+ "apprentissage_v2_regle_simple_val_taux_positifs_evenement": {
+  "decimales": 3,
+  "pourcent": true,
+  "valeur": 0.003078743312956802
+ },
+ "apprentissage_v2_regle_simple_val_taux_positifs_journee": {
+  "decimales": 3,
+  "pourcent": true,
+  "valeur": 0.001625276296970485
+ },
+ "apprentissage_v2_regression_logistique_val_alertes": 175,
+ "apprentissage_v2_regression_logistique_val_alertes_b1": 35,
+ "apprentissage_v2_regression_logistique_val_alertes_b10": 350,
+ "apprentissage_v2_regression_logistique_val_alertes_b2": 70,
+ "apprentissage_v2_regression_logistique_val_alertes_b20": 700,
+ "apprentissage_v2_regression_logistique_val_alertes_b5": 175,
+ "apprentissage_v2_regression_logistique_val_alertes_par_jour_ouvre": {
+  "decimales": 2,
+  "valeur": 5.0
+ },
+ "apprentissage_v2_regression_logistique_val_alertes_par_jour_ouvre_b1": {
+  "decimales": 2,
+  "valeur": 1.0
+ },
+ "apprentissage_v2_regression_logistique_val_alertes_par_jour_ouvre_b10": {
+  "decimales": 2,
+  "valeur": 10.0
+ },
+ "apprentissage_v2_regression_logistique_val_alertes_par_jour_ouvre_b2": {
+  "decimales": 2,
+  "valeur": 2.0
+ },
+ "apprentissage_v2_regression_logistique_val_alertes_par_jour_ouvre_b20": {
+  "decimales": 2,
+  "valeur": 20.0
+ },
+ "apprentissage_v2_regression_logistique_val_alertes_par_jour_ouvre_b5": {
+  "decimales": 2,
+  "valeur": 5.0
+ },
+ "apprentissage_v2_regression_logistique_val_aucpr_evenement": {
+  "decimales": 3,
+  "valeur": 0.14096791903901756
+ },
+ "apprentissage_v2_regression_logistique_val_aucpr_evenement_basse": {
+  "decimales": 3,
+  "valeur": 0.06146315550109841
+ },
+ "apprentissage_v2_regression_logistique_val_aucpr_evenement_haute": {
+  "decimales": 3,
+  "valeur": 0.24119882800910775
+ },
+ "apprentissage_v2_regression_logistique_val_aucpr_evenement_s1": {
+  "decimales": 3,
+  "valeur": 0.11968615357739934
+ },
+ "apprentissage_v2_regression_logistique_val_aucpr_evenement_s2": {
+  "decimales": 3,
+  "valeur": 0.10927156143073023
+ },
+ "apprentissage_v2_regression_logistique_val_aucpr_evenement_s3": {
+  "decimales": 3,
+  "valeur": 0.006045163367419383
+ },
+ "apprentissage_v2_regression_logistique_val_aucpr_journee": {
+  "decimales": 3,
+  "valeur": 0.2313259614830952
+ },
+ "apprentissage_v2_regression_logistique_val_aucpr_journee_basse": {
+  "decimales": 3,
+  "valeur": 0.1243904190327006
+ },
+ "apprentissage_v2_regression_logistique_val_aucpr_journee_haute": {
+  "decimales": 3,
+  "valeur": 0.35048794836899283
+ },
+ "apprentissage_v2_regression_logistique_val_delai_max_heures": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 341.6719444444444
+ },
+ "apprentissage_v2_regression_logistique_val_delai_max_heures_b1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 364.3675
+ },
+ "apprentissage_v2_regression_logistique_val_delai_max_heures_b10": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 119.86527777777778
+ },
+ "apprentissage_v2_regression_logistique_val_delai_max_heures_b2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 361.3388888888889
+ },
+ "apprentissage_v2_regression_logistique_val_delai_max_heures_b20": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 117.95
+ },
+ "apprentissage_v2_regression_logistique_val_delai_max_heures_b5": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 341.6719444444444
+ },
+ "apprentissage_v2_regression_logistique_val_delai_median_heures": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 3.3975
+ },
+ "apprentissage_v2_regression_logistique_val_delai_median_heures_b1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 3.8183333333333334
+ },
+ "apprentissage_v2_regression_logistique_val_delai_median_heures_b10": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 1.7919444444444443
+ },
+ "apprentissage_v2_regression_logistique_val_delai_median_heures_b10_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "apprentissage_v2_regression_logistique_val_delai_median_heures_b10_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 6.92375
+ },
+ "apprentissage_v2_regression_logistique_val_delai_median_heures_b10_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.01861111111111111
+ },
+ "apprentissage_v2_regression_logistique_val_delai_median_heures_b1_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.5716666666666667
+ },
+ "apprentissage_v2_regression_logistique_val_delai_median_heures_b1_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 267.09305555555557
+ },
+ "apprentissage_v2_regression_logistique_val_delai_median_heures_b1_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 3.8183333333333334
+ },
+ "apprentissage_v2_regression_logistique_val_delai_median_heures_b2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 3.7666666666666666
+ },
+ "apprentissage_v2_regression_logistique_val_delai_median_heures_b20": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 1.0577777777777777
+ },
+ "apprentissage_v2_regression_logistique_val_delai_median_heures_b20_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "apprentissage_v2_regression_logistique_val_delai_median_heures_b20_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 5.290555555555556
+ },
+ "apprentissage_v2_regression_logistique_val_delai_median_heures_b20_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.01861111111111111
+ },
+ "apprentissage_v2_regression_logistique_val_delai_median_heures_b2_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.13055555555555556
+ },
+ "apprentissage_v2_regression_logistique_val_delai_median_heures_b2_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 207.0302777777778
+ },
+ "apprentissage_v2_regression_logistique_val_delai_median_heures_b2_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 3.7666666666666666
+ },
+ "apprentissage_v2_regression_logistique_val_delai_median_heures_b5": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 3.3975
+ },
+ "apprentissage_v2_regression_logistique_val_delai_median_heures_b5_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "apprentissage_v2_regression_logistique_val_delai_median_heures_b5_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 151.6063888888889
+ },
+ "apprentissage_v2_regression_logistique_val_delai_median_heures_b5_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.01861111111111111
+ },
+ "apprentissage_v2_regression_logistique_val_evenements": 157207,
+ "apprentissage_v2_regression_logistique_val_journees": 30764,
+ "apprentissage_v2_regression_logistique_val_journees_malveillantes": 50,
+ "apprentissage_v2_regression_logistique_val_jours_ouvres": 35,
+ "apprentissage_v2_regression_logistique_val_part_evitable_moyenne": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6141117841147322
+ },
+ "apprentissage_v2_regression_logistique_val_part_evitable_moyenne_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.40620505509951266
+ },
+ "apprentissage_v2_regression_logistique_val_part_evitable_moyenne_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7555732527430642
+ },
+ "apprentissage_v2_regression_logistique_val_part_evitable_moyenne_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.4772181254934793
+ },
+ "apprentissage_v2_regression_logistique_val_part_evitable_moyenne_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7730384837253942
+ },
+ "apprentissage_v2_regression_logistique_val_part_evitable_moyenne_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6141117841147322
+ },
+ "apprentissage_v2_regression_logistique_val_part_personnes": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8333333333333334
+ },
+ "apprentissage_v2_regression_logistique_val_part_personnes_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.75
+ },
+ "apprentissage_v2_regression_logistique_val_part_personnes_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9166666666666666
+ },
+ "apprentissage_v2_regression_logistique_val_part_personnes_b10_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6152038348490558
+ },
+ "apprentissage_v2_regression_logistique_val_part_personnes_b10_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9978924067681398
+ },
+ "apprentissage_v2_regression_logistique_val_part_personnes_b1_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.4281415381218109
+ },
+ "apprentissage_v2_regression_logistique_val_part_personnes_b1_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9451393554720073
+ },
+ "apprentissage_v2_regression_logistique_val_part_personnes_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.75
+ },
+ "apprentissage_v2_regression_logistique_val_part_personnes_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9166666666666666
+ },
+ "apprentissage_v2_regression_logistique_val_part_personnes_b20_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6152038348490558
+ },
+ "apprentissage_v2_regression_logistique_val_part_personnes_b20_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9978924067681398
+ },
+ "apprentissage_v2_regression_logistique_val_part_personnes_b2_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.4281415381218109
+ },
+ "apprentissage_v2_regression_logistique_val_part_personnes_b2_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9451393554720073
+ },
+ "apprentissage_v2_regression_logistique_val_part_personnes_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8333333333333334
+ },
+ "apprentissage_v2_regression_logistique_val_part_personnes_b5_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.5158622513140327
+ },
+ "apprentissage_v2_regression_logistique_val_part_personnes_b5_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9791374745399075
+ },
+ "apprentissage_v2_regression_logistique_val_part_personnes_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.5158622513140327
+ },
+ "apprentissage_v2_regression_logistique_val_part_personnes_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9791374745399075
+ },
+ "apprentissage_v2_regression_logistique_val_personnes": 12,
+ "apprentissage_v2_regression_logistique_val_personnes_detectees": 10,
+ "apprentissage_v2_regression_logistique_val_personnes_detectees_b1": 9,
+ "apprentissage_v2_regression_logistique_val_personnes_detectees_b10": 11,
+ "apprentissage_v2_regression_logistique_val_personnes_detectees_b10_s1": 4,
+ "apprentissage_v2_regression_logistique_val_personnes_detectees_b10_s2": 6,
+ "apprentissage_v2_regression_logistique_val_personnes_detectees_b10_s3": 1,
+ "apprentissage_v2_regression_logistique_val_personnes_detectees_b1_s1": 4,
+ "apprentissage_v2_regression_logistique_val_personnes_detectees_b1_s2": 4,
+ "apprentissage_v2_regression_logistique_val_personnes_detectees_b1_s3": 1,
+ "apprentissage_v2_regression_logistique_val_personnes_detectees_b2": 9,
+ "apprentissage_v2_regression_logistique_val_personnes_detectees_b20": 11,
+ "apprentissage_v2_regression_logistique_val_personnes_detectees_b20_s1": 4,
+ "apprentissage_v2_regression_logistique_val_personnes_detectees_b20_s2": 6,
+ "apprentissage_v2_regression_logistique_val_personnes_detectees_b20_s3": 1,
+ "apprentissage_v2_regression_logistique_val_personnes_detectees_b2_s1": 4,
+ "apprentissage_v2_regression_logistique_val_personnes_detectees_b2_s2": 4,
+ "apprentissage_v2_regression_logistique_val_personnes_detectees_b2_s3": 1,
+ "apprentissage_v2_regression_logistique_val_personnes_detectees_b5": 10,
+ "apprentissage_v2_regression_logistique_val_personnes_detectees_b5_s1": 4,
+ "apprentissage_v2_regression_logistique_val_personnes_detectees_b5_s2": 5,
+ "apprentissage_v2_regression_logistique_val_personnes_detectees_b5_s3": 1,
+ "apprentissage_v2_regression_logistique_val_personnes_s1": 4,
+ "apprentissage_v2_regression_logistique_val_personnes_s2": 6,
+ "apprentissage_v2_regression_logistique_val_personnes_s3": 2,
+ "apprentissage_v2_regression_logistique_val_positifs": 484,
+ "apprentissage_v2_regression_logistique_val_precision_journee": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.15428571428571428
+ },
+ "apprentissage_v2_regression_logistique_val_precision_journee_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.4857142857142857
+ },
+ "apprentissage_v2_regression_logistique_val_precision_journee_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.10571428571428572
+ },
+ "apprentissage_v2_regression_logistique_val_precision_journee_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.3
+ },
+ "apprentissage_v2_regression_logistique_val_precision_journee_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.06428571428571428
+ },
+ "apprentissage_v2_regression_logistique_val_precision_journee_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.15428571428571428
+ },
+ "apprentissage_v2_regression_logistique_val_rappel_classement": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.54
+ },
+ "apprentissage_v2_regression_logistique_val_rappel_classement_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.28
+ },
+ "apprentissage_v2_regression_logistique_val_rappel_classement_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7
+ },
+ "apprentissage_v2_regression_logistique_val_rappel_classement_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.36
+ },
+ "apprentissage_v2_regression_logistique_val_rappel_classement_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9
+ },
+ "apprentissage_v2_regression_logistique_val_rappel_classement_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.54
+ },
+ "apprentissage_v2_regression_logistique_val_rappel_journee": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.54
+ },
+ "apprentissage_v2_regression_logistique_val_rappel_journee_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.34
+ },
+ "apprentissage_v2_regression_logistique_val_rappel_journee_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.74
+ },
+ "apprentissage_v2_regression_logistique_val_rappel_journee_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.42
+ },
+ "apprentissage_v2_regression_logistique_val_rappel_journee_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9
+ },
+ "apprentissage_v2_regression_logistique_val_rappel_journee_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.54
+ },
+ "apprentissage_v2_regression_logistique_val_seuil": {
+  "decimales": 3,
+  "valeur": 0.9420952800858984
+ },
+ "apprentissage_v2_regression_logistique_val_seuil_b1": {
+  "decimales": 3,
+  "valeur": 0.9888154520651833
+ },
+ "apprentissage_v2_regression_logistique_val_seuil_b10": {
+  "decimales": 3,
+  "valeur": 0.9025616040104979
+ },
+ "apprentissage_v2_regression_logistique_val_seuil_b2": {
+  "decimales": 3,
+  "valeur": 0.9754211617598585
+ },
+ "apprentissage_v2_regression_logistique_val_seuil_b20": {
+  "decimales": 3,
+  "valeur": 0.8387327380791145
+ },
+ "apprentissage_v2_regression_logistique_val_seuil_b5": {
+  "decimales": 3,
+  "valeur": 0.9420952800858984
+ },
+ "apprentissage_v2_regression_logistique_val_seuil_critique": {
+  "decimales": 3,
+  "valeur": 0.9888154520651833
+ },
+ "apprentissage_v2_regression_logistique_val_taux_positifs_evenement": {
+  "decimales": 3,
+  "pourcent": true,
+  "valeur": 0.003078743312956802
+ },
+ "apprentissage_v2_regression_logistique_val_taux_positifs_journee": {
+  "decimales": 3,
+  "pourcent": true,
+  "valeur": 0.001625276296970485
+ },
+ "apprentissage_v2_regression_logistique_version": 4,
+ "apprentissage_v2_session": "20261221T232731Z-v2-d1f3c8"
+}

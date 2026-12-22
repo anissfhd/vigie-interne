@@ -1,0 +1,12 @@
+{
+ "cube_requete_cube_ms": {
+  "decimales": 2,
+  "valeur": 0.173
+ },
+ "cube_requete_detail_ms": {
+  "decimales": 0,
+  "valeur": 1551.339
+ },
+ "cube_requete_nb_groupes": 18,
+ "cube_requete_nb_passages": 5
+}

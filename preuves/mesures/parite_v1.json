@@ -1,0 +1,15 @@
+{
+ "parite_v1_ecart_score_max": 0.0,
+ "parite_v1_nb_alertes_comparees": 331,
+ "parite_v1_nb_doublons_flux": 0,
+ "parite_v1_nb_ecarts": 0,
+ "parite_v1_nb_ecarts_alertes": 0,
+ "parite_v1_nb_ecarts_scores": 0,
+ "parite_v1_nb_ecarts_signaux": 0,
+ "parite_v1_nb_evenements_compares": 358298,
+ "parite_v1_nb_evenements_flux": 358298,
+ "parite_v1_nb_evenements_lot": 1707931,
+ "parite_v1_nb_journees_comparees": 70809,
+ "parite_v1_nb_signaux_compares": 1343,
+ "parite_v1_nb_versions_differentes": 0
+}

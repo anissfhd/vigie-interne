@@ -1,0 +1,31 @@
+{
+ "gold_v1_cube_nb_cellules": 1944,
+ "gold_v1_cube_nb_masquees": 480,
+ "gold_v1_cube_nb_masquees_complement": 15,
+ "gold_v1_duree_s": {
+  "decimales": 1,
+  "unite": "s",
+  "valeur": 59.7
+ },
+ "gold_v1_nb_controles_faux": 0,
+ "gold_v1_nb_dim_activite": 5,
+ "gold_v1_nb_dim_employe": 1155,
+ "gold_v1_nb_dim_poste": 1003,
+ "gold_v1_nb_dim_temps": 17520,
+ "gold_v1_nb_effaces_ignores": 0,
+ "gold_v1_nb_employe_inconnu": 0,
+ "gold_v1_nb_faits_activites": 1707931,
+ "gold_v1_nb_faits_alertes": 1822,
+ "gold_v1_nb_faits_rejeu": 1705820,
+ "gold_v1_nb_faits_signales": 6368,
+ "gold_v1_nb_indicateurs_jour": 501,
+ "gold_v1_nb_poste_inconnu": 8,
+ "gold_v1_nb_silver": 1707931,
+ "gold_v1_part_employe_inconnu": {
+  "decimales": 3,
+  "pourcent": true,
+  "valeur": 0.0
+ },
+ "gold_v1_version_jugee": 27,
+ "gold_v1_version_silver": 27
+}

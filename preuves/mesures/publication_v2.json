@@ -1,0 +1,16 @@
+{
+ "publication_v2_duree_s": {
+  "decimales": 1,
+  "unite": "s",
+  "valeur": 36.7
+ },
+ "publication_v2_nb_activite_heure": 839,
+ "publication_v2_nb_alertes": 1869,
+ "publication_v2_nb_alertes_semaine": 173,
+ "publication_v2_nb_courbe_charge": 20,
+ "publication_v2_nb_cube_activite": 1944,
+ "publication_v2_nb_departs_alertes": 13,
+ "publication_v2_nb_detection_scenarios": 12,
+ "publication_v2_nb_indicateurs_jour": 501,
+ "publication_v2_nb_qualite_jour": 29
+}

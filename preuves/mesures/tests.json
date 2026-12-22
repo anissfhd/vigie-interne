@@ -1,0 +1,12 @@
+{
+ "tests_commit": "adbe181",
+ "tests_execution": "50909893112",
+ "tests_nb_echecs": 0,
+ "tests_nb_ignores": 14,
+ "tests_nb_reussis": 522,
+ "tests_nb_total": 536,
+ "tests_python_nb": 430,
+ "tests_scripts_nb": 3,
+ "tests_scripts_reussis": 3,
+ "tests_spark_nb": 106
+}

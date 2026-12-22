@@ -1,0 +1,25 @@
+{
+ "promotion_v2_candidat_algorithme": "foret_aleatoire",
+ "promotion_v2_candidat_val_aucpr_journee": {
+  "decimales": 3,
+  "valeur": 0.407096604447988
+ },
+ "promotion_v2_candidat_val_personnes_detectees": 11,
+ "promotion_v2_candidat_version": 5,
+ "promotion_v2_decision": "refuse",
+ "promotion_v2_en_service_avant": "3",
+ "promotion_v2_en_service_val_aucpr_journee": {
+  "decimales": 3,
+  "valeur": 0.4136292725218022
+ },
+ "promotion_v2_en_service_val_personnes_detectees": 11,
+ "promotion_v2_nb_evenements": 157207,
+ "promotion_v2_nb_personnes": 12,
+ "promotion_v2_raison": "gain inférieur à 0,01 sur le modèle en service",
+ "promotion_v2_regle_val_aucpr_journee": {
+  "decimales": 3,
+  "valeur": 0.27482798280696247
+ },
+ "promotion_v2_regle_val_personnes_detectees": 10,
+ "promotion_v2_session": "20261221T232731Z-v2-d1f3c8"
+}

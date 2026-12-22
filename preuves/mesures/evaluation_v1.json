@@ -1,0 +1,1910 @@
+{
+ "evaluation_v1_duree_s": {
+  "decimales": 0,
+  "unite": "s",
+  "valeur": 71.4
+ },
+ "evaluation_v1_foret_aleatoire_test_alertes": 275,
+ "evaluation_v1_foret_aleatoire_test_alertes_b1": 58,
+ "evaluation_v1_foret_aleatoire_test_alertes_b10": 559,
+ "evaluation_v1_foret_aleatoire_test_alertes_b2": 118,
+ "evaluation_v1_foret_aleatoire_test_alertes_b20": 1085,
+ "evaluation_v1_foret_aleatoire_test_alertes_b5": 275,
+ "evaluation_v1_foret_aleatoire_test_alertes_par_jour_ouvre": {
+  "decimales": 2,
+  "valeur": 3.3536585365853657
+ },
+ "evaluation_v1_foret_aleatoire_test_alertes_par_jour_ouvre_b1": {
+  "decimales": 2,
+  "valeur": 0.7073170731707317
+ },
+ "evaluation_v1_foret_aleatoire_test_alertes_par_jour_ouvre_b10": {
+  "decimales": 2,
+  "valeur": 6.817073170731708
+ },
+ "evaluation_v1_foret_aleatoire_test_alertes_par_jour_ouvre_b2": {
+  "decimales": 2,
+  "valeur": 1.4390243902439024
+ },
+ "evaluation_v1_foret_aleatoire_test_alertes_par_jour_ouvre_b20": {
+  "decimales": 2,
+  "valeur": 13.231707317073171
+ },
+ "evaluation_v1_foret_aleatoire_test_alertes_par_jour_ouvre_b5": {
+  "decimales": 2,
+  "valeur": 3.3536585365853657
+ },
+ "evaluation_v1_foret_aleatoire_test_aucpr_evenement": {
+  "decimales": 3,
+  "valeur": 0.5124670384940114
+ },
+ "evaluation_v1_foret_aleatoire_test_aucpr_evenement_basse": {
+  "decimales": 3,
+  "valeur": 0.3041705181909073
+ },
+ "evaluation_v1_foret_aleatoire_test_aucpr_evenement_haute": {
+  "decimales": 3,
+  "valeur": 0.6462016295553871
+ },
+ "evaluation_v1_foret_aleatoire_test_aucpr_evenement_s1": {
+  "decimales": 3,
+  "valeur": 0.180334161200789
+ },
+ "evaluation_v1_foret_aleatoire_test_aucpr_evenement_s2": {
+  "decimales": 3,
+  "valeur": 0.4958328573580855
+ },
+ "evaluation_v1_foret_aleatoire_test_aucpr_evenement_s3": {
+  "decimales": 3,
+  "valeur": 0.04340201278224954
+ },
+ "evaluation_v1_foret_aleatoire_test_aucpr_journee": {
+  "decimales": 3,
+  "valeur": 0.5421175290331168
+ },
+ "evaluation_v1_foret_aleatoire_test_aucpr_journee_basse": {
+  "decimales": 3,
+  "valeur": 0.35960743093082814
+ },
+ "evaluation_v1_foret_aleatoire_test_aucpr_journee_haute": {
+  "decimales": 3,
+  "valeur": 0.6908083883721877
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_max_heures": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 316.6719444444444
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_max_heures_b1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 218.75055555555556
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_max_heures_b10": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 222.2325
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_max_heures_b2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 193.1838888888889
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_max_heures_b20": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 2.445
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_max_heures_b5": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 316.6719444444444
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_median_heures": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.6744444444444444
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_median_heures_b1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 7.857777777777778
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_median_heures_b10": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.04986111111111111
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_median_heures_b10_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_median_heures_b10_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 1.565
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_median_heures_b10_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_median_heures_b1_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.13541666666666666
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_median_heures_b1_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 110.75013888888888
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_median_heures_b1_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 4.661666666666667
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_median_heures_b2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 3.2280555555555557
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_median_heures_b20": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_median_heures_b20_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_median_heures_b20_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.11833333333333333
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_median_heures_b20_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_median_heures_b2_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.2361111111111111
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_median_heures_b2_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 6.5175
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_median_heures_b2_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 4.661666666666667
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_median_heures_b5": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.6744444444444444
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_median_heures_b5_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_median_heures_b5_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 4.609305555555556
+ },
+ "evaluation_v1_foret_aleatoire_test_delai_median_heures_b5_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.06111111111111111
+ },
+ "evaluation_v1_foret_aleatoire_test_evenements": 356127,
+ "evaluation_v1_foret_aleatoire_test_journees": 70372,
+ "evaluation_v1_foret_aleatoire_test_journees_malveillantes": 70,
+ "evaluation_v1_foret_aleatoire_test_jours_ouvres": 82,
+ "evaluation_v1_foret_aleatoire_test_part_evitable_moyenne": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7981008352491727
+ },
+ "evaluation_v1_foret_aleatoire_test_part_evitable_moyenne_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.4557602883050453
+ },
+ "evaluation_v1_foret_aleatoire_test_part_evitable_moyenne_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8645171560772583
+ },
+ "evaluation_v1_foret_aleatoire_test_part_evitable_moyenne_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.5936616148435659
+ },
+ "evaluation_v1_foret_aleatoire_test_part_evitable_moyenne_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8962039991725778
+ },
+ "evaluation_v1_foret_aleatoire_test_part_evitable_moyenne_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7981008352491727
+ },
+ "evaluation_v1_foret_aleatoire_test_part_personnes": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_foret_aleatoire_test_part_personnes_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6428571428571429
+ },
+ "evaluation_v1_foret_aleatoire_test_part_personnes_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_foret_aleatoire_test_part_personnes_b10_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7683642383498834
+ },
+ "evaluation_v1_foret_aleatoire_test_part_personnes_b10_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_foret_aleatoire_test_part_personnes_b1_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.35138011061599117
+ },
+ "evaluation_v1_foret_aleatoire_test_part_personnes_b1_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8724015701408407
+ },
+ "evaluation_v1_foret_aleatoire_test_part_personnes_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7857142857142857
+ },
+ "evaluation_v1_foret_aleatoire_test_part_personnes_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_foret_aleatoire_test_part_personnes_b20_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7683642383498834
+ },
+ "evaluation_v1_foret_aleatoire_test_part_personnes_b20_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_foret_aleatoire_test_part_personnes_b2_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.4920243229515281
+ },
+ "evaluation_v1_foret_aleatoire_test_part_personnes_b2_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9534207121101328
+ },
+ "evaluation_v1_foret_aleatoire_test_part_personnes_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_foret_aleatoire_test_part_personnes_b5_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7683642383498834
+ },
+ "evaluation_v1_foret_aleatoire_test_part_personnes_b5_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_foret_aleatoire_test_part_personnes_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7683642383498834
+ },
+ "evaluation_v1_foret_aleatoire_test_part_personnes_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_foret_aleatoire_test_personnes": 14,
+ "evaluation_v1_foret_aleatoire_test_personnes_detectees": 14,
+ "evaluation_v1_foret_aleatoire_test_personnes_detectees_b1": 9,
+ "evaluation_v1_foret_aleatoire_test_personnes_detectees_b10": 14,
+ "evaluation_v1_foret_aleatoire_test_personnes_detectees_b10_s1": 5,
+ "evaluation_v1_foret_aleatoire_test_personnes_detectees_b10_s2": 8,
+ "evaluation_v1_foret_aleatoire_test_personnes_detectees_b10_s3": 1,
+ "evaluation_v1_foret_aleatoire_test_personnes_detectees_b1_s1": 2,
+ "evaluation_v1_foret_aleatoire_test_personnes_detectees_b1_s2": 6,
+ "evaluation_v1_foret_aleatoire_test_personnes_detectees_b1_s3": 1,
+ "evaluation_v1_foret_aleatoire_test_personnes_detectees_b2": 11,
+ "evaluation_v1_foret_aleatoire_test_personnes_detectees_b20": 14,
+ "evaluation_v1_foret_aleatoire_test_personnes_detectees_b20_s1": 5,
+ "evaluation_v1_foret_aleatoire_test_personnes_detectees_b20_s2": 8,
+ "evaluation_v1_foret_aleatoire_test_personnes_detectees_b20_s3": 1,
+ "evaluation_v1_foret_aleatoire_test_personnes_detectees_b2_s1": 3,
+ "evaluation_v1_foret_aleatoire_test_personnes_detectees_b2_s2": 7,
+ "evaluation_v1_foret_aleatoire_test_personnes_detectees_b2_s3": 1,
+ "evaluation_v1_foret_aleatoire_test_personnes_detectees_b5": 14,
+ "evaluation_v1_foret_aleatoire_test_personnes_detectees_b5_s1": 5,
+ "evaluation_v1_foret_aleatoire_test_personnes_detectees_b5_s2": 8,
+ "evaluation_v1_foret_aleatoire_test_personnes_detectees_b5_s3": 1,
+ "evaluation_v1_foret_aleatoire_test_personnes_s1": 5,
+ "evaluation_v1_foret_aleatoire_test_personnes_s2": 8,
+ "evaluation_v1_foret_aleatoire_test_personnes_s3": 1,
+ "evaluation_v1_foret_aleatoire_test_positifs": 737,
+ "evaluation_v1_foret_aleatoire_test_precision_journee": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.22181818181818183
+ },
+ "evaluation_v1_foret_aleatoire_test_precision_journee_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6379310344827587
+ },
+ "evaluation_v1_foret_aleatoire_test_precision_journee_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.11985688729874776
+ },
+ "evaluation_v1_foret_aleatoire_test_precision_journee_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.4406779661016949
+ },
+ "evaluation_v1_foret_aleatoire_test_precision_journee_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.06359447004608294
+ },
+ "evaluation_v1_foret_aleatoire_test_precision_journee_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.22181818181818183
+ },
+ "evaluation_v1_foret_aleatoire_test_rappel_classement": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9142857142857143
+ },
+ "evaluation_v1_foret_aleatoire_test_rappel_classement_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.43571428571428567
+ },
+ "evaluation_v1_foret_aleatoire_test_rappel_classement_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9714285714285714
+ },
+ "evaluation_v1_foret_aleatoire_test_rappel_classement_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6214285714285713
+ },
+ "evaluation_v1_foret_aleatoire_test_rappel_classement_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9857142857142858
+ },
+ "evaluation_v1_foret_aleatoire_test_rappel_classement_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9142857142857143
+ },
+ "evaluation_v1_foret_aleatoire_test_rappel_journee": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8714285714285714
+ },
+ "evaluation_v1_foret_aleatoire_test_rappel_journee_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.5285714285714286
+ },
+ "evaluation_v1_foret_aleatoire_test_rappel_journee_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9571428571428572
+ },
+ "evaluation_v1_foret_aleatoire_test_rappel_journee_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7428571428571429
+ },
+ "evaluation_v1_foret_aleatoire_test_rappel_journee_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9857142857142858
+ },
+ "evaluation_v1_foret_aleatoire_test_rappel_journee_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8714285714285714
+ },
+ "evaluation_v1_foret_aleatoire_test_seuil": {
+  "decimales": 3,
+  "valeur": 0.7861148767985771
+ },
+ "evaluation_v1_foret_aleatoire_test_seuil_b1": {
+  "decimales": 3,
+  "valeur": 0.9685710796097047
+ },
+ "evaluation_v1_foret_aleatoire_test_seuil_b10": {
+  "decimales": 3,
+  "valeur": 0.6492038296711626
+ },
+ "evaluation_v1_foret_aleatoire_test_seuil_b2": {
+  "decimales": 3,
+  "valeur": 0.9194522513215417
+ },
+ "evaluation_v1_foret_aleatoire_test_seuil_b20": {
+  "decimales": 3,
+  "valeur": 0.5161851615257759
+ },
+ "evaluation_v1_foret_aleatoire_test_seuil_b5": {
+  "decimales": 3,
+  "valeur": 0.7861148767985771
+ },
+ "evaluation_v1_foret_aleatoire_test_seuil_critique": {
+  "decimales": 3,
+  "valeur": 0.9685710796097047
+ },
+ "evaluation_v1_foret_aleatoire_test_taux_positifs_evenement": {
+  "decimales": 3,
+  "pourcent": true,
+  "valeur": 0.0020694864472505597
+ },
+ "evaluation_v1_foret_aleatoire_test_taux_positifs_journee": {
+  "decimales": 3,
+  "pourcent": true,
+  "valeur": 0.000994713806627636
+ },
+ "evaluation_v1_foret_aleatoire_version": 2,
+ "evaluation_v1_gradient_boosting_test_alertes": 325,
+ "evaluation_v1_gradient_boosting_test_alertes_b1": 69,
+ "evaluation_v1_gradient_boosting_test_alertes_b10": 679,
+ "evaluation_v1_gradient_boosting_test_alertes_b2": 138,
+ "evaluation_v1_gradient_boosting_test_alertes_b20": 1276,
+ "evaluation_v1_gradient_boosting_test_alertes_b5": 325,
+ "evaluation_v1_gradient_boosting_test_alertes_par_jour_ouvre": {
+  "decimales": 2,
+  "valeur": 3.9634146341463414
+ },
+ "evaluation_v1_gradient_boosting_test_alertes_par_jour_ouvre_b1": {
+  "decimales": 2,
+  "valeur": 0.8414634146341463
+ },
+ "evaluation_v1_gradient_boosting_test_alertes_par_jour_ouvre_b10": {
+  "decimales": 2,
+  "valeur": 8.28048780487805
+ },
+ "evaluation_v1_gradient_boosting_test_alertes_par_jour_ouvre_b2": {
+  "decimales": 2,
+  "valeur": 1.6829268292682926
+ },
+ "evaluation_v1_gradient_boosting_test_alertes_par_jour_ouvre_b20": {
+  "decimales": 2,
+  "valeur": 15.560975609756097
+ },
+ "evaluation_v1_gradient_boosting_test_alertes_par_jour_ouvre_b5": {
+  "decimales": 2,
+  "valeur": 3.9634146341463414
+ },
+ "evaluation_v1_gradient_boosting_test_aucpr_evenement": {
+  "decimales": 3,
+  "valeur": 0.46084543916551324
+ },
+ "evaluation_v1_gradient_boosting_test_aucpr_evenement_basse": {
+  "decimales": 3,
+  "valeur": 0.2879068834262678
+ },
+ "evaluation_v1_gradient_boosting_test_aucpr_evenement_haute": {
+  "decimales": 3,
+  "valeur": 0.5884436157173122
+ },
+ "evaluation_v1_gradient_boosting_test_aucpr_evenement_s1": {
+  "decimales": 3,
+  "valeur": 0.2463160390221638
+ },
+ "evaluation_v1_gradient_boosting_test_aucpr_evenement_s2": {
+  "decimales": 3,
+  "valeur": 0.4386649300255969
+ },
+ "evaluation_v1_gradient_boosting_test_aucpr_evenement_s3": {
+  "decimales": 3,
+  "valeur": 0.019831871749101535
+ },
+ "evaluation_v1_gradient_boosting_test_aucpr_journee": {
+  "decimales": 3,
+  "valeur": 0.5287465916227225
+ },
+ "evaluation_v1_gradient_boosting_test_aucpr_journee_basse": {
+  "decimales": 3,
+  "valeur": 0.35419716955079444
+ },
+ "evaluation_v1_gradient_boosting_test_aucpr_journee_haute": {
+  "decimales": 3,
+  "valeur": 0.6656126227454588
+ },
+ "evaluation_v1_gradient_boosting_test_delai_max_heures": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 314.19555555555553
+ },
+ "evaluation_v1_gradient_boosting_test_delai_max_heures_b1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 248.2463888888889
+ },
+ "evaluation_v1_gradient_boosting_test_delai_max_heures_b10": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 314.19555555555553
+ },
+ "evaluation_v1_gradient_boosting_test_delai_max_heures_b2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 316.6719444444444
+ },
+ "evaluation_v1_gradient_boosting_test_delai_max_heures_b20": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 222.05694444444444
+ },
+ "evaluation_v1_gradient_boosting_test_delai_max_heures_b5": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 314.19555555555553
+ },
+ "evaluation_v1_gradient_boosting_test_delai_median_heures": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 2.6995833333333334
+ },
+ "evaluation_v1_gradient_boosting_test_delai_median_heures_b1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 48.25402777777778
+ },
+ "evaluation_v1_gradient_boosting_test_delai_median_heures_b10": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.4315277777777778
+ },
+ "evaluation_v1_gradient_boosting_test_delai_median_heures_b10_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "evaluation_v1_gradient_boosting_test_delai_median_heures_b10_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 4.609305555555556
+ },
+ "evaluation_v1_gradient_boosting_test_delai_median_heures_b10_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "evaluation_v1_gradient_boosting_test_delai_median_heures_b1_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.13541666666666666
+ },
+ "evaluation_v1_gradient_boosting_test_delai_median_heures_b1_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 149.29833333333335
+ },
+ "evaluation_v1_gradient_boosting_test_delai_median_heures_b1_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 27.565555555555555
+ },
+ "evaluation_v1_gradient_boosting_test_delai_median_heures_b2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 2.6995833333333334
+ },
+ "evaluation_v1_gradient_boosting_test_delai_median_heures_b20": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "evaluation_v1_gradient_boosting_test_delai_median_heures_b20_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "evaluation_v1_gradient_boosting_test_delai_median_heures_b20_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 1.9230555555555555
+ },
+ "evaluation_v1_gradient_boosting_test_delai_median_heures_b20_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "evaluation_v1_gradient_boosting_test_delai_median_heures_b2_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.2361111111111111
+ },
+ "evaluation_v1_gradient_boosting_test_delai_median_heures_b2_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 27.73375
+ },
+ "evaluation_v1_gradient_boosting_test_delai_median_heures_b2_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "evaluation_v1_gradient_boosting_test_delai_median_heures_b5": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 2.6995833333333334
+ },
+ "evaluation_v1_gradient_boosting_test_delai_median_heures_b5_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "evaluation_v1_gradient_boosting_test_delai_median_heures_b5_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 7.831527777777778
+ },
+ "evaluation_v1_gradient_boosting_test_delai_median_heures_b5_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "evaluation_v1_gradient_boosting_test_evenements": 356127,
+ "evaluation_v1_gradient_boosting_test_journees": 70372,
+ "evaluation_v1_gradient_boosting_test_journees_malveillantes": 70,
+ "evaluation_v1_gradient_boosting_test_jours_ouvres": 82,
+ "evaluation_v1_gradient_boosting_test_part_evitable_moyenne": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8150497524081741
+ },
+ "evaluation_v1_gradient_boosting_test_part_evitable_moyenne_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.5688289545067039
+ },
+ "evaluation_v1_gradient_boosting_test_part_evitable_moyenne_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8362818816234965
+ },
+ "evaluation_v1_gradient_boosting_test_part_evitable_moyenne_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7617917661669945
+ },
+ "evaluation_v1_gradient_boosting_test_part_evitable_moyenne_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8769290244673876
+ },
+ "evaluation_v1_gradient_boosting_test_part_evitable_moyenne_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8150497524081741
+ },
+ "evaluation_v1_gradient_boosting_test_part_personnes": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_gradient_boosting_test_part_personnes_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8571428571428571
+ },
+ "evaluation_v1_gradient_boosting_test_part_personnes_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_gradient_boosting_test_part_personnes_b10_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7683642383498834
+ },
+ "evaluation_v1_gradient_boosting_test_part_personnes_b10_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_gradient_boosting_test_part_personnes_b1_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.5718708390903009
+ },
+ "evaluation_v1_gradient_boosting_test_part_personnes_b1_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9822054845168084
+ },
+ "evaluation_v1_gradient_boosting_test_part_personnes_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_gradient_boosting_test_part_personnes_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_gradient_boosting_test_part_personnes_b20_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7683642383498834
+ },
+ "evaluation_v1_gradient_boosting_test_part_personnes_b20_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_gradient_boosting_test_part_personnes_b2_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7683642383498834
+ },
+ "evaluation_v1_gradient_boosting_test_part_personnes_b2_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_gradient_boosting_test_part_personnes_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_gradient_boosting_test_part_personnes_b5_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7683642383498834
+ },
+ "evaluation_v1_gradient_boosting_test_part_personnes_b5_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_gradient_boosting_test_part_personnes_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7683642383498834
+ },
+ "evaluation_v1_gradient_boosting_test_part_personnes_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_gradient_boosting_test_personnes": 14,
+ "evaluation_v1_gradient_boosting_test_personnes_detectees": 14,
+ "evaluation_v1_gradient_boosting_test_personnes_detectees_b1": 12,
+ "evaluation_v1_gradient_boosting_test_personnes_detectees_b10": 14,
+ "evaluation_v1_gradient_boosting_test_personnes_detectees_b10_s1": 5,
+ "evaluation_v1_gradient_boosting_test_personnes_detectees_b10_s2": 8,
+ "evaluation_v1_gradient_boosting_test_personnes_detectees_b10_s3": 1,
+ "evaluation_v1_gradient_boosting_test_personnes_detectees_b1_s1": 4,
+ "evaluation_v1_gradient_boosting_test_personnes_detectees_b1_s2": 7,
+ "evaluation_v1_gradient_boosting_test_personnes_detectees_b1_s3": 1,
+ "evaluation_v1_gradient_boosting_test_personnes_detectees_b2": 14,
+ "evaluation_v1_gradient_boosting_test_personnes_detectees_b20": 14,
+ "evaluation_v1_gradient_boosting_test_personnes_detectees_b20_s1": 5,
+ "evaluation_v1_gradient_boosting_test_personnes_detectees_b20_s2": 8,
+ "evaluation_v1_gradient_boosting_test_personnes_detectees_b20_s3": 1,
+ "evaluation_v1_gradient_boosting_test_personnes_detectees_b2_s1": 5,
+ "evaluation_v1_gradient_boosting_test_personnes_detectees_b2_s2": 8,
+ "evaluation_v1_gradient_boosting_test_personnes_detectees_b2_s3": 1,
+ "evaluation_v1_gradient_boosting_test_personnes_detectees_b5": 14,
+ "evaluation_v1_gradient_boosting_test_personnes_detectees_b5_s1": 5,
+ "evaluation_v1_gradient_boosting_test_personnes_detectees_b5_s2": 8,
+ "evaluation_v1_gradient_boosting_test_personnes_detectees_b5_s3": 1,
+ "evaluation_v1_gradient_boosting_test_personnes_s1": 5,
+ "evaluation_v1_gradient_boosting_test_personnes_s2": 8,
+ "evaluation_v1_gradient_boosting_test_personnes_s3": 1,
+ "evaluation_v1_gradient_boosting_test_positifs": 737,
+ "evaluation_v1_gradient_boosting_test_precision_journee": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.18769230769230769
+ },
+ "evaluation_v1_gradient_boosting_test_precision_journee_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.5797101449275363
+ },
+ "evaluation_v1_gradient_boosting_test_precision_journee_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.09278350515463918
+ },
+ "evaluation_v1_gradient_boosting_test_precision_journee_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.41304347826086957
+ },
+ "evaluation_v1_gradient_boosting_test_precision_journee_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.05172413793103448
+ },
+ "evaluation_v1_gradient_boosting_test_precision_journee_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.18769230769230769
+ },
+ "evaluation_v1_gradient_boosting_test_rappel_classement": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8857142857142857
+ },
+ "evaluation_v1_gradient_boosting_test_rappel_classement_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.42857142857142855
+ },
+ "evaluation_v1_gradient_boosting_test_rappel_classement_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9142857142857143
+ },
+ "evaluation_v1_gradient_boosting_test_rappel_classement_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6714285714285714
+ },
+ "evaluation_v1_gradient_boosting_test_rappel_classement_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9571428571428572
+ },
+ "evaluation_v1_gradient_boosting_test_rappel_classement_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8857142857142857
+ },
+ "evaluation_v1_gradient_boosting_test_rappel_journee": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8714285714285714
+ },
+ "evaluation_v1_gradient_boosting_test_rappel_journee_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.5714285714285714
+ },
+ "evaluation_v1_gradient_boosting_test_rappel_journee_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9
+ },
+ "evaluation_v1_gradient_boosting_test_rappel_journee_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8142857142857143
+ },
+ "evaluation_v1_gradient_boosting_test_rappel_journee_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9428571428571428
+ },
+ "evaluation_v1_gradient_boosting_test_rappel_journee_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8714285714285714
+ },
+ "evaluation_v1_gradient_boosting_test_seuil": {
+  "decimales": 3,
+  "valeur": 0.9215552721668107
+ },
+ "evaluation_v1_gradient_boosting_test_seuil_b1": {
+  "decimales": 3,
+  "valeur": 0.9715012494147021
+ },
+ "evaluation_v1_gradient_boosting_test_seuil_b10": {
+  "decimales": 3,
+  "valeur": 0.8388646088648208
+ },
+ "evaluation_v1_gradient_boosting_test_seuil_b2": {
+  "decimales": 3,
+  "valeur": 0.9575930253993975
+ },
+ "evaluation_v1_gradient_boosting_test_seuil_b20": {
+  "decimales": 3,
+  "valeur": 0.7102921170458996
+ },
+ "evaluation_v1_gradient_boosting_test_seuil_b5": {
+  "decimales": 3,
+  "valeur": 0.9215552721668107
+ },
+ "evaluation_v1_gradient_boosting_test_seuil_critique": {
+  "decimales": 3,
+  "valeur": 0.9715012494147021
+ },
+ "evaluation_v1_gradient_boosting_test_taux_positifs_evenement": {
+  "decimales": 3,
+  "pourcent": true,
+  "valeur": 0.0020694864472505597
+ },
+ "evaluation_v1_gradient_boosting_test_taux_positifs_journee": {
+  "decimales": 3,
+  "pourcent": true,
+  "valeur": 0.000994713806627636
+ },
+ "evaluation_v1_gradient_boosting_version": 3,
+ "evaluation_v1_lecture_confirmee": "non",
+ "evaluation_v1_nb_lectures_session": 1,
+ "evaluation_v1_nb_lectures_test": 1,
+ "evaluation_v1_regle_simple_test_alertes": 320,
+ "evaluation_v1_regle_simple_test_alertes_b1": 78,
+ "evaluation_v1_regle_simple_test_alertes_b10": 671,
+ "evaluation_v1_regle_simple_test_alertes_b2": 119,
+ "evaluation_v1_regle_simple_test_alertes_b20": 1397,
+ "evaluation_v1_regle_simple_test_alertes_b5": 320,
+ "evaluation_v1_regle_simple_test_alertes_par_jour_ouvre": {
+  "decimales": 2,
+  "valeur": 3.902439024390244
+ },
+ "evaluation_v1_regle_simple_test_alertes_par_jour_ouvre_b1": {
+  "decimales": 2,
+  "valeur": 0.9512195121951219
+ },
+ "evaluation_v1_regle_simple_test_alertes_par_jour_ouvre_b10": {
+  "decimales": 2,
+  "valeur": 8.182926829268293
+ },
+ "evaluation_v1_regle_simple_test_alertes_par_jour_ouvre_b2": {
+  "decimales": 2,
+  "valeur": 1.451219512195122
+ },
+ "evaluation_v1_regle_simple_test_alertes_par_jour_ouvre_b20": {
+  "decimales": 2,
+  "valeur": 17.036585365853657
+ },
+ "evaluation_v1_regle_simple_test_alertes_par_jour_ouvre_b5": {
+  "decimales": 2,
+  "valeur": 3.902439024390244
+ },
+ "evaluation_v1_regle_simple_test_aucpr_evenement": {
+  "decimales": 3,
+  "valeur": 0.1271340180292527
+ },
+ "evaluation_v1_regle_simple_test_aucpr_evenement_basse": {
+  "decimales": 3,
+  "valeur": 0.049533476407924916
+ },
+ "evaluation_v1_regle_simple_test_aucpr_evenement_haute": {
+  "decimales": 3,
+  "valeur": 0.2227948854808729
+ },
+ "evaluation_v1_regle_simple_test_aucpr_evenement_s1": {
+  "decimales": 3,
+  "valeur": 0.0010897787773384926
+ },
+ "evaluation_v1_regle_simple_test_aucpr_evenement_s2": {
+  "decimales": 3,
+  "valeur": 0.13073923682683783
+ },
+ "evaluation_v1_regle_simple_test_aucpr_evenement_s3": {
+  "decimales": 3,
+  "valeur": 0.0005237669299004923
+ },
+ "evaluation_v1_regle_simple_test_aucpr_journee": {
+  "decimales": 3,
+  "valeur": 0.17472842048433423
+ },
+ "evaluation_v1_regle_simple_test_aucpr_journee_basse": {
+  "decimales": 3,
+  "valeur": 0.06218467530451333
+ },
+ "evaluation_v1_regle_simple_test_aucpr_journee_haute": {
+  "decimales": 3,
+  "valeur": 0.3137754119442939
+ },
+ "evaluation_v1_regle_simple_test_delai_max_heures": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 222.05694444444444
+ },
+ "evaluation_v1_regle_simple_test_delai_max_heures_b1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 553.0363888888888
+ },
+ "evaluation_v1_regle_simple_test_delai_max_heures_b10": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 20.914722222222224
+ },
+ "evaluation_v1_regle_simple_test_delai_max_heures_b2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 384.7236111111111
+ },
+ "evaluation_v1_regle_simple_test_delai_max_heures_b20": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 20.914722222222224
+ },
+ "evaluation_v1_regle_simple_test_delai_max_heures_b5": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 222.05694444444444
+ },
+ "evaluation_v1_regle_simple_test_delai_median_heures": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 3.2280555555555557
+ },
+ "evaluation_v1_regle_simple_test_delai_median_heures_b1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 6.996944444444445
+ },
+ "evaluation_v1_regle_simple_test_delai_median_heures_b10": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 3.4744444444444444
+ },
+ "evaluation_v1_regle_simple_test_delai_median_heures_b10_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 11.463611111111112
+ },
+ "evaluation_v1_regle_simple_test_delai_median_heures_b10_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 2.980833333333333
+ },
+ "evaluation_v1_regle_simple_test_delai_median_heures_b10_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 4.661666666666667
+ },
+ "evaluation_v1_regle_simple_test_delai_median_heures_b1_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 6.996944444444445
+ },
+ "evaluation_v1_regle_simple_test_delai_median_heures_b2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 6.136111111111111
+ },
+ "evaluation_v1_regle_simple_test_delai_median_heures_b20": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 3.4744444444444444
+ },
+ "evaluation_v1_regle_simple_test_delai_median_heures_b20_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 11.463611111111112
+ },
+ "evaluation_v1_regle_simple_test_delai_median_heures_b20_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 2.980833333333333
+ },
+ "evaluation_v1_regle_simple_test_delai_median_heures_b20_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 4.661666666666667
+ },
+ "evaluation_v1_regle_simple_test_delai_median_heures_b2_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 2.0125
+ },
+ "evaluation_v1_regle_simple_test_delai_median_heures_b2_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 6.996944444444445
+ },
+ "evaluation_v1_regle_simple_test_delai_median_heures_b5": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 3.2280555555555557
+ },
+ "evaluation_v1_regle_simple_test_delai_median_heures_b5_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 2.0125
+ },
+ "evaluation_v1_regle_simple_test_delai_median_heures_b5_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 3.8666666666666667
+ },
+ "evaluation_v1_regle_simple_test_evenements": 356127,
+ "evaluation_v1_regle_simple_test_journees": 70372,
+ "evaluation_v1_regle_simple_test_journees_malveillantes": 70,
+ "evaluation_v1_regle_simple_test_jours_ouvres": 82,
+ "evaluation_v1_regle_simple_test_part_evitable_moyenne": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.5250509016767694
+ },
+ "evaluation_v1_regle_simple_test_part_evitable_moyenne_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.4330303716401634
+ },
+ "evaluation_v1_regle_simple_test_part_evitable_moyenne_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6366255304600209
+ },
+ "evaluation_v1_regle_simple_test_part_evitable_moyenne_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.49682806463040297
+ },
+ "evaluation_v1_regle_simple_test_part_evitable_moyenne_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6381783254910767
+ },
+ "evaluation_v1_regle_simple_test_part_evitable_moyenne_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.5250509016767694
+ },
+ "evaluation_v1_regle_simple_test_part_personnes": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6428571428571429
+ },
+ "evaluation_v1_regle_simple_test_part_personnes_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.5714285714285714
+ },
+ "evaluation_v1_regle_simple_test_part_personnes_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7857142857142857
+ },
+ "evaluation_v1_regle_simple_test_part_personnes_b10_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.4920243229515281
+ },
+ "evaluation_v1_regle_simple_test_part_personnes_b10_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9534207121101328
+ },
+ "evaluation_v1_regle_simple_test_part_personnes_b1_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.2886094000383074
+ },
+ "evaluation_v1_regle_simple_test_part_personnes_b1_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8233889100178822
+ },
+ "evaluation_v1_regle_simple_test_part_personnes_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6428571428571429
+ },
+ "evaluation_v1_regle_simple_test_part_personnes_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7857142857142857
+ },
+ "evaluation_v1_regle_simple_test_part_personnes_b20_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.4920243229515281
+ },
+ "evaluation_v1_regle_simple_test_part_personnes_b20_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9534207121101328
+ },
+ "evaluation_v1_regle_simple_test_part_personnes_b2_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.35138011061599117
+ },
+ "evaluation_v1_regle_simple_test_part_personnes_b2_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8724015701408407
+ },
+ "evaluation_v1_regle_simple_test_part_personnes_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6428571428571429
+ },
+ "evaluation_v1_regle_simple_test_part_personnes_b5_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.35138011061599117
+ },
+ "evaluation_v1_regle_simple_test_part_personnes_b5_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8724015701408407
+ },
+ "evaluation_v1_regle_simple_test_part_personnes_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.35138011061599117
+ },
+ "evaluation_v1_regle_simple_test_part_personnes_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8724015701408407
+ },
+ "evaluation_v1_regle_simple_test_personnes": 14,
+ "evaluation_v1_regle_simple_test_personnes_detectees": 9,
+ "evaluation_v1_regle_simple_test_personnes_detectees_b1": 8,
+ "evaluation_v1_regle_simple_test_personnes_detectees_b10": 11,
+ "evaluation_v1_regle_simple_test_personnes_detectees_b10_s1": 2,
+ "evaluation_v1_regle_simple_test_personnes_detectees_b10_s2": 8,
+ "evaluation_v1_regle_simple_test_personnes_detectees_b10_s3": 1,
+ "evaluation_v1_regle_simple_test_personnes_detectees_b1_s1": 0,
+ "evaluation_v1_regle_simple_test_personnes_detectees_b1_s2": 8,
+ "evaluation_v1_regle_simple_test_personnes_detectees_b1_s3": 0,
+ "evaluation_v1_regle_simple_test_personnes_detectees_b2": 9,
+ "evaluation_v1_regle_simple_test_personnes_detectees_b20": 11,
+ "evaluation_v1_regle_simple_test_personnes_detectees_b20_s1": 2,
+ "evaluation_v1_regle_simple_test_personnes_detectees_b20_s2": 8,
+ "evaluation_v1_regle_simple_test_personnes_detectees_b20_s3": 1,
+ "evaluation_v1_regle_simple_test_personnes_detectees_b2_s1": 1,
+ "evaluation_v1_regle_simple_test_personnes_detectees_b2_s2": 8,
+ "evaluation_v1_regle_simple_test_personnes_detectees_b2_s3": 0,
+ "evaluation_v1_regle_simple_test_personnes_detectees_b5": 9,
+ "evaluation_v1_regle_simple_test_personnes_detectees_b5_s1": 1,
+ "evaluation_v1_regle_simple_test_personnes_detectees_b5_s2": 8,
+ "evaluation_v1_regle_simple_test_personnes_detectees_b5_s3": 0,
+ "evaluation_v1_regle_simple_test_personnes_s1": 5,
+ "evaluation_v1_regle_simple_test_personnes_s2": 8,
+ "evaluation_v1_regle_simple_test_personnes_s3": 1,
+ "evaluation_v1_regle_simple_test_positifs": 737,
+ "evaluation_v1_regle_simple_test_precision_journee": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.13125
+ },
+ "evaluation_v1_regle_simple_test_precision_journee_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.2692307692307692
+ },
+ "evaluation_v1_regle_simple_test_precision_journee_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.08047690014903129
+ },
+ "evaluation_v1_regle_simple_test_precision_journee_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.2605042016806723
+ },
+ "evaluation_v1_regle_simple_test_precision_journee_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.043664996420901936
+ },
+ "evaluation_v1_regle_simple_test_precision_journee_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.13125
+ },
+ "evaluation_v1_regle_simple_test_rappel_classement": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6142857142857143
+ },
+ "evaluation_v1_regle_simple_test_rappel_classement_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.24285714285714285
+ },
+ "evaluation_v1_regle_simple_test_rappel_classement_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8
+ },
+ "evaluation_v1_regle_simple_test_rappel_classement_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.45714285714285713
+ },
+ "evaluation_v1_regle_simple_test_rappel_classement_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8714285714285714
+ },
+ "evaluation_v1_regle_simple_test_rappel_classement_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6142857142857143
+ },
+ "evaluation_v1_regle_simple_test_rappel_journee": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6
+ },
+ "evaluation_v1_regle_simple_test_rappel_journee_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.3
+ },
+ "evaluation_v1_regle_simple_test_rappel_journee_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7714285714285715
+ },
+ "evaluation_v1_regle_simple_test_rappel_journee_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.44285714285714284
+ },
+ "evaluation_v1_regle_simple_test_rappel_journee_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8714285714285714
+ },
+ "evaluation_v1_regle_simple_test_rappel_journee_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6
+ },
+ "evaluation_v1_regle_simple_test_seuil": {
+  "decimales": 3,
+  "valeur": 0.4014830269175854
+ },
+ "evaluation_v1_regle_simple_test_seuil_b1": {
+  "decimales": 3,
+  "valeur": 0.5468711574285346
+ },
+ "evaluation_v1_regle_simple_test_seuil_b10": {
+  "decimales": 3,
+  "valeur": 0.3118113410373556
+ },
+ "evaluation_v1_regle_simple_test_seuil_b2": {
+  "decimales": 3,
+  "valeur": 0.48226405251915816
+ },
+ "evaluation_v1_regle_simple_test_seuil_b20": {
+  "decimales": 3,
+  "valeur": 0.26222491255009456
+ },
+ "evaluation_v1_regle_simple_test_seuil_b5": {
+  "decimales": 3,
+  "valeur": 0.4014830269175854
+ },
+ "evaluation_v1_regle_simple_test_seuil_critique": {
+  "decimales": 3,
+  "valeur": 0.5468711574285346
+ },
+ "evaluation_v1_regle_simple_test_taux_positifs_evenement": {
+  "decimales": 3,
+  "pourcent": true,
+  "valeur": 0.0020694864472505597
+ },
+ "evaluation_v1_regle_simple_test_taux_positifs_journee": {
+  "decimales": 3,
+  "pourcent": true,
+  "valeur": 0.000994713806627636
+ },
+ "evaluation_v1_regression_logistique_test_alertes": 378,
+ "evaluation_v1_regression_logistique_test_alertes_b1": 67,
+ "evaluation_v1_regression_logistique_test_alertes_b10": 743,
+ "evaluation_v1_regression_logistique_test_alertes_b2": 128,
+ "evaluation_v1_regression_logistique_test_alertes_b20": 1384,
+ "evaluation_v1_regression_logistique_test_alertes_b5": 378,
+ "evaluation_v1_regression_logistique_test_alertes_par_jour_ouvre": {
+  "decimales": 2,
+  "valeur": 4.609756097560975
+ },
+ "evaluation_v1_regression_logistique_test_alertes_par_jour_ouvre_b1": {
+  "decimales": 2,
+  "valeur": 0.8170731707317073
+ },
+ "evaluation_v1_regression_logistique_test_alertes_par_jour_ouvre_b10": {
+  "decimales": 2,
+  "valeur": 9.060975609756097
+ },
+ "evaluation_v1_regression_logistique_test_alertes_par_jour_ouvre_b2": {
+  "decimales": 2,
+  "valeur": 1.5609756097560976
+ },
+ "evaluation_v1_regression_logistique_test_alertes_par_jour_ouvre_b20": {
+  "decimales": 2,
+  "valeur": 16.878048780487806
+ },
+ "evaluation_v1_regression_logistique_test_alertes_par_jour_ouvre_b5": {
+  "decimales": 2,
+  "valeur": 4.609756097560975
+ },
+ "evaluation_v1_regression_logistique_test_aucpr_evenement": {
+  "decimales": 3,
+  "valeur": 0.1191831821640485
+ },
+ "evaluation_v1_regression_logistique_test_aucpr_evenement_basse": {
+  "decimales": 3,
+  "valeur": 0.056801115200801694
+ },
+ "evaluation_v1_regression_logistique_test_aucpr_evenement_haute": {
+  "decimales": 3,
+  "valeur": 0.20966138705196452
+ },
+ "evaluation_v1_regression_logistique_test_aucpr_evenement_s1": {
+  "decimales": 3,
+  "valeur": 0.05031471458853382
+ },
+ "evaluation_v1_regression_logistique_test_aucpr_evenement_s2": {
+  "decimales": 3,
+  "valeur": 0.10215400529219779
+ },
+ "evaluation_v1_regression_logistique_test_aucpr_evenement_s3": {
+  "decimales": 3,
+  "valeur": 0.003070905311312995
+ },
+ "evaluation_v1_regression_logistique_test_aucpr_journee": {
+  "decimales": 3,
+  "valeur": 0.18978013837916516
+ },
+ "evaluation_v1_regression_logistique_test_aucpr_journee_basse": {
+  "decimales": 3,
+  "valeur": 0.11156713994038825
+ },
+ "evaluation_v1_regression_logistique_test_aucpr_journee_haute": {
+  "decimales": 3,
+  "valeur": 0.28926141138854433
+ },
+ "evaluation_v1_regression_logistique_test_delai_max_heures": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 271.21972222222223
+ },
+ "evaluation_v1_regression_logistique_test_delai_max_heures_b1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 362.72527777777776
+ },
+ "evaluation_v1_regression_logistique_test_delai_max_heures_b10": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 222.37944444444443
+ },
+ "evaluation_v1_regression_logistique_test_delai_max_heures_b2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 271.5180555555556
+ },
+ "evaluation_v1_regression_logistique_test_delai_max_heures_b20": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 9.145555555555555
+ },
+ "evaluation_v1_regression_logistique_test_delai_max_heures_b5": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 271.21972222222223
+ },
+ "evaluation_v1_regression_logistique_test_delai_median_heures": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 2.8745833333333333
+ },
+ "evaluation_v1_regression_logistique_test_delai_median_heures_b1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 3.479027777777778
+ },
+ "evaluation_v1_regression_logistique_test_delai_median_heures_b10": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 2.6927777777777777
+ },
+ "evaluation_v1_regression_logistique_test_delai_median_heures_b10_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "evaluation_v1_regression_logistique_test_delai_median_heures_b10_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 5.31875
+ },
+ "evaluation_v1_regression_logistique_test_delai_median_heures_b10_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.06111111111111111
+ },
+ "evaluation_v1_regression_logistique_test_delai_median_heures_b1_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.27694444444444444
+ },
+ "evaluation_v1_regression_logistique_test_delai_median_heures_b1_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 204.1536111111111
+ },
+ "evaluation_v1_regression_logistique_test_delai_median_heures_b1_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 4.661666666666667
+ },
+ "evaluation_v1_regression_logistique_test_delai_median_heures_b2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 88.51055555555556
+ },
+ "evaluation_v1_regression_logistique_test_delai_median_heures_b20": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.7075
+ },
+ "evaluation_v1_regression_logistique_test_delai_median_heures_b20_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "evaluation_v1_regression_logistique_test_delai_median_heures_b20_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 2.9369444444444444
+ },
+ "evaluation_v1_regression_logistique_test_delai_median_heures_b20_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.06111111111111111
+ },
+ "evaluation_v1_regression_logistique_test_delai_median_heures_b2_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.27694444444444444
+ },
+ "evaluation_v1_regression_logistique_test_delai_median_heures_b2_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 160.21125
+ },
+ "evaluation_v1_regression_logistique_test_delai_median_heures_b2_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 4.661666666666667
+ },
+ "evaluation_v1_regression_logistique_test_delai_median_heures_b5": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 2.8745833333333333
+ },
+ "evaluation_v1_regression_logistique_test_delai_median_heures_b5_s1": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.0
+ },
+ "evaluation_v1_regression_logistique_test_delai_median_heures_b5_s2": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 100.12652777777777
+ },
+ "evaluation_v1_regression_logistique_test_delai_median_heures_b5_s3": {
+  "decimales": 1,
+  "unite": "h",
+  "valeur": 0.06111111111111111
+ },
+ "evaluation_v1_regression_logistique_test_evenements": 356127,
+ "evaluation_v1_regression_logistique_test_journees": 70372,
+ "evaluation_v1_regression_logistique_test_journees_malveillantes": 70,
+ "evaluation_v1_regression_logistique_test_jours_ouvres": 82,
+ "evaluation_v1_regression_logistique_test_part_evitable_moyenne": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7703710198960473
+ },
+ "evaluation_v1_regression_logistique_test_part_evitable_moyenne_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.4362222188309145
+ },
+ "evaluation_v1_regression_logistique_test_part_evitable_moyenne_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8233289352489205
+ },
+ "evaluation_v1_regression_logistique_test_part_evitable_moyenne_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6326078118460288
+ },
+ "evaluation_v1_regression_logistique_test_part_evitable_moyenne_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8683353220574632
+ },
+ "evaluation_v1_regression_logistique_test_part_evitable_moyenne_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7703710198960473
+ },
+ "evaluation_v1_regression_logistique_test_part_personnes": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_regression_logistique_test_part_personnes_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7142857142857143
+ },
+ "evaluation_v1_regression_logistique_test_part_personnes_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_regression_logistique_test_part_personnes_b10_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7683642383498834
+ },
+ "evaluation_v1_regression_logistique_test_part_personnes_b10_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_regression_logistique_test_part_personnes_b1_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.41896474281633844
+ },
+ "evaluation_v1_regression_logistique_test_part_personnes_b1_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9161106816928724
+ },
+ "evaluation_v1_regression_logistique_test_part_personnes_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_regression_logistique_test_part_personnes_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_regression_logistique_test_part_personnes_b20_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7683642383498834
+ },
+ "evaluation_v1_regression_logistique_test_part_personnes_b20_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_regression_logistique_test_part_personnes_b2_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7683642383498834
+ },
+ "evaluation_v1_regression_logistique_test_part_personnes_b2_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_regression_logistique_test_part_personnes_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_regression_logistique_test_part_personnes_b5_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7683642383498834
+ },
+ "evaluation_v1_regression_logistique_test_part_personnes_b5_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_regression_logistique_test_part_personnes_basse": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.7683642383498834
+ },
+ "evaluation_v1_regression_logistique_test_part_personnes_haute": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 1.0
+ },
+ "evaluation_v1_regression_logistique_test_personnes": 14,
+ "evaluation_v1_regression_logistique_test_personnes_detectees": 14,
+ "evaluation_v1_regression_logistique_test_personnes_detectees_b1": 10,
+ "evaluation_v1_regression_logistique_test_personnes_detectees_b10": 14,
+ "evaluation_v1_regression_logistique_test_personnes_detectees_b10_s1": 5,
+ "evaluation_v1_regression_logistique_test_personnes_detectees_b10_s2": 8,
+ "evaluation_v1_regression_logistique_test_personnes_detectees_b10_s3": 1,
+ "evaluation_v1_regression_logistique_test_personnes_detectees_b1_s1": 5,
+ "evaluation_v1_regression_logistique_test_personnes_detectees_b1_s2": 4,
+ "evaluation_v1_regression_logistique_test_personnes_detectees_b1_s3": 1,
+ "evaluation_v1_regression_logistique_test_personnes_detectees_b2": 14,
+ "evaluation_v1_regression_logistique_test_personnes_detectees_b20": 14,
+ "evaluation_v1_regression_logistique_test_personnes_detectees_b20_s1": 5,
+ "evaluation_v1_regression_logistique_test_personnes_detectees_b20_s2": 8,
+ "evaluation_v1_regression_logistique_test_personnes_detectees_b20_s3": 1,
+ "evaluation_v1_regression_logistique_test_personnes_detectees_b2_s1": 5,
+ "evaluation_v1_regression_logistique_test_personnes_detectees_b2_s2": 8,
+ "evaluation_v1_regression_logistique_test_personnes_detectees_b2_s3": 1,
+ "evaluation_v1_regression_logistique_test_personnes_detectees_b5": 14,
+ "evaluation_v1_regression_logistique_test_personnes_detectees_b5_s1": 5,
+ "evaluation_v1_regression_logistique_test_personnes_detectees_b5_s2": 8,
+ "evaluation_v1_regression_logistique_test_personnes_detectees_b5_s3": 1,
+ "evaluation_v1_regression_logistique_test_personnes_s1": 5,
+ "evaluation_v1_regression_logistique_test_personnes_s2": 8,
+ "evaluation_v1_regression_logistique_test_personnes_s3": 1,
+ "evaluation_v1_regression_logistique_test_positifs": 737,
+ "evaluation_v1_regression_logistique_test_precision_journee": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.12433862433862433
+ },
+ "evaluation_v1_regression_logistique_test_precision_journee_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.31343283582089554
+ },
+ "evaluation_v1_regression_logistique_test_precision_journee_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.08075370121130551
+ },
+ "evaluation_v1_regression_logistique_test_precision_journee_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.25
+ },
+ "evaluation_v1_regression_logistique_test_precision_journee_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.04696531791907514
+ },
+ "evaluation_v1_regression_logistique_test_precision_journee_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.12433862433862433
+ },
+ "evaluation_v1_regression_logistique_test_rappel_classement": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6857142857142857
+ },
+ "evaluation_v1_regression_logistique_test_rappel_classement_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.22857142857142856
+ },
+ "evaluation_v1_regression_logistique_test_rappel_classement_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8571428571428571
+ },
+ "evaluation_v1_regression_logistique_test_rappel_classement_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.44285714285714284
+ },
+ "evaluation_v1_regression_logistique_test_rappel_classement_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9571428571428572
+ },
+ "evaluation_v1_regression_logistique_test_rappel_classement_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6857142857142857
+ },
+ "evaluation_v1_regression_logistique_test_rappel_journee": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6714285714285714
+ },
+ "evaluation_v1_regression_logistique_test_rappel_journee_b1": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.3
+ },
+ "evaluation_v1_regression_logistique_test_rappel_journee_b10": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.8571428571428571
+ },
+ "evaluation_v1_regression_logistique_test_rappel_journee_b2": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.45714285714285713
+ },
+ "evaluation_v1_regression_logistique_test_rappel_journee_b20": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.9285714285714286
+ },
+ "evaluation_v1_regression_logistique_test_rappel_journee_b5": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.6714285714285714
+ },
+ "evaluation_v1_regression_logistique_test_seuil": {
+  "decimales": 3,
+  "valeur": 0.9448614483931874
+ },
+ "evaluation_v1_regression_logistique_test_seuil_b1": {
+  "decimales": 3,
+  "valeur": 0.9891365957170968
+ },
+ "evaluation_v1_regression_logistique_test_seuil_b10": {
+  "decimales": 3,
+  "valeur": 0.9068425641959134
+ },
+ "evaluation_v1_regression_logistique_test_seuil_b2": {
+  "decimales": 3,
+  "valeur": 0.977037913659085
+ },
+ "evaluation_v1_regression_logistique_test_seuil_b20": {
+  "decimales": 3,
+  "valeur": 0.8450671611145643
+ },
+ "evaluation_v1_regression_logistique_test_seuil_b5": {
+  "decimales": 3,
+  "valeur": 0.9448614483931874
+ },
+ "evaluation_v1_regression_logistique_test_seuil_critique": {
+  "decimales": 3,
+  "valeur": 0.9891365957170968
+ },
+ "evaluation_v1_regression_logistique_test_taux_positifs_evenement": {
+  "decimales": 3,
+  "pourcent": true,
+  "valeur": 0.0020694864472505597
+ },
+ "evaluation_v1_regression_logistique_test_taux_positifs_journee": {
+  "decimales": 3,
+  "pourcent": true,
+  "valeur": 0.000994713806627636
+ },
+ "evaluation_v1_regression_logistique_version": 1,
+ "evaluation_v1_session": "20261221T223109Z-v1-f9e064"
+}

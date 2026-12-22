@@ -1,0 +1,20 @@
+{
+ "promotion_v1_candidat_algorithme": "gradient_boosting",
+ "promotion_v1_candidat_val_aucpr_journee": {
+  "decimales": 3,
+  "valeur": 0.4136292725218022
+ },
+ "promotion_v1_candidat_val_personnes_detectees": 11,
+ "promotion_v1_candidat_version": 3,
+ "promotion_v1_decision": "promu",
+ "promotion_v1_en_service_avant": "regle",
+ "promotion_v1_nb_evenements": 157207,
+ "promotion_v1_nb_personnes": 12,
+ "promotion_v1_raison": "premier modèle, meilleur que la règle simple",
+ "promotion_v1_regle_val_aucpr_journee": {
+  "decimales": 3,
+  "valeur": 0.24884409917610115
+ },
+ "promotion_v1_regle_val_personnes_detectees": 8,
+ "promotion_v1_session": "20261221T223109Z-v1-f9e064"
+}

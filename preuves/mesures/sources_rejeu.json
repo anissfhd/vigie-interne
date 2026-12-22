@@ -1,0 +1,30 @@
+{
+ "sources_rejeu_attente_depart_s": {
+  "decimales": 1,
+  "unite": "s",
+  "valeur": 114.1
+ },
+ "sources_rejeu_attente_rh_s": {
+  "decimales": 1,
+  "unite": "s",
+  "valeur": 9.3
+ },
+ "sources_rejeu_debit": {
+  "decimales": 0,
+  "valeur": 44703
+ },
+ "sources_rejeu_duree_s": {
+  "decimales": 1,
+  "unite": "s",
+  "valeur": 154.1
+ },
+ "sources_rejeu_nb_ignores_effaces": 0,
+ "sources_rejeu_nb_lignes_rh": 476,
+ "sources_rejeu_nb_messages": 1705820,
+ "sources_rejeu_nb_postes": 1002,
+ "sources_rejeu_nb_troncons": 2,
+ "sources_rejeu_octets_moyens": {
+  "decimales": 0,
+  "valeur": 268.9
+ }
+}

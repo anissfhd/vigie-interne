@@ -1,0 +1,14 @@
+{
+ "silver_v1_nb_doublons": 1,
+ "silver_v1_nb_effaces": 0,
+ "silver_v1_nb_employes": 1000,
+ "silver_v1_nb_hors_horaires": 463762,
+ "silver_v1_nb_lignes": 1707931,
+ "silver_v1_nb_quarantaine": 12,
+ "silver_v1_nb_tardifs": 0,
+ "silver_v1_part_hors_horaires": {
+  "decimales": 1,
+  "pourcent": true,
+  "valeur": 0.2715343886843204
+ }
+}
