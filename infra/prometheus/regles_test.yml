@@ -104,7 +104,7 @@ tests:
         exp_alerts:
           - exp_labels: {gravite: attention}
             exp_annotations:
-              resume: "95 % des alertes sortent en plus de 30 s : p95 = 58.5 s."
+              resume: "Plus de 5 % des alertes sortent en plus de 30 s : p95 = 58.5 s."
               action: "Regarder la durée des lots du flux de scoring."
 
   - name: latence élevée mais trop peu d'alertes pour conclure

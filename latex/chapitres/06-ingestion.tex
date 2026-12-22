@@ -105,7 +105,8 @@ L'exécution complète le fait en \mesure{sources_rejeu_nb_troncons} tronçons :
 de test, puis la période de test une fois le flux démarré. Chaque tronçon note ses chiffres, et le dernier dépose leur
 somme ; un tronçon interrompu ou ralenti rompt la suite, et rien n'est alors déposé. Les durées sont celles des tronçons,
 sans le temps passé entre eux. Au début de chaque tronçon, le rejeu attend que Debezium confirme la position du journal
-de PostgreSQL (garantie G1, \cref{sec-r2-garanties}) : le débit est calculé sur le temps d'envoi qui suit cette attente.
+de PostgreSQL (garantie G1, \cref{sec-r2-garanties}) : le débit est calculé sur le seul temps d'envoi qui suit cette
+attente, attente des changements RH comprise ; la durée totale compte en plus la préparation et la fermeture des tronçons.
 
 \begin{table}[htbp]
   \centering

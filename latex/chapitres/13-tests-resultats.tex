@@ -215,8 +215,10 @@ flux continu de l'exécution complète, juste après la menace simulée, pendant
 \end{table}
 
 Le délai attendu se déduit des réglages : l'alerte suppose 120 secondes sans battement, puis une minute de confirmation,
-avec une évaluation toutes les 15~secondes. Un message d'alerte métier peut partir deux fois si la panne tombe entre son
-envoi et l'écriture de sa gravité publiée (\cref{sec-r2-ordre}) ; ce doublon est attendu et reconnu par son identifiant.
+avec une évaluation toutes les 15~secondes. Ces 120 secondes partent du dernier battement du flux, noté toutes les
+15~secondes (\cref{sec-r2-supervision-flux}), donc un peu avant l'arrêt : compté depuis l'arrêt, le délai se situe un
+peu en dessous ou un peu au-dessus de trois minutes. Un message d'alerte métier peut partir deux fois si la panne tombe
+entre son envoi et l'écriture de sa gravité publiée (\cref{sec-r2-ordre}) ; ce doublon est attendu et reconnu par son identifiant.
 Le travail le compte donc à part, sur le topic des alertes : un même message (alerte, action, gravité) écrit deux fois
 n'est ni une perte ni un doublon du lac. Ce contrôle ne porte que sur les messages d'alerte écrits pendant l'essai,
 \mesure{panne_nb_alertes_messages} cette fois : le générateur de la panne n'envoie que de l'activité ordinaire, sans

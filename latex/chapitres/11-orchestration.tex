@@ -174,8 +174,8 @@ lieu de les mettre à zéro : une valeur inconnue n'est jamais publiée comme nu
     \code{VigieFluxMuet} & Un flux actif sans battement depuis 120 secondes, ou une supervision qui ne voit plus rien :
       une supervision en panne compte comme une panne \\
     \code{VigieRetardCroissant} & Plus de 5\,000 messages de retard, et un retard qui augmente encore \\
-    \code{VigieLatenceElevee} & 95~\% des alertes métier sortent en plus de 30 secondes ; jamais jugé sur moins de 20
-      alertes en 10 minutes \\
+    \code{VigieLatenceElevee} & Le {95\textsuperscript{e}} centile de la latence des alertes métier dépasse 30 secondes :
+      plus de 5~\% d'entre elles sortent en plus de 30 secondes ; jamais jugé sur moins de 20 alertes en 10 minutes \\
     \code{VigieQuarantaineAnormale} & Plus de 1~\% de lignes en quarantaine en 15 minutes, le seuil de la porte ; jamais
       jugé sur moins de 100 lignes \\
     \bottomrule
@@ -185,17 +185,30 @@ lieu de les mettre à zéro : une valeur inconnue n'est jamais publiée comme nu
 Grafana présente ces métriques sur le tableau de bord «~VigieInterne : santé de la plateforme~» : flux attendus,
 retard de chaque flux, durée des lots, latence des alertes, lignes en quarantaine et rejets par règle, dernier verdict de
 la porte, âge des données publiées, retard de la capture RH, alertes métier par gravité et alertes techniques actives
-(\cref{fig-r2-capture-grafana}). La panne provoquée du \cref{chap-tests} vérifie que l'alerte \code{VigieFluxMuet}
-s'affiche (\cref{fig-r2-capture-prometheus}).
+(\cref{fig-r2-capture-grafana}). La capture a été prise à la fin de l'exécution complète sur CERT. Le tableau couvre
+les six dernières heures, mais ses courbes n'existent que pour les étapes où Prometheus tournait, sauf celles des alertes
+métier : comptées sur une heure glissante, elles restent tracées jusqu'à une heure après le dernier relevé, même quand
+Prometheus est arrêté. Les valeurs en rouge
+ne signalent rien : ces panneaux gardent le seuil par défaut de Grafana. Le dernier panneau, «~Alertes techniques
+actives~», était vide à ce moment : il n'est pas reproduit.
 
-% Capture : preuves/captures/grafana-vigie-sante.png, prise par la chaîne (outils/captures.py --seulement grafana).
-\capturereelle{grafana-vigie-sante.png}{Capture réelle : tableau de bord de supervision dans
-  Grafana.}{fig-r2-capture-grafana}
+Une alerte technique ne se déclenche que si sa condition dure : une minute pour \code{VigieFluxMuet}, deux à cinq
+minutes pour les autres. Avant, Prometheus la montre «~en attente~». La panne provoquée du \cref{chap-tests} vérifie
+que l'alerte \code{VigieFluxMuet} se déclenche (\cref{fig-r2-capture-prometheus}) : la page est capturée dès que
+l'alerte se déclenche pour un premier flux, quand elle est encore en attente pour les six autres. L'en-tête du groupe
+compte deux règles déclenchées. La seconde, \code{VigieLatenceElevee}, est hors du cadre de la capture : elle signale
+des alertes métier sorties lentement peu avant la panne, surtout celles de la période de test rejouée d'un coup, dont
+la latence mesure le rattrapage du retard (\cref{sec-r2-latence}).
+
+% Capture : preuves/captures/grafana-vigie-sante.png, prise par la chaîne (outils/captures.py --seulement grafana),
+% recadrée sans sa dernière rangée par outils/recadrer_captures.py.
+\capturereelle[0.6\textheight]{recadrees/grafana-sante.png}{Capture réelle : tableau de bord de supervision dans
+  Grafana, à la fin de l'exécution complète sur CERT.}{fig-r2-capture-grafana}
 
 % Capture : preuves/captures/prometheus-alertes-panne.png, prise par tests/integration/chaine.sh pendant la panne
 % provoquée, quand l'alerte VigieFluxMuet est active (outils/captures.py --seulement panne).
 \capturereelle{recadrees/prometheus-alertes-panne.png}{Capture réelle : alertes techniques dans Prometheus pendant la
-  panne provoquée ; haut de la page, avec l'alerte \texttt{VigieFluxMuet} active pour les sept flux.}{fig-r2-capture-prometheus}
+  panne provoquée ; haut de la page.}{fig-r2-capture-prometheus}
 
 \section{Tableau de bord de décision}
 \label{sec-r2-superset}

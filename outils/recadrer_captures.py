@@ -23,12 +23,17 @@ BLANC = 245  # au-dessus de ce niveau de gris, un pixel compte comme blanc
 CADRES: dict[str, list[tuple[str, tuple[int, int, int, int | None]]]] = {
     # Spark : le tableau des requêtes continues ; le bas de la page est vide.
     "spark-flux.png": [("spark-flux.png", (0, 0, 1600, None))],
-    # Prometheus pendant la panne : le groupe vigie_technique, l'alerte VigieFluxMuet, son expression et le premier flux.
-    "prometheus-alertes-panne.png": [("prometheus-alertes-panne.png", (0, 0, 1600, 685))],
+    # Prometheus pendant la panne : le groupe vigie_technique, l'alerte VigieFluxMuet, son expression et les deux premiers
+    # flux (dans l'exécution finale, le premier attend encore sa minute de confirmation, le second est déclenché).
+    "prometheus-alertes-panne.png": [("prometheus-alertes-panne.png", (0, 0, 1600, 850))],
     # MLflow : le modèle et ses versions 6 à 3, avec les alias candidat et champion ; sans la colonne vide de droite.
     "mlflow-modele.png": [("mlflow-modele.png", (0, 0, 1080, 1768))],
     # Airflow : l'exécution du DAG, la liste des tâches et le graphe ; sans le bas vide de la page.
     "airflow-vigie_quotidien-graph.png": [("airflow-vigie_quotidien-graph.png", (0, 0, 1600, 770))],
+    # Grafana : tout le tableau sauf la dernière rangée (alertes techniques actives, vide à la fin de l'exécution) ; pour
+    # la présentation, la rangée des indicateurs et la première rangée de courbes.
+    "grafana-vigie-sante.png": [("grafana-sante.png", (0, 0, 1600, 1428)),
+                                ("grafana-haut.png", (0, 0, 1600, 516))],
     # Superset (jeu fictif) : les deux premières rangées de « Pilotage », puis la partie « Examen des alertes ».
     "superset-vigieinterne.png": [("superset-pilotage.png", (0, 0, 1600, 1040)),
                                   ("superset-examen.png", (0, 1872, 1600, 2832))],

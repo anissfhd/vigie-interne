@@ -226,8 +226,8 @@
       \begin{itemize}
         \item Un état par employé dans Spark : le profil avance sans relire l'historique.
         \item Au plus trois explications par alerte.
-        \item Latence, activité simulée : \mesure{chaine_cert_latence_generateur_moyenne_s} en moyenne ; messages
-              d'alerte mesurés : \mesure{chaine_cert_latence_generateur_nb}, trop peu pour généraliser.
+        \item Latence, activité simulée : \mesure{chaine_cert_latence_generateur_moyenne_s}, mesurée sur
+              \mesure{chaine_cert_latence_generateur_nb}~message d'alerte seulement : trop peu pour généraliser.
       \end{itemize}
     \end{column}
     \begin{column}{0.49\textwidth}
@@ -275,8 +275,8 @@
   \capture[0.55\textheight]{recadrees/superset-pilotage.png}
 
   \smallskip
-  {\small Ici, le haut de la partie «~Pilotage~», en agrégats : alertes par semaine, signaux par département, activité
-  par heure, motifs. Plus bas, la partie «~Examen des alertes~», en pseudonymes, est réservée à l'analyste. Superset ne
+  {\small Ici, le haut de la partie «~Pilotage~», en agrégats : alertes par semaine, employés signalés par département,
+  activité par heure, motifs. Plus bas, la partie «~Examen des alertes~», en pseudonymes, est réservée à l'analyste. Superset ne
   fait que lire la base \code{analytics}. Capture sur le jeu fictif : les départements de CERT ne quittent pas la
   machine.\par}
 \end{frame}
@@ -408,8 +408,8 @@
 % Une capture par diapositive : chacune a toute la largeur.
 \begin{frame}{Secours : captures de la démonstration (Grafana)}
   \centering
-  \capture[0.72\textheight]{grafana-vigie-sante.png}\\[2pt]
-  {\scriptsize Grafana : santé de la plateforme}
+  \capture[0.72\textheight]{recadrees/grafana-haut.png}\\[2pt]
+  {\scriptsize Grafana : santé de la plateforme, haut du tableau de bord, à la fin de l'exécution complète sur CERT}
 \end{frame}
 
 \begin{frame}{Secours : captures de la démonstration (Airflow)}

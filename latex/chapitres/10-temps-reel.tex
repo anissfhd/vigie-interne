@@ -149,10 +149,9 @@ La mesure distingue deux origines (\cref{tab-r2-latence}). Les alertes de l'acti
 comprise, mesurent le temps réel. Celles de la période de test, rejouée d'un coup dans Kafka, mesurent surtout le temps de
 rattrapage du retard : elles ne disent rien de la latence en régime normal. Pour le générateur, l'exécution
 complète relève l'histogramme peu après le premier message d'alerte de la menace simulée (messages d'alerte mesurés :
-\mesure{chaine_cert_latence_generateur_nb}) : la latence en régime normal repose donc sur trop peu de valeurs pour être
-généralisée, et sa médiane et son
-{95\textsuperscript{e}} centile, interpolés chacun dans l'intervalle de l'histogramme où il tombe, peuvent s'écarter
-des valeurs réellement mesurées ; seule la moyenne est exacte.
+\mesure{chaine_cert_latence_generateur_nb}) : la latence en régime normal repose donc sur trop peu de messages pour être
+généralisée. Seule la moyenne est exacte ; la médiane et le {95\textsuperscript{e}} centile estimés ne font que situer
+la latence relevée dans l'intervalle de l'histogramme où elle tombe : ce ne sont pas des valeurs mesurées.
 
 \begin{table}[htbp]
   \centering
@@ -180,7 +179,10 @@ des valeurs réellement mesurées ; seule la moyenne est exacte.
 \end{table}
 
 L'interface de Spark montre, pour chaque requête continue, son état, ses débits moyens d'entrée et de traitement et le
-numéro de son dernier micro-lot (\cref{fig-r2-capture-spark}).
+numéro de son dernier micro-lot (\cref{fig-r2-capture-spark}). La capture a été prise à la fin de l'exécution complète,
+quelques minutes après le redémarrage de tous les services : faute de messages nouveaux à copier, les trois requêtes de
+Bronze n'avaient encore traité aucun micro-lot depuis ce redémarrage, et l'interface affiche alors «~NaN~» pour ces
+trois valeurs.
 
 % Capture : preuves/captures/spark-flux.png (outils/captures.py --seulement simples), prise par l'exécution complète,
 % sans le bas vide de la page (outils/recadrer_captures.py).

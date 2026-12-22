@@ -4,8 +4,9 @@ Plateforme Big Data de détection des menaces internes en entreprise : repérer,
 celles qu'un analyste sécurité doit examiner en priorité (fuite de données avant un départ, clé USB sans habilitation,
 compte utilisé après un départ, poste d'un collègue la nuit). Projet académique du module « Processus décisionnel Big Data ».
 
-> **État au 21 décembre 2026 : projet terminé.** Le lien du dépôt a été rendu le 20 décembre ; les exécutions sur les
-> vraies données, le rapport et la présentation ont été finalisés le 21 sur ce même dépôt (voir l'historique des commits).
+> **État au 22 décembre 2026 : projet terminé.** Le lien du dépôt a été rendu le 20 décembre ; les exécutions sur les
+> vraies données, le rapport et la présentation ont été finalisés dans la nuit du 21 au 22 décembre sur ce même dépôt
+> (voir l'historique des commits).
 > Le projet a été réalisé avec l'aide de l'assistant Claude Code, comme le dit le rapport.
 
 ## Architecture
@@ -32,16 +33,16 @@ ses messages illisibles : droit à l'effacement), règles de la loi 09-08 (CNDP)
 Tout tourne sur GitHub Actions : les tests à chaque envoi, et la chaîne complète en neuf étapes (préparation, images,
 rejeu de l'historique, DAG du lot et de l'entraînement, flux continu avec une menace simulée, des messages défectueux et
 une panne provoquée, évaluation, rejeu Kappa et bascule, effacement d'un employé, tableaux de bord et captures), sur le
-jeu fictif puis sur CERT r4.2. Les chiffres ci-dessous viennent de la dernière exécution sur CERT ; le rapport les lit
-directement dans `preuves/mesures/`.
+jeu fictif puis sur CERT r4.2. Les chiffres ci-dessous viennent de la dernière exécution sur CERT, sauf ceux des
+tests, lancés à part sur le jeu fictif ; le rapport les lit directement dans `preuves/mesures/`.
 
 | Preuve | Résultat |
 |---|---|
-| Tests automatiques (sans Spark, Spark, intégration) | 535 tests, 521 réussis, 14 ignorés, 0 échec |
+| Tests automatiques sur le jeu fictif (sans Spark, Spark, intégration) | 536 tests sans Spark et Spark : 522 réussis, 14 ignorés, 0 échec ; 3 scripts d'intégration sur 3 réussis |
 | Événements CERT rejoués dans Kafka | 1 705 820, sans perte de la préparation à Gold |
 | Détection par le modèle v1 (gradient boosting) sur la période de test, budget de 5 alertes par jour ouvré | 14 personnes malveillantes sur 14 retrouvées (règle simple : 9) ; 18,8 % des journées signalées sont malveillantes |
-| Même calcul en flux et en lot | 358 337 événements comparés, 0 écart |
-| Panne provoquée (arrêt brutal de Spark pendant un envoi) | 0 message perdu, 0 doublon ; alerte de supervision en un peu plus de 3 minutes |
+| Même calcul en flux et en lot (réglage v1) | 358 298 événements comparés, 0 écart |
+| Panne provoquée (arrêt brutal de Spark pendant un envoi) | 0 message perdu, 0 doublon ; alerte de supervision 176 s après l'arrêt, un peu moins de 3 minutes |
 | Lot de messages défectueux | 15 sur 15 à leur place (quarantaine, gardés, doublon écarté) |
 | Effacement d'un employé | plus aucune ligne avec son pseudonyme dans le lac |
 

@@ -26,7 +26,7 @@ Sur la période de test, au budget de 5~alertes par jour ouvré, le modèle mis 
 gradient boosting, retrouve
 \mesure{evaluation_v1_gradient_boosting_test_personnes_detectees} des \mesure{evaluation_v1_regle_simple_test_personnes}
 personnes malveillantes, contre \mesure{evaluation_v1_regle_simple_test_personnes_detectees} pour la règle simple ; mais
-seules \mesure{evaluation_v1_gradient_boosting_test_precision_journee} des journées signalées sont malveillantes. Le flux
+seules \mesure{evaluation_v1_gradient_boosting_test_precision_journee} des journées signalées sont malveillantes. Avec ce premier réglage, le flux
 et le lot donnent les mêmes signaux et les mêmes alertes sur \mesure{parite_v1_nb_evenements_compares}~événements
 (\mesure{parite_v1_nb_ecarts}~écart), et l'arrêt brutal du flux pendant un envoi a donné \mesure{panne_nb_perdus}~message
 perdu et \mesure{panne_nb_doublons}~ligne en double.
@@ -67,7 +67,7 @@ On the test period, with a budget of 5~alerts per working day, the model put int
 gradient boosting, finds
 \mesure{evaluation_v1_gradient_boosting_test_personnes_detectees} of the \mesure{evaluation_v1_regle_simple_test_personnes}
 malicious people, against \mesure{evaluation_v1_regle_simple_test_personnes_detectees} for the simple rule; but only
-\mesure{evaluation_v1_gradient_boosting_test_precision_journee} of the flagged days are malicious. Streaming and batch
+\mesure{evaluation_v1_gradient_boosting_test_precision_journee} of the flagged days are malicious. With this first configuration, streaming and batch
 give the same signals and alerts on \mesure{parite_v1_nb_evenements_compares}~events (\mesure{parite_v1_nb_ecarts}
 differences), and killing the stream processing during a send lost \mesure{panne_nb_perdus}~messages and duplicated
 \mesure{panne_nb_doublons}~rows.
